@@ -145,6 +145,12 @@ model Opportunity {
   registrations   OpportunityRegistration[]
   announcements   OpportunityAnnouncement[]
   certificates    Certificate[]
+
+  @@index([status, category])
+  @@index([deadline])
+  @@index([featured])
+  @@index([createdAt])
+  @@index([status, deadline])
 }
 
 model Bookmark {
@@ -153,9 +159,12 @@ model Bookmark {
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   opportunityId String
   opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  status        String      @default("SAVED") // "SAVED" | "INTERESTED" | "APPLIED" | "UNDER_REVIEW" | "SHORTLISTED" | "REJECTED" | "SELECTED"
+  notes         String?     @db.Text
   createdAt     DateTime    @default(now())
 
   @@unique([userId, opportunityId])
+  @@index([userId, status])
 }
 
 model Notification {
@@ -302,6 +311,12 @@ model Hackathon {
   sponsors                HackathonSponsor[]
   winners                 HackathonWinner[]
   certificates            HackathonCertificate[]
+
+  @@index([status])
+  @@index([startDate])
+  @@index([endDate])
+  @@index([featured])
+  @@index([createdAt])
 }
 
 model HackathonTrack {
@@ -656,5 +671,62 @@ model VerificationAttempt {
   @@index([ipAddress, createdAt])
   @@index([email, createdAt])
 }
+
+// =======================================================
+// NEWSLETTER SUBSCRIPTION & AUDIENCE RETENTION ENGINE
+// =======================================================
+
+model NewsletterSubscriber {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  status          String    @default("PENDING") // "PENDING" | "CONFIRMED" | "UNSUBSCRIBED"
+  token           String    @unique
+  categories      String    @default("internships,hackathons,scholarships,courses,campus-opportunities,jobs")
+  consentGiven    Boolean   @default(true)
+  consentDate     DateTime  @default(now())
+  confirmedAt     DateTime?
+  unsubscribedAt  DateTime?
+  ipAddress       String?
+  userAgent       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status])
+  @@index([email])
+}
+
+// =======================================================
+// EDITORIAL BLOG & GUIDES CMS
+// =======================================================
+
+model BlogPost {
+  id              String    @id @default(cuid())
+  title           String
+  slug            String    @unique
+  excerpt         String    @db.Text
+  content         String    @db.Text
+  coverImage      String?
+  category        String    // "internships", "hackathons", "career", "scholarships", "courses", "guides"
+  tags            String?   // Comma-separated tags
+  authorName      String    @default("NIMBLUX Editorial Team")
+  authorRole      String?   @default("Senior Technical Career Researcher")
+  authorAvatar    String?
+  status          String    @default("DRAFT") // "DRAFT" | "PUBLISHED" | "SCHEDULED" | "ARCHIVED"
+  publishedAt     DateTime?
+  scheduledFor    DateTime?
+  readingTimeMin  Int       @default(5)
+  viewsCount      Int       @default(0)
+  metaTitle       String?
+  metaDescription String?
+  isFeatured      Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status])
+  @@index([category])
+  @@index([publishedAt])
+  @@index([slug])
+}
+
 
 

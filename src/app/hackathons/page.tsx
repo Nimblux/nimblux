@@ -4,16 +4,20 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import HackathonsClient from "./HackathonsClient";
 
-export const revalidate = 0;
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Hackathons for Builders & Students | NIMBLUX",
   description:
     "Discover, organize, and participate in global software hackathons, AI challenges, and student coding competitions on NIMBLUX. Form teams, submit projects, and win prize pools.",
+  alternates: {
+    canonical: "https://www.nimblux.xyz/hackathons",
+  },
   openGraph: {
     title: "Hackathons on NIMBLUX — Build, Compete & Win",
     description:
       "Join online and onsite hackathons, build student teams, and compete for verified prize pools and official certificates.",
+    url: "https://www.nimblux.xyz/hackathons",
   },
 };
 

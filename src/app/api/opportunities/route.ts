@@ -44,6 +44,14 @@ export async function GET(req: NextRequest) {
       where.featured = true;
     }
 
+    const idsParam = searchParams.get("ids");
+    if (idsParam) {
+      const idList = idsParam.split(",").map((i) => i.trim()).filter(Boolean);
+      if (idList.length > 0) {
+        where.id = { in: idList };
+      }
+    }
+
     if (q && q.trim()) {
       const term = q.trim().toLowerCase();
       where.OR = [

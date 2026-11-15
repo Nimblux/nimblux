@@ -4,8 +4,9 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import HackathonDetailClient from "./HackathonDetailClient";
+import { generateHackathonSchema } from "@/lib/structured-data";
 
-export const revalidate = 0;
+export const revalidate = 300;
 
 interface PageProps {
   params: { slug: string };
@@ -22,13 +23,28 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "Hackathon Not Found | NIMBLUX" };
   }
 
+  const canonicalUrl = `https://www.nimblux.xyz/hackathon/${hackathon.slug}`;
+  const isExpired = new Date(hackathon.endDate).getTime() < Date.now();
+  const title = `${hackathon.title} — Organized by ${hackathon.organizerName}${isExpired ? " (Completed)" : ""} | NIMBLUX`;
+  const desc = hackathon.shortDescription.slice(0, 160);
+
   return {
-    title: `${hackathon.title} — Organized by ${hackathon.organizerName} | NIMBLUX`,
-    description: hackathon.shortDescription.slice(0, 160),
+    title,
+    description: desc,
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
-      title: `${hackathon.title} | Global Hackathon on NIMBLUX`,
-      description: hackathon.shortDescription.slice(0, 160),
-      images: hackathon.coverImage ? [hackathon.coverImage] : [],
+      title,
+      description: desc,
+      url: canonicalUrl,
+      images: hackathon.coverImage ? [hackathon.coverImage] : ["/nimblux-logo.png"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: desc,
+      images: hackathon.coverImage ? [hackathon.coverImage] : ["/nimblux-logo.png"],
     },
   };
 }
@@ -130,46 +146,17 @@ export default async function HackathonDetailPage({ params }: PageProps) {
   const isAdmin = currentUser ? currentUser.role === "ADMIN" : false;
 
   // JSON-LD structured schema for search engines
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Event",
-    name: hackathon.title,
-    description: hackathon.shortDescription,
-    startDate: hackathon.startDate.toISOString(),
-    endDate: hackathon.endDate.toISOString(),
-    eventStatus: "https://schema.org/EventScheduled",
-    eventAttendanceMode:
-      hackathon.mode === "ONLINE"
-        ? "https://schema.org/OnlineEventAttendanceMode"
-        : hackathon.mode === "OFFLINE"
-        ? "https://schema.org/OfflineEventAttendanceMode"
-        : "https://schema.org/MixedEventAttendanceMode",
-    location: {
-      "@type": "Place",
-      name: hackathon.location,
-    },
-    organizer: {
-      "@type": "Organization",
-      name: hackathon.organizerName,
-      logo: hackathon.organizerLogo || undefined,
-    },
-    offers: {
-      "@type": "Offer",
-      price: hackathon.isPaid ? hackathon.registrationFee : "0",
-      priceCurrency: hackathon.prizeCurrency || "INR",
-      availability: hackathon.isRegistrationOpen
-        ? "https://schema.org/InStock"
-        : "https://schema.org/SoldOut",
-      validThrough: hackathon.regEndDate.toISOString(),
-    },
-  };
+  const schemas = generateHackathonSchema(hackathon);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      {schemas.map((s, idx) => (
+        <script
+          key={idx}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }}
+        />
+      ))}
       <HackathonDetailClient
         hackathon={{
           ...hackathon,

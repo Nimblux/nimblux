@@ -18,6 +18,7 @@ import {
 import { CATEGORIES } from "@/lib/constants";
 import { formatDate, getDaysRemaining, getWorkModeBadge } from "@/lib/utils";
 import { formatCurrency } from "@/lib/hackathon";
+import { trackEvent } from "@/lib/analytics";
 
 export interface OpportunityCardData {
   id: string;
@@ -80,6 +81,13 @@ export default function OpportunityCard({
     const nextSaved = !saved;
     setSaved(nextSaved);
 
+    trackEvent("bookmark", {
+      opportunity_id: opportunity.id,
+      title: opportunity.title,
+      category: opportunity.category,
+      saved: nextSaved,
+    });
+
     try {
       const res = await fetch("/api/bookmarks", {
         method: "POST",
@@ -88,21 +96,46 @@ export default function OpportunityCard({
       });
 
       if (!res.ok) {
-        setSaved(saved);
+        // Fallback to guest local storage
+        try {
+          const raw = localStorage.getItem("nimblux_guest_bookmarks");
+          let ids: string[] = raw ? JSON.parse(raw) : [];
+          if (nextSaved) {
+            if (!ids.includes(opportunity.id)) ids.push(opportunity.id);
+          } else {
+            ids = ids.filter((id) => id !== opportunity.id);
+          }
+          localStorage.setItem("nimblux_guest_bookmarks", JSON.stringify(ids));
+        } catch {}
       } else {
         if (onBookmarkToggle) {
           onBookmarkToggle(opportunity.id, nextSaved);
         }
       }
     } catch {
-      setSaved(saved);
+      // In case of network error, preserve in localStorage
+      try {
+        const raw = localStorage.getItem("nimblux_guest_bookmarks");
+        let ids: string[] = raw ? JSON.parse(raw) : [];
+        if (nextSaved) {
+          if (!ids.includes(opportunity.id)) ids.push(opportunity.id);
+        } else {
+          ids = ids.filter((id) => id !== opportunity.id);
+        }
+        localStorage.setItem("nimblux_guest_bookmarks", JSON.stringify(ids));
+      } catch {}
     } finally {
       setSaving(false);
     }
   };
 
   const handleApplyClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
+    trackEvent("apply_click", {
+      opportunity_id: opportunity.id,
+      title: opportunity.title,
+      organization: opportunity.organization,
+      category: opportunity.category,
+    });
     fetch(`/api/opportunities/${opportunity.id}/click`, { method: "POST" }).catch(() => {});
   };
 

@@ -342,3 +342,87 @@ export async function sendOtpEmail(options: SendOtpOptions): Promise<SendEmailRe
     };
   }
 }
+
+export interface SendRawEmailOptions {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}
+
+/**
+ * Send custom transactional or notification email via NIMBLUX SMTP
+ */
+export async function sendRawEmail(options: SendRawEmailOptions): Promise<SendEmailResult> {
+  const { to, subject, html, text } = options;
+
+  if (!to || !subject) {
+    return { success: false, error: "Recipient and subject are required." };
+  }
+
+  if (!SMTP_PASS && process.env.NODE_ENV === "production") {
+    return { success: false, error: "SMTP not configured." };
+  }
+
+  try {
+    const transporter = getTransporter();
+    const mailOptions: SendMailOptions = {
+      from: SMTP_FROM,
+      to,
+      subject,
+      html,
+      text: text || html.replace(/<[^>]*>/g, ""),
+      headers: {
+        "X-Entity-Ref-ID": `nimblux-tx-${Date.now()}`,
+      },
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, messageId: info.messageId };
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to deliver email." };
+  }
+}
+
+/**
+ * Send double opt-in confirmation for newsletter subscribers
+ */
+export async function sendNewsletterConfirmationEmail(
+  email: string,
+  confirmUrl: string
+): Promise<SendEmailResult> {
+  const subject = "Confirm your NIMBLUX Opportunity Digest subscription";
+  const html = `<!DOCTYPE html>
+<html>
+<body style="background-color: #090B0B; color: #F5F1E8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 32px 16px;">
+  <div style="max-width: 520px; margin: 0 auto; background-color: #111615; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 32px;">
+    <div style="margin-bottom: 24px;">
+      <span style="font-size: 18px; font-weight: 700; color: #F5F1E8; letter-spacing: -0.5px;">NIMBLUX</span>
+      <span style="color: #D8B77A; margin-left: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">OPPORTUNITIES</span>
+    </div>
+    <h2 style="font-size: 20px; font-weight: 600; color: #F5F1E8; margin-top: 0; line-height: 1.3;">
+      Confirm your weekly student digest
+    </h2>
+    <p style="font-size: 14px; color: #A9AAA5; line-height: 1.6;">
+      You recently requested to subscribe to verified internships, hackathons, scholarships, and technical student opportunities on NIMBLUX.
+    </p>
+    <div style="margin: 28px 0;">
+      <a href="${confirmUrl}" style="display: inline-block; background-color: #D8B77A; color: #090B0B; font-weight: 600; font-size: 13px; text-decoration: none; padding: 12px 24px; border-radius: 8px;">
+        Confirm Subscription →
+      </a>
+    </div>
+    <p style="font-size: 12px; color: #7E807B; line-height: 1.5;">
+      If you did not request this subscription, simply disregard this email. You will not receive any emails from us without confirmation.
+    </p>
+    <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.06); margin: 24px 0;" />
+    <p style="font-size: 11px; color: #7E807B;">
+      NIMBLUX • Technology • Innovation • Community<br/>
+      https://www.nimblux.xyz
+    </p>
+  </div>
+</body>
+</html>`;
+
+  return sendRawEmail({ to: email, subject, html });
+}
+

@@ -1,69 +1,83 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { GoogleAnalytics } from "@next/third-parties/google";
 
+export const viewport: Viewport = {
+  themeColor: "#090B0B",
+  colorScheme: "dark",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.nimblux.xyz"),
-  alternates: {
-    canonical: "https://www.nimblux.xyz",
-  },
   title: {
-    default: "NIMBLUX — Technology • Innovation • Community",
+    default: "NIMBLUX — Discover Internships, Hackathons & Student Opportunities",
     template: "%s | NIMBLUX",
   },
   description:
-    "NIMBLUX brings internships, hackathons, jobs, events, scholarships, competitions and career opportunities together in one trusted platform.",
+    "Discover verified internships, coding competitions, scholarships, student programs and technology events. Find opportunities, meet communities and build your future with NIMBLUX.",
   keywords: [
     "internships",
-    "hackathons",
-    "jobs",
-    "student jobs",
-    "tech opportunities",
-    "scholarships",
+    "remote internships",
+    "paid internships for students",
+    "hackathons India",
+    "online hackathons",
     "coding competitions",
-    "software engineering",
+    "student jobs",
+    "scholarships for engineering students",
+    "campus ambassador programs",
+    "free courses with certificates",
     "NIMBLUX",
   ],
-  authors: [{ name: "NIMBLUX Team" }],
+  authors: [{ name: "NIMBLUX Editorial & Verification Team", url: "https://www.nimblux.xyz" }],
   creator: "NIMBLUX",
+  publisher: "NIMBLUX",
   openGraph: {
     type: "website",
     locale: "en_US",
     url: "https://www.nimblux.xyz",
-    title: "NIMBLUX — Opportunities that shape your future.",
+    title: "NIMBLUX — Discover Internships, Hackathons & Student Opportunities",
     description:
-      "NIMBLUX brings internships, hackathons, jobs, events, scholarships, competitions and career opportunities together in one trusted platform.",
+      "Discover verified internships, coding competitions, scholarships, student programs and technology events. Find opportunities, meet communities and build your future with NIMBLUX.",
     siteName: "NIMBLUX",
+    images: [
+      {
+        url: "/nimblux-logo.png",
+        width: 1200,
+        height: 630,
+        alt: "NIMBLUX — Discover Internships, Hackathons & Student Opportunities",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "NIMBLUX — Technology • Innovation • Community",
+    title: "NIMBLUX — Discover Internships, Hackathons & Student Opportunities",
     description:
-      "NIMBLUX brings internships, hackathons, jobs, events, scholarships, competitions and career opportunities together in one trusted platform.",
+      "Discover verified internships, coding competitions, scholarships, student programs and technology events. Find opportunities, meet communities and build your future with NIMBLUX.",
+    images: ["/nimblux-logo.png"],
+    creator: "@joinimblux",
   },
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
   },
   icons: {
     icon: "/icon.svg",
     shortcut: "/icon.svg",
-    apple: "/icon.svg",
+    apple: "/icon.png",
   },
 };
 
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-H4WEYZ57EL"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-H4WEYZ57EL');
-</script>
-  
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -75,6 +89,7 @@ export default function RootLayout({
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
+        <GoogleAnalytics gaId="G-H4WEYZ57EL" />
       </body>
     </html>
   );

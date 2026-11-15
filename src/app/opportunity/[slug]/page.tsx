@@ -4,8 +4,9 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import OpportunityDetailClient from "./OpportunityDetailClient";
+import { generateOpportunitySchema } from "@/lib/structured-data";
 
-export const revalidate = 0;
+export const revalidate = 600;
 
 interface PageProps {
   params: { slug: string };
@@ -22,13 +23,28 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "Opportunity Not Found | NIMBLUX" };
   }
 
+  const canonicalUrl = `https://www.nimblux.xyz/opportunity/${opportunity.slug}`;
+  const isExpired = new Date(opportunity.deadline).getTime() < Date.now();
+  const title = `${opportunity.title} at ${opportunity.organization}${isExpired ? " (Closed)" : ""} | NIMBLUX`;
+  const desc = opportunity.description.slice(0, 160);
+
   return {
-    title: `${opportunity.title} at ${opportunity.organization} | NIMBLUX`,
-    description: opportunity.description.slice(0, 160),
+    title,
+    description: desc,
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
-      title: `${opportunity.title} — ${opportunity.organization}`,
-      description: opportunity.description.slice(0, 160),
-      images: opportunity.banner ? [opportunity.banner] : [],
+      title,
+      description: desc,
+      url: canonicalUrl,
+      images: opportunity.banner ? [opportunity.banner] : ["/nimblux-logo.png"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: desc,
+      images: opportunity.banner ? [opportunity.banner] : ["/nimblux-logo.png"],
     },
   };
 }
@@ -57,6 +73,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       category: opportunity.category,
       status: "APPROVED",
       id: { not: opportunity.id },
+      deadline: { gte: new Date() },
     },
     take: 3,
     orderBy: { createdAt: "desc" },
@@ -75,31 +92,18 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     isBookmarked = Boolean(bookmark);
   }
 
-  // JSON-LD structured schema for rich Google search cards
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": opportunity.category === "jobs" || opportunity.category === "internships" ? "JobPosting" : "Event",
-    name: opportunity.title,
-    title: opportunity.title,
-    description: opportunity.description,
-    hiringOrganization: {
-      "@type": "Organization",
-      name: opportunity.organization,
-      logo: opportunity.logo || undefined,
-    },
-    jobLocation: {
-      "@type": "Place",
-      address: opportunity.location,
-    },
-    validThrough: opportunity.deadline.toISOString(),
-  };
+  // Generate compliant Schema.org JSON-LD (Breadcrumbs + JobPosting/Event/Course)
+  const schemas = generateOpportunitySchema(opportunity);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      {schemas.map((s, idx) => (
+        <script
+          key={idx}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }}
+        />
+      ))}
       <OpportunityDetailClient
         opportunity={opportunity as any}
         related={related as any}

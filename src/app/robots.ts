@@ -1,7 +1,7 @@
 import { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://nimblux.xyz";
+  const baseUrl = "https://www.nimblux.xyz";
 
   return {
     rules: [
@@ -15,9 +15,11 @@ export default function robots(): MetadataRoute.Robots {
           "/organizer/",
           "/applications/",
           "/profile/",
+          "/saved/",
         ],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,
+    host: baseUrl,
   };
 }

@@ -15,6 +15,8 @@ import {
   LogOut,
   Sparkles,
   Trophy,
+  BookOpen,
+  Mail,
 } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
 
@@ -76,6 +78,18 @@ export default function AdminSidebar() {
       label: "User Reports",
       href: "/admin/reports",
       icon: Flag,
+      badge: null,
+    },
+    {
+      label: "Blog & Guides CMS",
+      href: "/admin/blog",
+      icon: BookOpen,
+      badge: null,
+    },
+    {
+      label: "Newsletter Subscribers",
+      href: "/admin/newsletter",
+      icon: Mail,
       badge: null,
     },
   ];

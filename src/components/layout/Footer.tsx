@@ -12,17 +12,47 @@ import {
   CheckCircle2,
   Sparkles,
   ArrowRight,
+  AlertCircle,
+  ShieldCheck,
 } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
 
 export default function Footer() {
   const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
+  const [consentGiven, setConsentGiven] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) {
-      setSubscribed(true);
+    if (!email.trim()) return;
+
+    if (!consentGiven) {
+      setMessage({ type: "error", text: "Please check the consent box to subscribe." });
+      return;
+    }
+
+    setLoading(true);
+    setMessage(null);
+
+    try {
+      const res = await fetch("/api/newsletter/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), consentGiven }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to subscribe. Please try again.");
+      }
+
+      setMessage({ type: "success", text: data.message || "Confirmation link sent to your inbox!" });
+      setEmail("");
+    } catch (err: any) {
+      setMessage({ type: "error", text: err.message || "Subscription failed." });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -30,41 +60,64 @@ export default function Footer() {
     <footer className="bg-[#090B0B] border-t border-white/[0.08] text-[#A9AAA5] text-sm">
       {/* Newsletter Section */}
       <div className="border-b border-white/[0.06] bg-[#0E1110]/80 py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="text-center md:text-left max-w-xl">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="text-left max-w-xl">
             <h3 className="text-xl sm:text-2xl text-[#F5F1E8] font-semibold tracking-tight">
-              Get the latest opportunities in your inbox.
+              Get verified student opportunities in your inbox.
             </h3>
             <p className="text-[#A9AAA5] text-xs sm:text-sm mt-1.5 leading-relaxed">
-              Internships, hackathons, jobs, events and more — straight to your inbox.
+              Weekly digests of internships, hackathons, scholarships, and technical student programs. Zero spam.
             </p>
           </div>
 
-          <form onSubmit={handleSubscribe} className="w-full md:w-auto flex items-center gap-2 max-w-md">
-            {subscribed ? (
-              <div className="flex items-center space-x-2 px-4 py-2.5 rounded-[9px] bg-[#8FA58E]/15 border border-[#8FA58E]/30 text-[#F5F1E8] text-xs">
-                <CheckCircle2 className="w-4 h-4 text-[#8FA58E]" />
-                <span>You're subscribed! Check your inbox soon.</span>
-              </div>
-            ) : (
-              <>
+          <div className="w-full md:w-auto max-w-md">
+            <form onSubmit={handleSubscribe} className="space-y-2">
+              <div className="flex items-center gap-2">
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email address"
+                  placeholder="Enter your student or personal email"
                   className="w-full md:w-72 px-4 py-2.5 rounded-[9px] bg-[#111615] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50 transition-colors"
                 />
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-[9px] text-xs font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] transition-colors whitespace-nowrap shadow-sm"
+                  disabled={loading}
+                  className="px-5 py-2.5 rounded-[9px] text-xs font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] transition-colors whitespace-nowrap shadow-sm disabled:opacity-50"
                 >
-                  Subscribe →
+                  {loading ? "Subscribing..." : "Subscribe →"}
                 </button>
-              </>
-            )}
-          </form>
+              </div>
+
+              <label className="flex items-start space-x-2 text-[11px] text-[#7E807B] cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={consentGiven}
+                  onChange={(e) => setConsentGiven(e.target.checked)}
+                  className="mt-0.5 rounded bg-[#111615] border-white/[0.15] text-[#D8B77A] focus:ring-0"
+                />
+                <span>I agree to receive weekly verified opportunity digests from NIMBLUX. Unsubscribe anytime.</span>
+              </label>
+
+              {message && (
+                <div
+                  className={`flex items-center space-x-2 px-3 py-2 rounded-[8px] text-xs mt-2 ${
+                    message.type === "success"
+                      ? "bg-[#8FA58E]/15 border border-[#8FA58E]/30 text-[#F5F1E8]"
+                      : "bg-rose-500/10 border border-rose-500/20 text-rose-300"
+                  }`}
+                >
+                  {message.type === "success" ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#8FA58E] flex-shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />
+                  )}
+                  <span>{message.text}</span>
+                </div>
+              )}
+            </form>
+          </div>
         </div>
       </div>
 
@@ -78,7 +131,7 @@ export default function Footer() {
               Technology • Innovation • Community
             </div>
             <p className="text-[#7E807B] text-xs sm:text-[13px] leading-relaxed max-w-sm">
-              NIMBLUX is a modern career and builder platform connecting ambitious students and developers with verified opportunities, hackathons, and credentials.
+              NIMBLUX is India's verified student opportunity discovery platform connecting ambitious engineering students, developers, and builders with internships, hackathons, and credentials.
             </p>
             <div className="flex items-center space-x-2 pt-2">
               <a
@@ -109,15 +162,6 @@ export default function Footer() {
                 <Instagram className="w-4 h-4" />
               </a>
               <a
-                href="https://youtube.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-8 h-8 rounded-[8px] bg-[#111615] border border-white/[0.08] flex items-center justify-center text-[#A9AAA5] hover:text-[#F5F1E8] hover:border-white/[0.15] transition-colors"
-                aria-label="YouTube"
-              >
-                <Youtube className="w-4 h-4" />
-              </a>
-              <a
                 href="https://github.com/Nimblux"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -141,23 +185,13 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/jobs" className="hover:text-[#F5F1E8] transition-colors">
-                  Jobs
-                </Link>
-              </li>
-              <li>
                 <Link href="/hackathons" className="hover:text-[#F5F1E8] transition-colors">
                   Hackathons
                 </Link>
               </li>
               <li>
-                <Link href="/workshops" className="hover:text-[#F5F1E8] transition-colors">
-                  Workshops
-                </Link>
-              </li>
-              <li>
-                <Link href="/events" className="hover:text-[#F5F1E8] transition-colors">
-                  Events
+                <Link href="/jobs" className="hover:text-[#F5F1E8] transition-colors">
+                  Fresher Jobs
                 </Link>
               </li>
               <li>
@@ -165,15 +199,40 @@ export default function Footer() {
                   Scholarships
                 </Link>
               </li>
+              <li>
+                <Link href="/competitions" className="hover:text-[#F5F1E8] transition-colors">
+                  Coding Contests
+                </Link>
+              </li>
+              <li>
+                <Link href="/student-ambassador-programs" className="hover:text-[#F5F1E8] transition-colors">
+                  Campus Programs
+                </Link>
+              </li>
+              <li>
+                <Link href="/daily" className="text-[#D8B77A] hover:text-[#E7D5B2] transition-colors">
+                  NIMBLUX Daily
+                </Link>
+              </li>
             </ul>
           </div>
 
-          {/* For Organizers Column */}
+          {/* Resources & Guides Column */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
-              For Organizers
+              Resources & Content
             </h4>
             <ul className="space-y-2.5 text-xs text-[#A9AAA5]">
+              <li>
+                <Link href="/guides" className="hover:text-[#F5F1E8] transition-colors">
+                  Student Guides
+                </Link>
+              </li>
+              <li>
+                <Link href="/blog" className="hover:text-[#F5F1E8] transition-colors">
+                  Editorial Blog
+                </Link>
+              </li>
               <li>
                 <Link href="/submit-opportunity" className="text-[#D8B77A] hover:text-[#E7D5B2] font-medium transition-colors">
                   Post Opportunity
@@ -185,42 +244,42 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/organizer" className="hover:text-[#F5F1E8] transition-colors">
-                  Manage Events
+                <Link href="/verification-policy" className="hover:text-[#F5F1E8] transition-colors">
+                  Verification Policy
                 </Link>
               </li>
               <li>
-                <Link href="/opportunities" className="hover:text-[#F5F1E8] transition-colors">
-                  Resources
+                <Link href="/report-opportunity" className="text-rose-400/80 hover:text-rose-300 transition-colors">
+                  Report Listing
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Company Column */}
+          {/* Company & Trust Column */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
-              Company
+              Company & Trust
             </h4>
             <ul className="space-y-2.5 text-xs text-[#A9AAA5]">
               <li>
-                <Link href="/opportunities" className="hover:text-[#F5F1E8] transition-colors">
-                  About
+                <Link href="/about" className="hover:text-[#F5F1E8] transition-colors">
+                  About NIMBLUX
                 </Link>
               </li>
               <li>
-                <Link href="/dashboard" className="hover:text-[#F5F1E8] transition-colors">
-                  Contact
+                <Link href="/contact" className="hover:text-[#F5F1E8] transition-colors">
+                  Contact Us
                 </Link>
               </li>
               <li>
                 <Link href="/privacy" className="hover:text-[#F5F1E8] transition-colors">
-                  Privacy
+                  Privacy Policy
                 </Link>
               </li>
               <li>
                 <Link href="/terms" className="hover:text-[#F5F1E8] transition-colors">
-                  Terms
+                  Terms of Service
                 </Link>
               </li>
             </ul>
@@ -238,10 +297,10 @@ export default function Footer() {
           <div className="flex items-center space-x-6">
             <span className="inline-flex items-center text-[#8FA58E] text-[11px] font-mono">
               <span className="w-1.5 h-1.5 rounded-full bg-[#8FA58E] mr-1.5" />
-              All systems operational
+              All systems verified
             </span>
             <Link href="/opportunities" className="hover:text-[#F5F1E8] transition-colors">
-              Directory
+              Opportunities Directory
             </Link>
           </div>
         </div>
