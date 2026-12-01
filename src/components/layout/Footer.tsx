@@ -234,6 +234,21 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/gallery" className="hover:text-[#F5F1E8] transition-colors">
+                  Event Gallery
+                </Link>
+              </li>
+              <li>
+                <Link href="/certificates/verify" className="hover:text-[#F5F1E8] transition-colors">
+                  Verify Certificate
+                </Link>
+              </li>
+              <li>
+                <Link href="/community" className="hover:text-[#F5F1E8] transition-colors">
+                  Community & Connect
+                </Link>
+              </li>
+              <li>
                 <Link href="/submit-opportunity" className="text-[#D8B77A] hover:text-[#E7D5B2] font-medium transition-colors">
                   Post Opportunity
                 </Link>

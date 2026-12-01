@@ -24,6 +24,7 @@ export default function Navbar() {
     !pathname.startsWith("/organizer/events") &&
     !pathname.startsWith("/organizer/analytics") &&
     !pathname.startsWith("/organizer/organization") &&
+    !pathname.startsWith("/organizer/certificates") &&
     pathname !== "/organizer";
 
   // Dedicated Organizer Workspace Navbar

@@ -16,11 +16,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const opportunity = await prisma.opportunity.findFirst({
     where: {
       OR: [{ slug: params.slug }, { id: params.slug }],
+      status: "APPROVED",
     },
   });
 
   if (!opportunity) {
-    return { title: "Opportunity Not Found | NIMBLUX" };
+    return {
+      title: "Opportunity Not Found | NIMBLUX",
+      robots: { index: false, follow: false },
+    };
   }
 
   const canonicalUrl = `https://www.nimblux.xyz/opportunity/${opportunity.slug}`;
@@ -64,6 +68,14 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
   });
 
   if (!opportunity) {
+    notFound();
+  }
+
+  const canViewUnpublished =
+    currentUser &&
+    (currentUser.role === "ADMIN" || currentUser.id === opportunity.createdById);
+
+  if (opportunity.status !== "APPROVED" && !canViewUnpublished) {
     notFound();
   }
 

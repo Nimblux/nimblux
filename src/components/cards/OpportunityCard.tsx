@@ -3,19 +3,16 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
-  Building2,
-  MapPin,
-  Calendar,
   Clock,
-  ExternalLink,
   Bookmark,
   Sparkles,
   ShieldCheck,
   ArrowRight,
-  Send,
-  Ticket,
+  Share2,
+  Check,
+  MapPin,
+  Globe,
 } from "lucide-react";
-import { CATEGORIES } from "@/lib/constants";
 import { formatDate, getDaysRemaining, getWorkModeBadge } from "@/lib/utils";
 import { formatCurrency } from "@/lib/hackathon";
 import { trackEvent } from "@/lib/analytics";
@@ -48,6 +45,9 @@ export interface OpportunityCardData {
   startDate?: string | Date | null;
   featured?: boolean;
   verified?: boolean;
+  lastVerifiedAt?: string | Date | null;
+  updatedAt?: string | Date | null;
+  sourceName?: string | null;
   clicksCount?: number;
   viewsCount?: number;
   skills?: string | null;
@@ -67,11 +67,12 @@ export default function OpportunityCard({
 }: OpportunityCardProps) {
   const [saved, setSaved] = useState(opportunity.isBookmarked || false);
   const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
   const oppType = (opportunity.opportunityType || opportunity.category || "OTHER").toUpperCase();
-
   const daysInfo = getDaysRemaining(opportunity.deadline);
+  const isExpired = daysInfo.isExpired;
   const modeBadge = getWorkModeBadge(opportunity.mode);
 
   const handleBookmark = async (e: React.MouseEvent) => {
@@ -96,7 +97,6 @@ export default function OpportunityCard({
       });
 
       if (!res.ok) {
-        // Fallback to guest local storage
         try {
           const raw = localStorage.getItem("nimblux_guest_bookmarks");
           let ids: string[] = raw ? JSON.parse(raw) : [];
@@ -107,13 +107,10 @@ export default function OpportunityCard({
           }
           localStorage.setItem("nimblux_guest_bookmarks", JSON.stringify(ids));
         } catch {}
-      } else {
-        if (onBookmarkToggle) {
-          onBookmarkToggle(opportunity.id, nextSaved);
-        }
+      } else if (onBookmarkToggle) {
+        onBookmarkToggle(opportunity.id, nextSaved);
       }
     } catch {
-      // In case of network error, preserve in localStorage
       try {
         const raw = localStorage.getItem("nimblux_guest_bookmarks");
         let ids: string[] = raw ? JSON.parse(raw) : [];
@@ -129,7 +126,22 @@ export default function OpportunityCard({
     }
   };
 
-  const handleApplyClick = (e: React.MouseEvent) => {
+  const handleShare = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const url = `${window.location.origin}/opportunity/${opportunity.slug}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: opportunity.title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {}
+  };
+
+  const handleApplyClick = () => {
     trackEvent("apply_click", {
       opportunity_id: opportunity.id,
       title: opportunity.title,
@@ -143,39 +155,32 @@ export default function OpportunityCard({
     ? opportunity.skills.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 3)
     : [];
 
-  // Dynamic Button Label
   const getButtonLabel = () => {
-    if (opportunity.isExternal) {
-      return "Apply on Website";
-    }
-    if (["WORKSHOP", "EVENT", "WEBINAR", "CONFERENCE"].includes(oppType)) {
-      return "Register Now";
-    }
-    if (["COURSE", "BOOTCAMP"].includes(oppType)) {
-      return "Enroll Now";
-    }
+    if (isExpired) return "Closed";
+    if (opportunity.isExternal) return "Apply";
+    if (["WORKSHOP", "EVENT", "WEBINAR", "CONFERENCE"].includes(oppType)) return "Register";
+    if (["COURSE", "BOOTCAMP"].includes(oppType)) return "Enroll";
     return "Apply Now";
   };
 
-  // Dynamic Compensation Display
   const renderCompensation = () => {
     if (opportunity.hasPrizePool && opportunity.totalPrizePool) {
       return (
         <span className="text-[#D8B77A] font-medium font-mono text-[12px]">
-          🏆 {formatCurrency(opportunity.totalPrizePool, opportunity.prizeCurrency || "INR")}
+          Prize: {formatCurrency(opportunity.totalPrizePool, opportunity.prizeCurrency || "INR")}
         </span>
       );
     }
     if (opportunity.stipend) {
       return (
-        <span className="text-[#8FA58E] font-medium font-mono text-[12px] truncate max-w-[130px]">
+        <span className="text-[#8FA58E] font-medium font-mono text-[12px] truncate max-w-[150px]">
           {opportunity.stipend}
         </span>
       );
     }
     if (opportunity.salary) {
       return (
-        <span className="text-[#8FA58E] font-medium font-mono text-[12px] truncate max-w-[130px]">
+        <span className="text-[#8FA58E] font-medium font-mono text-[12px] truncate max-w-[150px]">
           {opportunity.salary}
         </span>
       );
@@ -194,16 +199,20 @@ export default function OpportunityCard({
     );
   };
 
+  const verifiedDate = opportunity.lastVerifiedAt || opportunity.updatedAt;
+  const sourceLabel =
+    opportunity.sourceName || (opportunity.isExternal ? "Official Portal" : "NIMBLUX Direct");
+
   return (
     <article
       className={`group relative rounded-[15px] bg-[#111615] border transition-all duration-200 flex flex-col justify-between overflow-hidden ${
         opportunity.featured
           ? "border-white/[0.12] hover:border-[#D8B77A]/40 shadow-card hover:shadow-card-hover"
           : "border-white/[0.08] hover:border-white/[0.15] hover:bg-[#151A18] shadow-soft"
-      }`}
+      } ${isExpired ? "opacity-80" : ""}`}
     >
       {/* Featured Badge */}
-      {opportunity.featured && (
+      {opportunity.featured && !isExpired && (
         <div className="absolute top-0 right-0 z-10">
           <div className="flex items-center space-x-1 px-2.5 py-0.5 bg-[#D8B77A] text-[#090B0B] text-[9.5px] font-mono font-bold tracking-wider uppercase rounded-bl-[10px]">
             <Sparkles className="w-2.5 h-2.5" />
@@ -213,16 +222,16 @@ export default function OpportunityCard({
       )}
 
       {/* Main Card Body */}
-      <div className="p-5">
+      <div className="p-5 space-y-3">
         {/* Organization Header */}
-        <div className="flex items-start justify-between gap-3 mb-3.5">
+        <div className="flex items-start justify-between gap-2">
           <div className="flex items-center space-x-3 min-w-0">
-            {/* Org Logo / Monogram */}
             <div className="w-10 h-10 rounded-[10px] bg-[#0E1110] border border-white/[0.08] flex items-center justify-center p-1.5 shadow-sm overflow-hidden flex-shrink-0">
               {opportunity.logo && !logoError ? (
                 <img
                   src={opportunity.logo}
                   alt={opportunity.organization}
+                  loading="lazy"
                   className="w-full h-full object-cover rounded-[7px]"
                   onError={() => setLogoError(true)}
                 />
@@ -233,43 +242,57 @@ export default function OpportunityCard({
               )}
             </div>
 
-            {/* Org Name & Type Badge */}
             <div className="min-w-0">
               <div className="flex items-center space-x-1.5">
                 <span className="font-medium text-[13px] text-[#F5F1E8] truncate">
                   {opportunity.organization}
                 </span>
                 {opportunity.verified && (
-                  <span title="Verified Host">
+                  <span title="Verified by NIMBLUX" className="inline-flex">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#8FA58E] flex-shrink-0" />
                   </span>
                 )}
               </div>
-              <div className="flex items-center space-x-1.5 mt-0.5">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-mono font-medium bg-white/[0.05] text-[#A9AAA5] border border-white/[0.06]">
+              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10px] font-mono font-medium bg-white/[0.05] text-[#A9AAA5] border border-white/[0.06] capitalize">
                   {opportunity.category}
                 </span>
-                <span className="text-[11px] text-[#7E807B]">
-                  • {opportunity.location}
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[10px] font-mono bg-[#0E1110] text-[#D8B77A] border border-white/[0.06]">
+                  {modeBadge.label}
+                </span>
+                <span className="inline-flex items-center space-x-0.5 text-[11px] text-[#7E807B] truncate max-w-[140px]">
+                  <MapPin className="w-2.5 h-2.5 flex-shrink-0" />
+                  <span className="truncate">{opportunity.location}</span>
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Bookmark Action */}
-          <button
-            onClick={handleBookmark}
-            disabled={saving}
-            className={`p-1.5 rounded-[8px] border transition-colors ${
-              saved
-                ? "bg-[#D8B77A]/15 text-[#D8B77A] border-[#D8B77A]/30"
-                : "bg-[#0E1110] text-[#7E807B] border-white/[0.06] hover:text-[#F5F1E8] hover:border-white/[0.12]"
-            }`}
-            title={saved ? "Remove from saved" : "Save opportunity"}
-            aria-label="Save opportunity"
-          >
-            <Bookmark className={`w-3.5 h-3.5 ${saved ? "fill-[#D8B77A]" : ""}`} />
-          </button>
+          <div className="flex items-center space-x-1 flex-shrink-0 pt-1">
+            <button
+              type="button"
+              onClick={handleShare}
+              className="p-1.5 rounded-[8px] bg-[#0E1110] text-[#7E807B] border border-white/[0.06] hover:text-[#F5F1E8] hover:border-white/[0.14] transition-colors"
+              title="Share opportunity"
+              aria-label="Share opportunity"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-[#8FA58E]" /> : <Share2 className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleBookmark}
+              disabled={saving}
+              className={`p-1.5 rounded-[8px] border transition-colors ${
+                saved
+                  ? "bg-[#D8B77A]/15 text-[#D8B77A] border-[#D8B77A]/30"
+                  : "bg-[#0E1110] text-[#7E807B] border-white/[0.06] hover:text-[#F5F1E8] hover:border-white/[0.14]"
+              }`}
+              title={saved ? "Remove from saved" : "Save opportunity"}
+              aria-label="Save opportunity"
+            >
+              <Bookmark className={`w-3.5 h-3.5 ${saved ? "fill-[#D8B77A]" : ""}`} />
+            </button>
+          </div>
         </div>
 
         {/* Opportunity Title */}
@@ -284,14 +307,14 @@ export default function OpportunityCard({
 
         {/* Description */}
         {!compact && opportunity.description && (
-          <p className="mt-2 text-xs text-[#A9AAA5] line-clamp-2 leading-relaxed font-normal">
+          <p className="text-xs text-[#A9AAA5] line-clamp-2 leading-relaxed font-normal">
             {opportunity.description}
           </p>
         )}
 
         {/* Skills Tags */}
         {skillsList.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mt-3">
+          <div className="flex flex-wrap gap-1.5">
             {skillsList.map((skill) => (
               <span
                 key={skill}
@@ -302,29 +325,51 @@ export default function OpportunityCard({
             ))}
           </div>
         )}
+
+        {/* Source & Last Verified Metadata */}
+        <div className="flex items-center justify-between text-[10.5px] text-[#7E807B] font-mono pt-1">
+          <span className="inline-flex items-center space-x-1 truncate">
+            <Globe className="w-3 h-3 text-[#7E807B]" />
+            <span className="truncate">{sourceLabel}</span>
+          </span>
+          {verifiedDate && (
+            <span className="truncate">Verified {formatDate(verifiedDate)}</span>
+          )}
+        </div>
       </div>
 
       {/* Footer Info & Action Button */}
       <div className="px-5 py-3 bg-[#0E1110]/80 border-t border-white/[0.06] flex items-center justify-between gap-2">
-        <div className="flex flex-col">
+        <div className="flex flex-col min-w-0">
           {renderCompensation()}
           <div className="flex items-center space-x-1 font-mono text-[10.5px] text-[#7E807B] mt-0.5">
-            <Clock className="w-3 h-3 text-[#A9AAA5]" />
-            <span className={daysInfo.isUrgent ? "text-rose-400 font-semibold" : ""}>
-              {daysInfo.text}
+            <Clock className="w-3 h-3 text-[#A9AAA5] flex-shrink-0" />
+            <span
+              className={
+                isExpired
+                  ? "text-[#7E807B] line-through"
+                  : daysInfo.isUrgent
+                  ? "text-rose-400 font-semibold"
+                  : ""
+              }
+            >
+              {isExpired ? "Applications Closed" : daysInfo.text}
             </span>
           </div>
         </div>
 
-        {/* Primary Action Button */}
         {(() => {
           const isRegistrationType = ["WORKSHOP", "EVENT", "WEBINAR", "CONFERENCE"].includes(oppType);
-          const actionQuery = opportunity.isExternal ? "" : isRegistrationType ? "?action=register" : "?action=apply";
+          const actionQuery = isExpired || opportunity.isExternal ? "" : isRegistrationType ? "?action=register" : "?action=apply";
           return (
             <Link
               href={`/opportunity/${opportunity.slug}${actionQuery}`}
               onClick={handleApplyClick}
-              className="inline-flex items-center space-x-1 px-3.5 py-1.5 rounded-[8px] text-[12px] font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all"
+              className={`inline-flex items-center space-x-1 px-3.5 py-1.5 rounded-[8px] text-[12px] font-semibold transition-all flex-shrink-0 ${
+                isExpired
+                  ? "bg-[#151A18] text-[#A9AAA5] border border-white/[0.08] hover:text-[#F5F1E8]"
+                  : "text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm"
+              }`}
             >
               <span>{getButtonLabel()}</span>
               <ArrowRight className="w-3 h-3 ml-0.5" />

@@ -147,9 +147,8 @@ export default function OrganizerNavbar() {
     { label: "Opportunities", href: "/organizer/opportunities", icon: Briefcase },
     { label: "Applications", href: "/organizer/applications", icon: Users },
     { label: "Registrations", href: "/organizer/registrations", icon: Ticket },
-    { label: "Participants", href: "/organizer/participants", icon: Users },
     { label: "Hackathons", href: "/organizer/hackathons", icon: Trophy },
-    { label: "Events", href: "/organizer/events", icon: Calendar },
+    { label: "Certificates", href: "/organizer/certificates", icon: GraduationCap },
     { label: "Analytics", href: "/organizer/analytics", icon: BarChart3 },
   ];
 

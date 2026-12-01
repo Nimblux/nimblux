@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
+import { isSafeUrl } from "@/lib/security";
 
 export async function GET(req: NextRequest) {
   try {
@@ -11,16 +12,29 @@ export async function GET(req: NextRequest) {
     const type = searchParams.get("type");
     const mode = searchParams.get("mode");
     const paid = searchParams.get("paid");
+    const comp = searchParams.get("comp");
+    const fee = searchParams.get("fee");
+    const skills = searchParams.get("skills");
+    const location = searchParams.get("location");
+    const experience = searchParams.get("experience");
+    const education = searchParams.get("education");
+    const deadline = searchParams.get("deadline");
+    const verified = searchParams.get("verified");
     const sort = searchParams.get("sort") || "latest";
     const featured = searchParams.get("featured");
-    const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!) : undefined;
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const limitParam = searchParams.get("limit");
+    const pageSize = Math.min(50, Math.max(1, parseInt(limitParam || "12", 10) || 12));
 
     const currentUser = await getCurrentUser();
+    const now = new Date();
 
-    // Query builder - only public APPROVED opportunities
+    // Only public APPROVED opportunities
     const where: any = {
       status: "APPROVED",
     };
+
+    const andClauses: any[] = [];
 
     if (category && category !== "all") {
       where.category = category.toLowerCase();
@@ -34,14 +48,62 @@ export async function GET(req: NextRequest) {
       where.mode = mode.toUpperCase();
     }
 
-    if (paid === "paid") {
-      where.isPaid = true;
-    } else if (paid === "free") {
+    if (experience && experience !== "ALL") {
+      where.experienceLevel = { in: [experience.toUpperCase(), "ALL"] };
+    }
+
+    if (education && education !== "ANY") {
+      where.educationLevel = { in: [education.toUpperCase(), "ANY"] };
+    }
+
+    if (verified === "true") {
+      where.verified = true;
+    }
+
+    // Separate compensation filter vs registration fee filter
+    if (comp === "paid") {
+      andClauses.push({
+        OR: [{ stipend: { not: null } }, { salary: { not: null } }, { hasPrizePool: true }],
+      });
+    } else if (comp === "unpaid") {
+      andClauses.push({ stipend: null, salary: null });
+    }
+
+    if (fee === "free" || paid === "free") {
       where.isPaid = false;
+    } else if (fee === "paid" || paid === "paid") {
+      where.isPaid = true;
+    }
+
+    if (deadline === "24h") {
+      where.deadline = { gte: now, lte: new Date(now.getTime() + 24 * 60 * 60 * 1000) };
+    } else if (deadline === "7d") {
+      where.deadline = { gte: now, lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) };
+    } else if (deadline === "30d") {
+      where.deadline = { gte: now, lte: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000) };
+    } else if (deadline === "open") {
+      where.deadline = { gte: now };
     }
 
     if (featured === "true") {
       where.featured = true;
+    }
+
+    if (skills && skills.trim()) {
+      const skillTerm = skills.trim();
+      andClauses.push({
+        OR: [
+          { skills: { contains: skillTerm, mode: "insensitive" } },
+          { title: { contains: skillTerm, mode: "insensitive" } },
+          { description: { contains: skillTerm, mode: "insensitive" } },
+        ],
+      });
+    }
+
+    if (location && location.trim()) {
+      andClauses.push({
+        location: { contains: location.trim(), mode: "insensitive" },
+      });
     }
 
     const idsParam = searchParams.get("ids");
@@ -53,47 +115,55 @@ export async function GET(req: NextRequest) {
     }
 
     if (q && q.trim()) {
-      const term = q.trim().toLowerCase();
-      where.OR = [
-        { title: { contains: term, mode: "insensitive" } },
-        { organization: { contains: term, mode: "insensitive" } },
-        { description: { contains: term, mode: "insensitive" } },
-        { skills: { contains: term, mode: "insensitive" } },
-        { location: { contains: term, mode: "insensitive" } },
-        { eligibility: { contains: term, mode: "insensitive" } },
-        { instructor: { contains: term, mode: "insensitive" } },
-        { responsibilities: { contains: term, mode: "insensitive" } },
-      ];
+      const term = q.trim();
+      andClauses.push({
+        OR: [
+          { title: { contains: term, mode: "insensitive" } },
+          { organization: { contains: term, mode: "insensitive" } },
+          { description: { contains: term, mode: "insensitive" } },
+          { skills: { contains: term, mode: "insensitive" } },
+          { location: { contains: term, mode: "insensitive" } },
+          { eligibility: { contains: term, mode: "insensitive" } },
+          { instructor: { contains: term, mode: "insensitive" } },
+          { responsibilities: { contains: term, mode: "insensitive" } },
+        ],
+      });
     }
 
-    // Sorting logic
+    if (andClauses.length > 0) {
+      where.AND = andClauses;
+    }
+
     let orderBy: any = { createdAt: "desc" };
     if (sort === "deadline") {
       orderBy = { deadline: "asc" };
     } else if (sort === "popular") {
-      orderBy = { clicksCount: "desc" };
-    } else if (sort === "featured") {
-      orderBy = [{ featured: "desc" }, { createdAt: "desc" }];
+      orderBy = [{ clicksCount: "desc" }, { viewsCount: "desc" }];
+    } else if (sort === "featured" || sort === "relevance") {
+      orderBy = [{ featured: "desc" }, { clicksCount: "desc" }, { createdAt: "desc" }];
     }
 
-    const opportunities = await prisma.opportunity.findMany({
-      where,
-      orderBy,
-      take: limit,
-      include: {
-        createdBy: {
-          select: { id: true, name: true, profileImage: true },
-        },
-        _count: {
-          select: {
-            applications: true,
-            registrations: true,
+    const [opportunities, totalCount] = await Promise.all([
+      prisma.opportunity.findMany({
+        where,
+        orderBy,
+        skip: limitParam && !searchParams.get("page") ? 0 : (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          createdBy: {
+            select: { id: true, name: true, profileImage: true },
+          },
+          _count: {
+            select: {
+              applications: true,
+              registrations: true,
+            },
           },
         },
-      },
-    });
+      }),
+      prisma.opportunity.count({ where }),
+    ]);
 
-    // Check user bookmarks
     let bookmarkedIds = new Set<string>();
     if (currentUser) {
       const bookmarks = await prisma.bookmark.findMany({
@@ -110,7 +180,14 @@ export async function GET(req: NextRequest) {
       registrationsCount: opp._count.registrations,
     }));
 
-    return NextResponse.json({ opportunities: enriched, count: enriched.length });
+    return NextResponse.json({
+      opportunities: enriched,
+      count: enriched.length,
+      totalCount,
+      page,
+      pageSize,
+      totalPages: Math.ceil(totalCount / pageSize),
+    });
   } catch (error: any) {
     return NextResponse.json(
       { error: error.message || "Failed to fetch opportunities" },
@@ -156,6 +233,7 @@ export async function POST(req: NextRequest) {
       department,
       duration,
       experienceLevel,
+      educationLevel,
       responsibilities,
       requirements,
       benefits,
@@ -178,6 +256,7 @@ export async function POST(req: NextRequest) {
       prize3rd,
       prizeSpecial,
       prizeDetails,
+      sourceName,
     } = body;
 
     if (!title || !category || !organization || !deadline) {
@@ -187,13 +266,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Determine resolved application URL
     const resolvedIsExternal = Boolean(isExternal);
+    const candidateUrl = externalUrl?.trim() || applicationUrl?.trim();
+    if (resolvedIsExternal && candidateUrl && !isSafeUrl(candidateUrl)) {
+      return NextResponse.json(
+        { error: "External URL must be a valid http or https link." },
+        { status: 400 }
+      );
+    }
     const finalAppUrl = resolvedIsExternal
-      ? (externalUrl?.trim() || applicationUrl?.trim() || "https://nimblux.xyz")
-      : (applicationUrl?.trim() || "in-platform");
+      ? candidateUrl || "https://www.nimblux.xyz"
+      : applicationUrl?.trim() || "in-platform";
 
-    // Generate unique slug
     let baseSlug = slugify(body.slug?.trim() || `${organization}-${title}`);
     let uniqueSlug = baseSlug;
     let count = 1;
@@ -201,7 +285,6 @@ export async function POST(req: NextRequest) {
       uniqueSlug = `${baseSlug}-${count++}`;
     }
 
-    // Determine opportunity type if not specified
     const determinedType = (opportunityType || category || "OTHER").toUpperCase();
 
     const newOpportunity = await prisma.opportunity.create({
@@ -221,9 +304,9 @@ export async function POST(req: NextRequest) {
         stipend: stipend?.trim() || null,
         salary: salary?.trim() || null,
         registrationFee: registrationFee?.trim() || "Free",
-        isPaid: Boolean(isPaid || stipend || salary || (price && price.toLowerCase() !== "free")),
+        isPaid: Boolean(isPaid || (price && price.toLowerCase() !== "free")),
         isExternal: resolvedIsExternal,
-        externalUrl: resolvedIsExternal ? (externalUrl?.trim() || finalAppUrl) : null,
+        externalUrl: resolvedIsExternal ? externalUrl?.trim() || finalAppUrl : null,
         applicationUrl: finalAppUrl,
         deadline: new Date(deadline),
         startDate: startDate ? new Date(startDate) : null,
@@ -233,6 +316,7 @@ export async function POST(req: NextRequest) {
         department: department?.trim() || null,
         duration: duration?.trim() || null,
         experienceLevel: experienceLevel?.trim() || "ALL",
+        educationLevel: educationLevel?.trim() || "ANY",
         responsibilities: responsibilities?.trim() || null,
         requirements: requirements?.trim() || null,
         benefits: benefits?.trim() || null,
@@ -246,7 +330,11 @@ export async function POST(req: NextRequest) {
         agenda: agenda?.trim() || null,
         faq: faq?.trim() || null,
         rules: rules?.trim() || null,
-        customQuestions: customQuestions ? (typeof customQuestions === "string" ? customQuestions : JSON.stringify(customQuestions)) : null,
+        customQuestions: customQuestions
+          ? typeof customQuestions === "string"
+            ? customQuestions
+            : JSON.stringify(customQuestions)
+          : null,
         hasPrizePool: Boolean(hasPrizePool),
         totalPrizePool: totalPrizePool?.trim() || null,
         prizeCurrency: prizeCurrency?.trim() || "INR",
@@ -254,19 +342,20 @@ export async function POST(req: NextRequest) {
         prize2nd: prize2nd?.trim() || null,
         prize3rd: prize3rd?.trim() || null,
         prizeSpecial: prizeSpecial?.trim() || null,
-        status: body.status === "DRAFT" ? "DRAFT" : "PENDING", // DRAFT or PENDING moderation
+        prizeDetails: prizeDetails?.trim() || null,
+        sourceName: sourceName?.trim() || null,
+        status: body.status === "DRAFT" ? "DRAFT" : "PENDING",
         featured: false,
         verified: false,
         createdById: user.id,
       },
     });
 
-    // Notify user of submission
     await prisma.notification.create({
       data: {
         userId: user.id,
-        title: "Opportunity Submitted ⏳",
-        message: `Your submission "${title}" is now pending moderator approval. You will receive an update once reviewed.`,
+        title: "Opportunity Submitted",
+        message: `Your submission "${title}" is pending moderator approval.`,
         type: "SYSTEM",
         link: "/dashboard/submissions",
       },

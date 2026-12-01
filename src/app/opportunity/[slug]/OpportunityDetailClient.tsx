@@ -27,6 +27,8 @@ import {
   Send,
   Video,
   Lock,
+  Bell,
+  AlertCircle,
 } from "lucide-react";
 import { formatDate, getDaysRemaining, getWorkModeBadge, getApplicationStageBadge, getRegistrationStatusBadge, slugify } from "@/lib/utils";
 import { formatCurrency } from "@/lib/hackathon";
@@ -107,11 +109,14 @@ export default function OpportunityDetailClient({
   const [userApplication, setUserApplication] = useState<any>(null);
   const [userRegistration, setUserRegistration] = useState<any>(null);
   const [checkingStatus, setCheckingStatus] = useState(true);
+  const [reminderSaved, setReminderSaved] = useState(false);
+  const [reminderLoading, setReminderLoading] = useState(false);
 
   const oppType = (opportunity.opportunityType || opportunity.category || "OTHER").toUpperCase();
   const typeMeta = OPPORTUNITY_TYPES.find((t) => t.type === oppType) || OPPORTUNITY_TYPES[0];
   const isApplicationFlow = typeMeta.modeLabel === "application";
   const isExternal = Boolean(opportunity.isExternal);
+  const isExpired = getDaysRemaining(opportunity.deadline).isExpired;
 
   const categoryMeta = CATEGORIES.find(
     (c) => c.slug.toLowerCase() === opportunity.category.toLowerCase()
@@ -149,7 +154,31 @@ export default function OpportunityDetailClient({
 
   useEffect(() => {
     checkParticipationStatus();
+    fetch("/api/users/views", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ opportunityId: opportunity.id }),
+    }).catch(() => {});
   }, [opportunity.id, isApplicationFlow]);
+
+  const handleToggleReminder = async () => {
+    if (!currentUser) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setReminderLoading(true);
+    try {
+      const res = await fetch("/api/users/reminders", {
+        method: reminderSaved ? "DELETE" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ opportunityId: opportunity.id, hoursBefore: 48 }),
+      });
+      if (res.ok) setReminderSaved(!reminderSaved);
+    } catch {}
+    finally {
+      setReminderLoading(false);
+    }
+  };
 
   // If user wasn't passed via SSR initialUser, fetch session
   useEffect(() => {
@@ -599,8 +628,29 @@ export default function OpportunityDetailClient({
         {/* Right Sticky Sidebar */}
         <div className="lg:col-span-1 space-y-5 lg:sticky lg:top-24">
           <div className="rounded-[18px] bg-[#111615] p-6 border border-white/[0.08] space-y-4 shadow-card">
-            {/* Primary Action Button: Auth Protected */}
-            {isExternal ? (
+            {isExpired && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs flex items-start space-x-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-semibold">Applications Closed</div>
+                  <div className="text-[11px] text-rose-300/80">
+                    The deadline ({formatDate(opportunity.deadline)}) has passed. This listing is archived for reference.
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Primary Action Button: Auth Protected & Closed-aware */}
+            {isExpired ? (
+              <button
+                type="button"
+                disabled
+                className="w-full flex items-center justify-center space-x-2 py-3 px-6 rounded-[9px] font-semibold text-xs sm:text-sm text-[#7E807B] bg-[#151A18] border border-white/[0.08] cursor-not-allowed text-center"
+              >
+                <Lock className="w-4 h-4" />
+                <span>Opportunity Closed</span>
+              </button>
+            ) : isExternal ? (
               <a
                 href={opportunity.externalUrl || opportunity.applicationUrl}
                 target="_blank"
@@ -635,7 +685,7 @@ export default function OpportunityDetailClient({
                 <Ticket className="w-4 h-4" />
                 <span>
                   {userRegistration && userRegistration.status !== "CANCELLED"
-                    ? "Registered 🎟️ (Manage Pass)"
+                    ? "Registered (Manage Pass)"
                     : currentUser
                     ? "Register for Free"
                     : "Register Now"}
@@ -645,6 +695,7 @@ export default function OpportunityDetailClient({
 
             <div className="grid grid-cols-2 gap-2">
               <button
+                type="button"
                 onClick={handleBookmark}
                 disabled={saving}
                 className={`flex items-center justify-center space-x-2 py-2 px-4 rounded-[8px] text-xs font-semibold border transition-all ${
@@ -658,6 +709,7 @@ export default function OpportunityDetailClient({
               </button>
 
               <button
+                type="button"
                 onClick={() => setShareOpen(true)}
                 className="flex items-center justify-center space-x-2 py-2 px-4 rounded-[8px] text-xs font-semibold bg-[#0E1110] text-[#A9AAA5] border border-white/[0.06] hover:text-[#F5F1E8] hover:border-white/[0.12] transition-colors"
               >
@@ -666,13 +718,30 @@ export default function OpportunityDetailClient({
               </button>
             </div>
 
+            {!isExpired && (
+              <button
+                type="button"
+                onClick={handleToggleReminder}
+                disabled={reminderLoading}
+                className={`w-full flex items-center justify-center space-x-2 py-2 px-4 rounded-[8px] text-xs font-medium border transition-colors ${
+                  reminderSaved
+                    ? "bg-[#8FA58E]/15 text-[#8FA58E] border-[#8FA58E]/30"
+                    : "bg-[#0E1110] text-[#A9AAA5] border-white/[0.06] hover:text-[#F5F1E8]"
+                }`}
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>{reminderSaved ? "Deadline Reminder Set (48h before)" : "Set Deadline Reminder"}</span>
+              </button>
+            )}
+
             <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
               <button
+                type="button"
                 onClick={() => setReportOpen(true)}
                 className="flex items-center space-x-1.5 text-[#7E807B] hover:text-rose-400 transition-colors text-[11px]"
               >
                 <Flag className="w-3 h-3" />
-                <span>Report listing issue</span>
+                <span>Report incorrect information</span>
               </button>
             </div>
           </div>
@@ -784,6 +853,39 @@ export default function OpportunityDetailClient({
         opportunityTitle={opportunity.title}
         onClose={() => setReportOpen(false)}
       />
+
+      {/* Sticky Mobile Bottom Apply Bar */}
+      <div className="lg:hidden fixed bottom-[56px] left-0 right-0 z-30 bg-[#111615]/95 backdrop-blur-md border-t border-white/[0.1] px-4 py-2.5 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-[#F5F1E8] truncate">{opportunity.title}</div>
+          <div className="text-[10.5px] font-mono text-[#A9AAA5]">
+            {isExpired ? "Applications Closed" : daysInfo.text}
+          </div>
+        </div>
+        {isExpired ? (
+          <span className="px-4 py-2 rounded-lg bg-[#151A18] text-[#7E807B] text-xs font-semibold border border-white/[0.08] flex-shrink-0">
+            Closed
+          </span>
+        ) : isExternal ? (
+          <a
+            href={opportunity.externalUrl || opportunity.applicationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={handleExternalClick}
+            className="px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0"
+          >
+            Apply Now
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={isApplicationFlow ? handleApplyClick : handleRegisterClick}
+            className="px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0"
+          >
+            {isApplicationFlow ? "Apply Now" : "Register"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -17,6 +17,8 @@ import {
   Trophy,
   BookOpen,
   Mail,
+  Images,
+  Award,
 } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
 
@@ -66,6 +68,18 @@ export default function AdminSidebar() {
       label: "Events Manager",
       href: "/admin/events",
       icon: Calendar,
+      badge: null,
+    },
+    {
+      label: "Event Gallery",
+      href: "/admin/gallery",
+      icon: Images,
+      badge: null,
+    },
+    {
+      label: "Certificates Suite",
+      href: "/admin/certificates",
+      icon: Award,
       badge: null,
     },
     {
