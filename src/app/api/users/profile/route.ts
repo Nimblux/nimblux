@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { slugify } from "@/lib/utils";
 
 export async function GET() {
   try {
@@ -30,6 +31,15 @@ export async function GET() {
         phone: true,
         googleId: true,
         authProvider: true,
+        interests: true,
+        preferredModes: true,
+        educationLevel: true,
+        resumeUrl: true,
+        digestFrequency: true,
+        emailNotifications: true,
+        deadlineReminders: true,
+        passportPublic: true,
+        passportSlug: true,
         createdAt: true,
       },
     });
@@ -51,7 +61,7 @@ export async function GET() {
         ...user,
         profileImage: resolvedImage,
         profileImageUrl: resolvedImage,
-        resumeUrl: latestApp?.resumeUrl || null,
+        resumeUrl: user.resumeUrl || latestApp?.resumeUrl || null,
       },
     });
   } catch (error: any) {
@@ -81,9 +91,24 @@ export async function PATCH(req: NextRequest) {
       linkedinUrl,
       portfolioUrl,
       phone,
+      interests,
+      preferredModes,
+      educationLevel,
+      resumeUrl,
+      digestFrequency,
+      emailNotifications,
+      deadlineReminders,
+      passportPublic,
+      passportSlug,
     } = body;
 
     const newImage = (profileImageUrl || profileImage)?.trim() || null;
+
+    let resolvedPassportSlug: string | undefined = undefined;
+    if (passportSlug !== undefined) {
+      const cleaned = slugify(String(passportSlug || ""));
+      resolvedPassportSlug = cleaned || sessionUser.id;
+    }
 
     const updated = await prisma.user.update({
       where: { id: sessionUser.id },
@@ -101,6 +126,15 @@ export async function PATCH(req: NextRequest) {
         linkedinUrl: linkedinUrl !== undefined ? linkedinUrl?.trim() || null : undefined,
         portfolioUrl: portfolioUrl !== undefined ? portfolioUrl?.trim() || null : undefined,
         phone: phone !== undefined ? phone?.trim() || null : undefined,
+        interests: interests !== undefined ? interests?.trim() || null : undefined,
+        preferredModes: preferredModes !== undefined ? preferredModes?.trim() || null : undefined,
+        educationLevel: educationLevel !== undefined ? educationLevel?.trim() || null : undefined,
+        resumeUrl: resumeUrl !== undefined ? resumeUrl?.trim() || null : undefined,
+        digestFrequency: digestFrequency !== undefined ? String(digestFrequency) : undefined,
+        emailNotifications: emailNotifications !== undefined ? Boolean(emailNotifications) : undefined,
+        deadlineReminders: deadlineReminders !== undefined ? Boolean(deadlineReminders) : undefined,
+        passportPublic: passportPublic !== undefined ? Boolean(passportPublic) : undefined,
+        passportSlug: resolvedPassportSlug,
       },
       select: {
         id: true,
@@ -119,8 +153,15 @@ export async function PATCH(req: NextRequest) {
         linkedinUrl: true,
         portfolioUrl: true,
         phone: true,
-        googleId: true,
-        authProvider: true,
+        interests: true,
+        preferredModes: true,
+        educationLevel: true,
+        resumeUrl: true,
+        digestFrequency: true,
+        emailNotifications: true,
+        deadlineReminders: true,
+        passportPublic: true,
+        passportSlug: true,
       },
     });
 

@@ -26,6 +26,7 @@ export default function OrganizerLayout({
     !pathname.startsWith("/organizer/analytics") &&
     !pathname.startsWith("/organizer/organization") &&
     !pathname.startsWith("/organizer/onboarding") &&
+    !pathname.startsWith("/organizer/certificates") &&
     pathname !== "/organizer";
 
   useEffect(() => {

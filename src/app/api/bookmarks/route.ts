@@ -91,8 +91,10 @@ export async function PATCH(req: NextRequest) {
       "APPLIED",
       "UNDER_REVIEW",
       "SHORTLISTED",
-      "REJECTED",
+      "INTERVIEW",
       "SELECTED",
+      "REJECTED",
+      "WITHDRAWN",
     ];
 
     if (!validStatuses.includes(status)) {

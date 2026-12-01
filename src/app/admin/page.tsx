@@ -14,10 +14,15 @@ import {
   ArrowRight,
   Shield,
   Sparkles,
+  Images,
+  Award,
+  Activity,
 } from "lucide-react";
 
 export default function AdminOverviewPage() {
   const [stats, setStats] = useState<any>(null);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [systemHealth, setSystemHealth] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -25,6 +30,8 @@ export default function AdminOverviewPage() {
       .then((res) => res.json())
       .then((data) => {
         if (data.stats) setStats(data.stats);
+        if (data.recentAuditLogs) setAuditLogs(data.recentAuditLogs);
+        if (data.systemHealth) setSystemHealth(data.systemHealth);
       })
       .catch((e) => console.error(e))
       .finally(() => setLoading(false));
@@ -185,7 +192,73 @@ export default function AdminOverviewPage() {
           </div>
           <p className="text-[11px] text-ivory-500 font-mono">Flagged listings</p>
         </div>
+
+        {/* Expired Opportunities */}
+        <div className="p-5 rounded-2xl bg-charcoal-card border border-charcoal-cardBorder space-y-2 shadow-card">
+          <div className="flex items-center justify-between text-xs text-ivory-400 font-mono">
+            <span className="font-semibold">Expired Opps</span>
+            <Clock className="w-4 h-4 text-ivory-500" />
+          </div>
+          <div className="font-serif-heading font-medium text-2xl sm:text-3xl text-ivory-100">
+            {stats?.expiredOpportunities || 0}
+          </div>
+          <p className="text-[11px] text-ivory-500 font-mono">{stats?.activeUsers || 0} active users (30d)</p>
+        </div>
+
+        {/* Organizer Approvals */}
+        <div className="p-5 rounded-2xl bg-charcoal-card border border-charcoal-cardBorder space-y-2 shadow-card">
+          <div className="flex items-center justify-between text-xs text-ivory-400 font-mono">
+            <span className="font-semibold">Organizer Approvals</span>
+            <Users className="w-4 h-4 text-bronze-400" />
+          </div>
+          <div className="font-serif-heading font-medium text-2xl sm:text-3xl text-ivory-100">
+            {stats?.pendingOrganizers || 0}
+          </div>
+          <p className="text-[11px] text-ivory-500 font-mono">Awaiting verification</p>
+        </div>
+
+        {/* Gallery Albums */}
+        <div className="p-5 rounded-2xl bg-charcoal-card border border-charcoal-cardBorder space-y-2 shadow-card">
+          <div className="flex items-center justify-between text-xs text-ivory-400 font-mono">
+            <span className="font-semibold">Event Gallery</span>
+            <Images className="w-4 h-4 text-bronze-400" />
+          </div>
+          <div className="font-serif-heading font-medium text-2xl sm:text-3xl text-ivory-100">
+            {stats?.galleryAlbums || 0}
+          </div>
+          <p className="text-[11px] text-ivory-500 font-mono">{stats?.galleryPhotos || 0} photographs</p>
+        </div>
+
+        {/* Issued Certificates */}
+        <div className="p-5 rounded-2xl bg-charcoal-card border border-charcoal-cardBorder space-y-2 shadow-card">
+          <div className="flex items-center justify-between text-xs text-ivory-400 font-mono">
+            <span className="font-semibold">Issued Certificates</span>
+            <Award className="w-4 h-4 text-forest-400" />
+          </div>
+          <div className="font-serif-heading font-medium text-2xl sm:text-3xl text-ivory-100">
+            {stats?.issuedCertificates || 0}
+          </div>
+          <p className="text-[11px] text-ivory-500 font-mono">
+            {stats?.revokedCertificates || 0} revoked • {stats?.pendingTemplates || 0} pending templates
+          </p>
+        </div>
       </div>
+
+      {/* System Health & Email Status */}
+      {systemHealth && (
+        <div className="p-4 rounded-2xl bg-charcoal-card border border-charcoal-cardBorder flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
+          <div className="flex items-center space-x-2 text-ivory-200">
+            <Activity className="w-4 h-4 text-forest-400" />
+            <span>System Health:</span>
+            <span className="px-2 py-0.5 rounded bg-forest-500/15 text-forest-300">DB {systemHealth.database}</span>
+            <span className="px-2 py-0.5 rounded bg-forest-500/15 text-forest-300">Cloudinary {systemHealth.cloudinary}</span>
+            <span className="px-2 py-0.5 rounded bg-forest-500/15 text-forest-300">SMTP {systemHealth.smtp}</span>
+          </div>
+          <div className="text-ivory-400">
+            Newsletter Confirmed: {stats?.newsletterConfirmed || 0} • Failed Cert Emails: {stats?.failedCertEmails || 0}
+          </div>
+        </div>
+      )}
 
       {/* Quick Navigation Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -245,7 +318,72 @@ export default function AdminOverviewPage() {
             <ArrowRight className="w-3.5 h-3.5" />
           </div>
         </Link>
+
+        <Link
+          href="/admin/gallery"
+          className="p-6 rounded-3xl bg-charcoal-card border border-charcoal-cardBorder hover:border-bronze-500/30 flex flex-col justify-between space-y-4 shadow-card transition-all"
+        >
+          <div className="space-y-2">
+            <div className="w-10 h-10 rounded-xl bg-bronze-500/10 border border-bronze-500/25 flex items-center justify-center text-bronze-300">
+              <Images className="w-5 h-5" />
+            </div>
+            <h3 className="font-serif-heading font-medium text-base text-ivory-100">Event Gallery</h3>
+            <p className="text-xs text-ivory-500 leading-relaxed">
+              Create albums for ORVIX, Innovathon & events, upload photos, edit captions, and manage downloads.
+            </p>
+          </div>
+          <div className="text-xs font-semibold text-bronze-400 flex items-center space-x-1 font-mono">
+            <span>Manage Gallery</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </div>
+        </Link>
+
+        <Link
+          href="/admin/certificates"
+          className="p-6 rounded-3xl bg-charcoal-card border border-charcoal-cardBorder hover:border-bronze-500/30 flex flex-col justify-between space-y-4 shadow-card transition-all"
+        >
+          <div className="space-y-2">
+            <div className="w-10 h-10 rounded-xl bg-forest-500/10 border border-forest-500/25 flex items-center justify-center text-forest-300">
+              <Award className="w-5 h-5" />
+            </div>
+            <h3 className="font-serif-heading font-medium text-base text-ivory-100">Certificates Suite</h3>
+            <p className="text-xs text-ivory-500 leading-relaxed">
+              Design templates, approve organizer layouts, issue bulk credentials, and audit verifications.
+            </p>
+          </div>
+          <div className="text-xs font-semibold text-forest-400 flex items-center space-x-1 font-mono">
+            <span>Open Certificates</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </div>
+        </Link>
       </div>
+
+      {/* Recent Admin Audit Logs */}
+      {auditLogs.length > 0 && (
+        <div className="rounded-3xl bg-charcoal-card border border-charcoal-cardBorder p-6 space-y-3">
+          <h2 className="text-sm font-bold text-ivory-100 font-mono uppercase tracking-wider">
+            Recent Administrator Audit Logs
+          </h2>
+          <div className="space-y-2 text-xs">
+            {auditLogs.map((log) => (
+              <div
+                key={log.id}
+                className="p-3 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder flex flex-wrap items-center justify-between gap-2"
+              >
+                <div>
+                  <span className="font-mono text-bronze-300 font-semibold">{log.action}</span>
+                  <span className="text-ivory-400 ml-2">
+                    ({log.targetType}: {log.targetId}) by {log.admin?.name || "Admin"}
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono text-ivory-500">
+                  {new Date(log.createdAt).toLocaleString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

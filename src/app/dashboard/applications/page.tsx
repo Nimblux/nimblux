@@ -2,201 +2,210 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Send,
-  Building2,
-  Calendar,
-  Clock,
-  ExternalLink,
-  CheckCircle2,
-  AlertCircle,
-  FileText,
-  Briefcase,
-  ChevronRight,
-  ArrowRight,
-} from "lucide-react";
+import { Send, ArrowRight, Bookmark } from "lucide-react";
 import { formatDate, getApplicationStageBadge } from "@/lib/utils";
 import { APPLICATION_STAGES } from "@/lib/constants";
+
+const EXTERNAL_STATUS_OPTIONS = [
+  { value: "SAVED", label: "Saved" },
+  { value: "APPLIED", label: "Applied" },
+  { value: "UNDER_REVIEW", label: "Under Review" },
+  { value: "SHORTLISTED", label: "Shortlisted" },
+  { value: "INTERVIEW", label: "Interview" },
+  { value: "SELECTED", label: "Selected" },
+  { value: "REJECTED", label: "Rejected" },
+  { value: "WITHDRAWN", label: "Withdrawn" },
+];
 
 export default function MyApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [applications, setApplications] = useState<any[]>([]);
-  const [selectedApp, setSelectedApp] = useState<any>(null);
+  const [trackedExternal, setTrackedExternal] = useState<any[]>([]);
+  const [statusMessage, setStatusMessage] = useState("");
+
+  const loadData = () => {
+    Promise.all([
+      fetch("/api/users/applications").then((r) => r.json()).catch(() => ({})),
+      fetch("/api/bookmarks").then((r) => r.json()).catch(() => ({})),
+    ])
+      .then(([appData, bookData]) => {
+        setApplications(appData.applications || []);
+        setTrackedExternal(bookData.opportunities || []);
+      })
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
-    fetch("/api/users/applications")
-      .then((res) => res.json())
-      .then((data) => {
-        setApplications(data.applications || []);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    loadData();
   }, []);
+
+  const handleUpdateExternalStatus = async (opportunityId: string, status: string) => {
+    const res = await fetch("/api/bookmarks", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ opportunityId, status }),
+    });
+    if (res.ok) {
+      setTrackedExternal((prev) =>
+        prev.map((item) =>
+          item.id === opportunityId ? { ...item, applicationStatus: status } : item
+        )
+      );
+      setStatusMessage("Application tracking status updated.");
+      setTimeout(() => setStatusMessage(""), 2500);
+    }
+  };
 
   if (loading) {
     return (
       <div className="min-h-[50vh] flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-bronze-400 border-t-transparent animate-spin" />
+        <div className="w-8 h-8 rounded-full border-2 border-[#D8B77A] border-t-transparent animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-charcoal-cardBorder">
+    <div className="space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
         <div>
-          <h2 className="font-serif-heading font-medium text-2xl text-ivory-100">
-            My Applications
-          </h2>
-          <p className="text-xs text-ivory-400 mt-0.5">
-            Track active internship, job, scholarship, fellowship, and volunteer applications.
+          <h2 className="font-bold text-2xl text-[#F5F1E8]">Application Tracker</h2>
+          <p className="text-xs text-[#A9AAA5] mt-0.5">
+            Track native NIMBLUX applications and manually manage statuses for external opportunities.
           </p>
         </div>
-        <div className="text-xs font-mono text-bronze-300">
-          {applications.length} {applications.length === 1 ? "application" : "applications"} submitted
+        <div className="text-xs font-mono text-[#D8B77A]">
+          {applications.length} native • {trackedExternal.length} tracked
         </div>
       </div>
 
-      {applications.length === 0 ? (
-        <div className="p-12 text-center rounded-3xl bg-charcoal-card border border-charcoal-cardBorder space-y-4">
-          <div className="w-12 h-12 rounded-full bg-bronze-500/15 text-bronze-300 flex items-center justify-center mx-auto">
-            <Send className="w-6 h-6" />
-          </div>
-          <h3 className="font-serif-heading font-medium text-xl text-ivory-100">
-            No Applications Yet
-          </h3>
-          <p className="text-xs text-ivory-400 max-w-sm mx-auto">
-            Discover internships, jobs, scholarships, and fellowships accepting native 1-click in-platform applications.
-          </p>
-          <Link
-            href="/internships"
-            className="inline-flex items-center space-x-2 px-6 py-2.5 rounded-xl font-bold text-xs text-charcoal-950 bg-bronze-500 hover:bg-bronze-400 transition-all"
-          >
-            <span>Explore Opportunities</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+      {statusMessage && (
+        <div className="p-3 rounded-xl bg-[#8FA58E]/15 border border-[#8FA58E]/30 text-xs text-[#F5F1E8]">
+          {statusMessage}
         </div>
-      ) : (
-        <div className="space-y-4">
-          {applications.map((app) => {
-            const opp = app.opportunity;
-            const badge = getApplicationStageBadge(app.status);
-            const currentStageIndex = APPLICATION_STAGES.findIndex((s) => s.key === app.status);
+      )}
 
-            return (
-              <div
-                key={app.id}
-                className="p-6 rounded-3xl bg-charcoal-card border border-charcoal-cardBorder hover:border-bronze-500/30 transition-all shadow-card space-y-5"
-              >
-                {/* Top Info */}
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                  <div className="flex items-start space-x-3.5 min-w-0">
-                    <div className="w-12 h-12 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder flex items-center justify-center p-1.5 shadow-sm overflow-hidden flex-shrink-0">
-                      {opp?.logo ? (
-                        <img
-                          src={opp.logo}
-                          alt={opp.organization}
-                          className="w-full h-full object-cover rounded-lg"
-                        />
-                      ) : (
-                        <div className="w-full h-full rounded-lg bg-bronze-500/15 flex items-center justify-center font-bold text-bronze-300 text-xs font-mono">
-                          {opp?.organization?.slice(0, 2).toUpperCase() || "OP"}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center space-x-2">
-                        <span className="text-xs font-semibold text-ivory-300">
-                          {opp?.organization}
-                        </span>
-                        <span className="text-[10px] font-mono uppercase text-bronze-400 bg-bronze-500/10 px-2 py-0.5 rounded">
-                          {opp?.opportunityType || opp?.category}
-                        </span>
-                      </div>
-
+      {/* Native Applications */}
+      <section className="space-y-4">
+        <h3 className="text-sm font-mono uppercase tracking-wider text-[#A9AAA5]">
+          In-Platform Applications
+        </h3>
+        {applications.length === 0 ? (
+          <div className="p-8 text-center rounded-2xl bg-[#111615] border border-white/[0.08] space-y-3">
+            <Send className="w-7 h-7 text-[#D8B77A] mx-auto" />
+            <p className="text-xs text-[#A9AAA5]">
+              No native in-platform applications yet.
+            </p>
+            <Link
+              href="/internships"
+              className="inline-flex items-center space-x-2 px-5 py-2 rounded-xl font-semibold text-xs text-[#090B0B] bg-[#D8B77A]"
+            >
+              <span>Explore Internships</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {applications.map((app) => {
+              const opp = app.opportunity;
+              const badge = getApplicationStageBadge(app.status);
+              const currentStageIndex = APPLICATION_STAGES.findIndex((s) => s.key === app.status);
+              return (
+                <div
+                  key={app.id}
+                  className="p-5 rounded-2xl bg-[#111615] border border-white/[0.08] space-y-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="text-xs text-[#A9AAA5]">{opp?.organization}</div>
                       <Link
                         href={`/opportunity/${opp?.slug}`}
-                        className="font-serif-heading font-medium text-lg text-ivory-100 hover:text-bronze-300 transition-colors line-clamp-1 block"
+                        className="font-bold text-base text-[#F5F1E8] hover:text-[#D8B77A]"
                       >
                         {opp?.title}
                       </Link>
-
-                      <div className="text-xs text-ivory-500 flex flex-wrap items-center gap-3">
-                        <span>Applied on: {formatDate(app.createdAt)}</span>
-                        {opp?.stipend && <span>• Stipend: {opp.stipend}</span>}
-                        {opp?.salary && <span>• Salary: {opp.salary}</span>}
+                      <div className="text-[11px] text-[#7E807B] font-mono mt-0.5">
+                        Submitted {formatDate(app.createdAt)}
                       </div>
                     </div>
-                  </div>
-
-                  <div className="flex items-center space-x-2 self-start">
-                    <span
-                      className={`inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold ${badge.className}`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${badge.dotColor}`} />
-                      <span>{badge.label}</span>
+                    <span className={`px-3 py-1 rounded-lg text-xs font-mono ${badge.className}`}>
+                      {badge.label}
                     </span>
                   </div>
-                </div>
 
-                {/* Visual Pipeline Progress Tracker */}
-                <div className="pt-2">
-                  <div className="text-[11px] font-mono uppercase text-ivory-500 font-bold mb-2">
-                    Application Stage Progress
-                  </div>
-                  <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-                    {APPLICATION_STAGES.filter((s) => s.key !== "REJECTED").map((stage, idx) => {
-                      const isCompleted = app.status === "SELECTED" || (currentStageIndex >= 0 && currentStageIndex >= idx && app.status !== "REJECTED");
-                      const isCurrent = app.status === stage.key;
-
-                      return (
+                  {currentStageIndex >= 0 && (
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[10px] font-mono">
+                      {APPLICATION_STAGES.map((st, idx) => (
                         <div
-                          key={stage.key}
-                          className={`p-2 sm:p-2.5 rounded-xl border text-center transition-all ${
-                            isCurrent
-                              ? "bg-bronze-500/20 border-bronze-500 text-ivory-100"
-                              : isCompleted
-                              ? "bg-forest-500/10 border-forest-500/30 text-forest-300"
-                              : "bg-charcoal-900 border-charcoal-cardBorder text-ivory-600"
+                          key={st.key}
+                          className={`px-2 py-1 rounded text-center border ${
+                            idx <= currentStageIndex
+                              ? "bg-[#D8B77A]/15 border-[#D8B77A]/35 text-[#D8B77A]"
+                              : "bg-[#090B0B] border-white/[0.06] text-[#7E807B]"
                           }`}
                         >
-                          <div className="text-[10px] sm:text-xs font-mono font-bold truncate">
-                            {stage.label}
-                          </div>
+                          {st.label}
                         </div>
-                      );
-                    })}
-                  </div>
-
-                  {app.status === "REJECTED" && (
-                    <div className="mt-2 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center space-x-2">
-                      <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                      <span>Application not selected for this position.</span>
+                      ))}
                     </div>
                   )}
                 </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
-                {/* Footer Controls */}
-                <div className="pt-3 border-t border-charcoal-cardBorder flex items-center justify-between text-xs">
-                  <div className="text-ivory-500 font-mono text-[11px]">
-                    {app.resumeUrl ? "✓ Resume linked" : "Profile submitted"}
-                  </div>
-
+      {/* External & Saved Pipeline */}
+      <section className="space-y-4 pt-4 border-t border-white/[0.08]">
+        <div className="flex items-center space-x-2">
+          <Bookmark className="w-4 h-4 text-[#D8B77A]" />
+          <h3 className="text-sm font-mono uppercase tracking-wider text-[#A9AAA5]">
+            External & Saved Opportunity Tracker
+          </h3>
+        </div>
+        {trackedExternal.length === 0 ? (
+          <p className="text-xs text-[#7E807B]">
+            Bookmark any opportunity to track its application status (Saved → Applied → Shortlisted → Interview → Selected).
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {trackedExternal.map((item) => (
+              <div
+                key={item.id}
+                className="p-4 rounded-2xl bg-[#111615] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div>
+                  <div className="text-xs text-[#A9AAA5]">{item.organization}</div>
                   <Link
-                    href={`/opportunity/${opp?.slug}`}
-                    className="text-xs font-bold text-bronze-400 hover:text-bronze-300 transition-colors inline-flex items-center space-x-1"
+                    href={`/opportunity/${item.slug}`}
+                    className="font-semibold text-sm text-[#F5F1E8] hover:text-[#D8B77A]"
                   >
-                    <span>View Opportunity</span>
-                    <ExternalLink className="w-3 h-3" />
+                    {item.title}
                   </Link>
+                  <div className="text-[11px] text-[#7E807B] font-mono">
+                    Deadline: {formatDate(item.deadline)}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <select
+                    value={item.applicationStatus || "SAVED"}
+                    onChange={(e) => handleUpdateExternalStatus(item.id, e.target.value)}
+                    aria-label={`Status for ${item.title}`}
+                    className="px-3 py-1.5 rounded-xl bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
+                  >
+                    {EXTERNAL_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
