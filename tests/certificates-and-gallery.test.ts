@@ -13,8 +13,8 @@ import {
 } from "@/lib/gallery/validation";
 
 describe("Certificates Engine & Gallery Validation", () => {
-  it("provides 12 built-in templates, 15 categories, and all placeholders", () => {
-    expect(BUILT_IN_TEMPLATES.length).toBe(12);
+  it("provides 15 built-in templates, 15 categories, and all placeholders", () => {
+    expect(BUILT_IN_TEMPLATES.length).toBe(15);
     expect(BUILT_IN_TEMPLATES[0].layout.isDarkTheme).toBe(false);
     expect(CERTIFICATE_CATEGORIES.length).toBe(15);
     expect(CERTIFICATE_PLACEHOLDERS).toContain("{{recipient_name}}");

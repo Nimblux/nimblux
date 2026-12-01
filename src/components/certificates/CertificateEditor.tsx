@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
   Undo2,
   Redo2,
@@ -14,6 +15,7 @@ import {
   Layers,
   Trash2,
   Eye,
+  EyeOff,
   Save,
   CheckCircle2,
   ArrowUp,
@@ -26,9 +28,13 @@ import {
   AlignCenter,
   AlignRight,
   RotateCw,
+  RotateCcw,
   FolderOpen,
   PenTool,
   RefreshCw,
+  Download,
+  Send,
+  AlertTriangle,
 } from "lucide-react";
 import {
   BUILT_IN_TEMPLATES,
@@ -38,8 +44,12 @@ import {
   CertificateLayoutConfig,
   PAGE_PRESETS,
   PagePresetKey,
+  SIGNATURE_HANDWRITTEN_FONTS,
+  autoFixLayoutOverlaps,
+  detectLayoutCollisions,
   resolvePageDimensions,
 } from "@/lib/certificates/constants";
+import { exportCertificateLayoutToPngBlob } from "@/lib/certificates/png-export";
 import CertificatePreviewCanvas from "./CertificatePreviewCanvas";
 import SignatureStudioModal, { SavedSignatureAsset } from "./SignatureStudioModal";
 
@@ -458,20 +468,57 @@ export default function CertificateEditor({
       ? `${asset.signatoryDesignation || "Authorized Signatory"}, ${asset.signatoryOrg}`
       : asset.signatoryDesignation || "Authorized Signatory";
 
+    const sigNameText = asset.signatoryName || asset.name || "Authorized Signatory";
+    const typedCfg = (() => {
+      if (!asset.typedConfig) return null;
+      try {
+        return JSON.parse(asset.typedConfig);
+      } catch {
+        return null;
+      }
+    })();
+
+    const isTyped = (asset.signatureMode || "").toUpperCase() === "TYPE" && typedCfg;
+    const isTextOnly = (asset.signatureMode || "").toUpperCase() === "TEXT_ONLY";
+
+    const graphicElement: CertificateElement | null = isTyped
+      ? {
+          id: `sig-typed-${suffix}`,
+          type: "text",
+          label: `Typed Signature: ${sigNameText}`,
+          content: typedCfg.typedText || sigNameText,
+          x: xPos,
+          y: yBase,
+          width: sigWidth,
+          height: sigHeight,
+          fontFamily: typedCfg.typedFont || "SigGreatVibes",
+          fontSize: typedCfg.typedFontSize || 30,
+          fontWeight: "normal",
+          color: typedCfg.typedColor || (layout.isDarkTheme ? "#F5F1E8" : "#0F172A"),
+          letterSpacing: typedCfg.typedLetterSpacing ?? 0.5,
+          rotation: typedCfg.typedRotation ?? 0,
+          opacity: typedCfg.typedOpacity ?? 1,
+          textAlign: "center",
+          zIndex: maxZ + 1,
+        }
+      : !isTextOnly && asset.url
+      ? {
+          id: `sig-img-${suffix}`,
+          type: "image",
+          label: `Signature: ${sigNameText}`,
+          src: asset.url,
+          x: xPos,
+          y: yBase,
+          width: sigWidth,
+          height: sigHeight,
+          objectFit: "contain",
+          aspectLocked: true,
+          zIndex: maxZ + 1,
+        }
+      : null;
+
     const blockEls: CertificateElement[] = [
-      {
-        id: `sig-img-${suffix}`,
-        type: "image",
-        label: `Signature: ${asset.signatoryName || asset.name}`,
-        src: asset.url,
-        x: xPos,
-        y: yBase,
-        width: sigWidth,
-        height: sigHeight,
-        objectFit: "contain",
-        aspectLocked: true,
-        zIndex: maxZ + 1,
-      },
+      ...(graphicElement ? [graphicElement] : []),
       {
         id: `sig-line-${suffix}`,
         type: "shape",
@@ -488,7 +535,7 @@ export default function CertificateEditor({
         id: `sig-name-${suffix}`,
         type: "text",
         label: "Signatory Name",
-        content: asset.signatoryName || asset.name || "Authorized Signatory",
+        content: sigNameText,
         x: xPos - 26,
         y: yBase + sigHeight + 10,
         width: sigWidth + 52,
@@ -641,8 +688,80 @@ export default function CertificateEditor({
     }
   };
 
+  const collisions = detectLayoutCollisions(layout, width, height);
+
+  const handleExportSamplePng = async () => {
+    const blob = await exportCertificateLayoutToPngBlob({
+      layout,
+      width,
+      height,
+      backgroundAsset,
+      values: SAMPLE_PREVIEW_VALUES,
+      scale: 2,
+      isSample: true,
+    });
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${name.replace(/[^a-zA-Z0-9_-]/g, "_")}-SAMPLE.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const handleExportSamplePdf = async () => {
+    const res = await fetch("/api/certificates/sample", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        templateId: initialTemplate?.id,
+        customLayout: layout,
+        width,
+        height,
+        orientation,
+        pagePreset,
+        backgroundAsset,
+        category,
+        certificateTitle: SAMPLE_PREVIEW_VALUES.certificate_title,
+        recipientName: SAMPLE_PREVIEW_VALUES.recipient_name,
+        eventName: SAMPLE_PREVIEW_VALUES.event_name,
+        organizationName: SAMPLE_PREVIEW_VALUES.organization_name,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || "Failed to generate sample PDF");
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${name.replace(/[^a-zA-Z0-9_-]/g, "_")}-SAMPLE.pdf`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
   return (
     <div className="space-y-4">
+      {/* Collision Warning Banner */}
+      {collisions.length > 0 && (
+        <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
+          <div className="flex items-center space-x-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+            <span>
+              {collisions.length} layout notice(s): {collisions[0].message}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => commitLayout(autoFixLayoutOverlaps(layout, width, height))}
+            className="px-3 py-1 rounded-lg bg-[#D8B77A] text-[#090B0B] font-semibold"
+          >
+            Auto-Fix Overlaps
+          </button>
+        </div>
+      )}
       {/* Top Toolbar */}
       <div className="rounded-2xl bg-[#111615] border border-white/[0.08] p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -742,9 +861,43 @@ export default function CertificateEditor({
             <Eye className="w-3.5 h-3.5" />
             <span>{previewMode ? "Edit Canvas" : "Live Preview"}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setZoom(0.72)}
+            className="inline-flex items-center space-x-1 px-2 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[11px] text-[#A9AAA5]"
+            title="Reset Canvas Zoom & View"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Reset View</span>
+          </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportSamplePng}
+            className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
+            title="Export high-resolution PNG preview"
+          >
+            <Download className="w-3.5 h-3.5 text-[#8FA58E]" />
+            <span>Export PNG</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportSamplePdf}
+            className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
+            title="Export Watermarked Sample PDF"
+          >
+            <Download className="w-3.5 h-3.5 text-[#D8B77A]" />
+            <span>Export Sample PDF</span>
+          </button>
+          <Link
+            href={isAdmin ? "/admin/certificates/issue" : "/organizer/certificates/issue"}
+            className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-white/[0.12] text-xs text-[#D8B77A]"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>Issue</span>
+          </Link>
           <button
             type="button"
             onClick={onCancel}
@@ -1249,7 +1402,7 @@ export default function CertificateEditor({
                     }}
                     className={`group ${
                       isSelected ? "ring-2 ring-[#D8B77A]" : "hover:ring-1 hover:ring-[#D8B77A]/50"
-                    }`}
+                    } ${el.hidden ? "opacity-25 border border-dashed border-rose-400" : ""}`}
                   >
                     {el.type === "shape" && (
                       <div
@@ -1265,7 +1418,13 @@ export default function CertificateEditor({
                       />
                     )}
                     {el.type === "qr" && (
-                      <div className="w-full h-full bg-white text-black border border-zinc-300 flex items-center justify-center font-mono text-[10px] font-bold">
+                      <div
+                        style={{
+                          backgroundColor: el.bgColor || "#FFFFFF",
+                          color: el.color || "#090B0B",
+                        }}
+                        className="w-full h-full border border-zinc-300 flex items-center justify-center font-mono text-[10px] font-bold"
+                      >
                         QR CODE
                       </div>
                     )}
@@ -1286,12 +1445,13 @@ export default function CertificateEditor({
                     {el.type === "text" && (
                       <div
                         style={{
-                          fontFamily:
-                            el.fontFamily === "Times" || el.fontFamily === "Serif"
-                              ? "Georgia, serif"
-                              : el.fontFamily === "Courier" || el.fontFamily === "Mono"
-                              ? "monospace"
-                              : "Inter, sans-serif",
+                          fontFamily: el.fontFamily?.startsWith("Sig")
+                            ? `"${el.fontFamily}", cursive`
+                            : el.fontFamily === "Times" || el.fontFamily === "Serif"
+                            ? "Georgia, serif"
+                            : el.fontFamily === "Courier" || el.fontFamily === "Mono"
+                            ? "monospace"
+                            : "Inter, sans-serif",
                           fontSize: (el.fontSize || 16) * zoom,
                           fontWeight: el.fontWeight === "bold" ? 700 : 400,
                           color: el.color || "#111827",
@@ -1366,6 +1526,14 @@ export default function CertificateEditor({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
+                    onClick={() => updateElement(selectedElement.id, { hidden: !selectedElement.hidden })}
+                    className={`p-1 rounded bg-[#090B0B] ${selectedElement.hidden ? "text-rose-400" : "text-[#A9AAA5]"}`}
+                    title={selectedElement.hidden ? "Show Element" : "Hide Element"}
+                  >
+                    {selectedElement.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => updateElement(selectedElement.id, { locked: !selectedElement.locked })}
                     className={`p-1 rounded bg-[#090B0B] ${selectedElement.locked ? "text-[#D8B77A]" : "text-[#A9AAA5]"}`}
                     title={selectedElement.locked ? "Unlock" : "Lock"}
@@ -1435,6 +1603,11 @@ export default function CertificateEditor({
                       <option value="Sans">Sans (Noto Sans)</option>
                       <option value="Serif">Serif (Noto Serif)</option>
                       <option value="Mono">Mono (JetBrains)</option>
+                      {SIGNATURE_HANDWRITTEN_FONTS.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.label} (Handwritten)
+                        </option>
+                      ))}
                     </select>
                     <input
                       type="number"
@@ -1564,6 +1737,40 @@ export default function CertificateEditor({
                       }
                     />
                     <span>Lock aspect ratio while resizing</span>
+                  </label>
+                </div>
+              )}
+
+              {selectedElement.type === "qr" && (
+                <div className="space-y-2 p-2.5 rounded-lg bg-[#090B0B] border border-white/[0.06]">
+                  <div className="text-[10px] font-mono uppercase text-[#D8B77A]">QR Customization</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1">
+                      <span className="text-[10px] text-[#7E807B]">Foreground</span>
+                      <input
+                        type="color"
+                        value={selectedElement.color || "#090B0B"}
+                        onChange={(e) => updateElement(selectedElement.id, { color: e.target.value })}
+                        className="w-full h-7 rounded bg-[#111615] border border-white/[0.08]"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-[10px] text-[#7E807B]">Background</span>
+                      <input
+                        type="color"
+                        value={selectedElement.bgColor || "#FFFFFF"}
+                        onChange={(e) => updateElement(selectedElement.id, { bgColor: e.target.value })}
+                        className="w-full h-7 rounded bg-[#111615] border border-white/[0.08]"
+                      />
+                    </label>
+                  </div>
+                  <label className="flex items-center space-x-2 text-[11px] text-[#A9AAA5]">
+                    <input
+                      type="checkbox"
+                      checked={layout.showQrLabel !== false}
+                      onChange={(e) => commitLayout({ ...layout, showQrLabel: e.target.checked })}
+                    />
+                    <span>Show &ldquo;Scan to verify&rdquo; label</span>
                   </label>
                 </div>
               )}
@@ -1706,6 +1913,31 @@ export default function CertificateEditor({
                   className="px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08] text-[#A9AAA5] hover:text-[#F5F1E8]"
                 >
                   Align Bottom
+                </button>
+              </div>
+              <div className="flex items-center justify-between pt-2 text-[10.5px]">
+                <label className="flex items-center space-x-1.5 text-[#A9AAA5]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(selectedElement.allowOverlap)}
+                    onChange={(e) =>
+                      updateElement(selectedElement.id, { allowOverlap: e.target.checked })
+                    }
+                  />
+                  <span>Allow decorative overlap</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateElement(selectedElement.id, {
+                      x: Math.round((width - selectedElement.width) / 2),
+                      y: Math.round((height - selectedElement.height) / 2),
+                      rotation: 0,
+                    })
+                  }
+                  className="text-[#D8B77A] hover:underline"
+                >
+                  Reset Position
                 </button>
               </div>
             </div>

@@ -7,15 +7,35 @@ import {
   PenTool,
   Eraser,
   Undo2,
+  Redo2,
   Sparkles,
   Crop,
   CheckCircle2,
   AlertTriangle,
+  Type,
+  FileText,
 } from "lucide-react";
 import {
   findNonTransparentBounds,
   removeLightBackgroundRgba,
 } from "@/lib/certificates/signature-canvas";
+import {
+  SIGNATURE_HANDWRITTEN_FONTS,
+  SignatureFontId,
+  SignatureMode,
+} from "@/lib/certificates/constants";
+
+export interface TypedSignatureConfig {
+  typedText: string;
+  typedFont: SignatureFontId;
+  typedFontSize: number;
+  typedColor: string;
+  typedLetterSpacing: number;
+  typedRotation: number;
+  typedOpacity: number;
+  width: number;
+  height: number;
+}
 
 export interface SavedSignatureAsset {
   id: string;
@@ -26,18 +46,26 @@ export interface SavedSignatureAsset {
   width?: number | null;
   height?: number | null;
   format?: string | null;
+  signatureMode?: SignatureMode | string | null;
+  typedConfig?: string | null;
   signatoryName?: string | null;
   signatoryDesignation?: string | null;
   signatoryOrg?: string | null;
   visibility: string;
   isActive: boolean;
+  isArchived?: boolean;
   version: number;
+  uploadedBy?: string;
+  uploader?: { id: string; name: string; organizationName?: string | null };
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 interface SignatureStudioModalProps {
   open: boolean;
   isAdmin: boolean;
   replacingAsset?: SavedSignatureAsset | null;
+  initialMode?: "upload" | "draw" | "type" | "text_only";
   onClose: () => void;
   onSaved: (asset: SavedSignatureAsset) => void;
 }
@@ -54,6 +82,9 @@ const ROLE_PRESETS = [
   "Principal",
   "Head of Organising Committee",
   "Event Coordinator",
+  "Program Organizer",
+  "Judge",
+  "Mentor",
   "Authorized Signatory",
 ];
 
@@ -69,10 +100,11 @@ export default function SignatureStudioModal({
   open,
   isAdmin,
   replacingAsset = null,
+  initialMode,
   onClose,
   onSaved,
 }: SignatureStudioModalProps) {
-  const [mode, setMode] = useState<"upload" | "draw">("upload");
+  const [mode, setMode] = useState<"upload" | "draw" | "type" | "text_only">(initialMode || "upload");
 
   // Upload processing state
   const [dragActive, setDragActive] = useState(false);
@@ -88,12 +120,26 @@ export default function SignatureStudioModal({
   const [previewDataUrl, setPreviewDataUrl] = useState<string>("");
   const [qualityWarning, setQualityWarning] = useState("");
 
-  // Draw pad state
+  // Draw pad state (with full Undo + Redo stack & preview toggle)
   const drawCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [redoStrokes, setRedoStrokes] = useState<Stroke[]>([]);
+  const [drawPreviewUrl, setDrawPreviewUrl] = useState<string>("");
   const activeStrokeRef = useRef<Stroke | null>(null);
   const [penColor, setPenColor] = useState("#090B0B");
   const [penThickness, setPenThickness] = useState(3);
+
+  // Type signature state (8 bundled handwritten fonts)
+  const [typedText, setTypedText] = useState("");
+  const [typedFont, setTypedFont] = useState<SignatureFontId>("SigGreatVibes");
+  const [typedFontSize, setTypedFontSize] = useState(34);
+  const [typedColor, setTypedColor] = useState("#090B0B");
+  const [typedLetterSpacing, setTypedLetterSpacing] = useState(0.5);
+  const [typedRotation, setTypedRotation] = useState(-2);
+  const [typedOpacity, setTypedOpacity] = useState(1);
+  const [typedBoxWidth, setTypedBoxWidth] = useState(180);
+  const [typedBoxHeight, setTypedBoxHeight] = useState(54);
+  const [typedAuthConfirmed, setTypedAuthConfirmed] = useState(false);
 
   // Metadata & permissions state
   const [name, setName] = useState(replacingAsset?.name || "");
@@ -116,17 +162,44 @@ export default function SignatureStudioModal({
       setSignatoryDesignation(replacingAsset.signatoryDesignation || "Authorized Signatory");
       setSignatoryOrg(replacingAsset.signatoryOrg || "NIMBLUX");
       setVisibility(replacingAsset.visibility);
+      const m = (replacingAsset.signatureMode || "UPLOAD").toLowerCase();
+      if (m === "type") setMode("type");
+      else if (m === "draw") setMode("draw");
+      else if (m === "text_only") setMode("text_only");
+      else setMode("upload");
+
+      if (replacingAsset.typedConfig) {
+        try {
+          const cfg = JSON.parse(replacingAsset.typedConfig) as Partial<TypedSignatureConfig>;
+          if (cfg.typedText) setTypedText(cfg.typedText);
+          if (cfg.typedFont) setTypedFont(cfg.typedFont);
+          if (cfg.typedFontSize) setTypedFontSize(cfg.typedFontSize);
+          if (cfg.typedColor) setTypedColor(cfg.typedColor);
+          if (cfg.typedLetterSpacing !== undefined) setTypedLetterSpacing(cfg.typedLetterSpacing);
+          if (cfg.typedRotation !== undefined) setTypedRotation(cfg.typedRotation);
+          if (cfg.typedOpacity !== undefined) setTypedOpacity(cfg.typedOpacity);
+          if (cfg.width) setTypedBoxWidth(cfg.width);
+          if (cfg.height) setTypedBoxHeight(cfg.height);
+          setTypedAuthConfirmed(true);
+        } catch {}
+      }
     } else {
+      setMode(initialMode || "upload");
       setName("");
       setSignatoryName("");
       setSignatoryDesignation("Authorized Signatory");
       setSignatoryOrg("NIMBLUX");
       setVisibility(isAdmin ? "ADMIN_ONLY" : "PRIVATE");
+      setTypedText("");
+      setTypedAuthConfirmed(false);
+      setStrokes([]);
+      setRedoStrokes([]);
+      setDrawPreviewUrl("");
     }
     setError("");
     setQualityWarning("");
     setUploadProgress(0);
-  }, [replacingAsset, isAdmin, open]);
+  }, [replacingAsset, initialMode, isAdmin, open]);
 
   // Process uploaded raster image with white-background removal & cropping
   useEffect(() => {
@@ -285,6 +358,8 @@ export default function SignatureStudioModal({
     const pt = getCanvasPoint(e);
     const stroke: Stroke = { color: penColor, thickness: penThickness, points: [pt] };
     activeStrokeRef.current = stroke;
+    setRedoStrokes([]);
+    setDrawPreviewUrl("");
     setStrokes((prev) => [...prev, stroke]);
   };
 
@@ -373,10 +448,30 @@ export default function SignatureStudioModal({
       return;
     }
 
+    if (mode === "type") {
+      if (!(typedText.trim() || signatoryName.trim())) {
+        setError("Enter text for your handwritten signature.");
+        return;
+      }
+      if (!typedAuthConfirmed) {
+        setError("Confirm authorization before creating a typed signature.");
+        return;
+      }
+    }
+
     setSaving(true);
     setUploadProgress(10);
     try {
       let uploadResult: any = null;
+      let serializedTypedConfig: string | null = null;
+      const dbSignatureMode: SignatureMode =
+        mode === "draw"
+          ? "DRAW"
+          : mode === "type"
+          ? "TYPE"
+          : mode === "text_only"
+          ? "TEXT_ONLY"
+          : "UPLOAD";
 
       if (mode === "draw") {
         const blob = await exportDrawnTransparentPng();
@@ -386,6 +481,21 @@ export default function SignatureStudioModal({
           return;
         }
         uploadResult = await uploadBlobWithProgress(blob, "drawn-signature.png");
+      } else if (mode === "type") {
+        const cfg: TypedSignatureConfig = {
+          typedText: typedText.trim() || signatoryName.trim(),
+          typedFont,
+          typedFontSize,
+          typedColor,
+          typedLetterSpacing,
+          typedRotation,
+          typedOpacity,
+          width: typedBoxWidth,
+          height: typedBoxHeight,
+        };
+        serializedTypedConfig = JSON.stringify(cfg);
+      } else if (mode === "text_only") {
+        // Text-only credential block without graphical asset
       } else if (rawSvgFile) {
         uploadResult = await uploadBlobWithProgress(rawSvgFile, rawSvgFile.name);
       } else if (previewDataUrl) {
@@ -393,7 +503,7 @@ export default function SignatureStudioModal({
         const blob = await res.blob();
         uploadResult = await uploadBlobWithProgress(blob, "processed-signature.png");
       } else if (!replacingAsset) {
-        setError("Please upload or draw a signature graphic.");
+        setError("Please upload, draw, type, or choose text-only signature mode.");
         setSaving(false);
         return;
       }
@@ -406,6 +516,8 @@ export default function SignatureStudioModal({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             name: finalName,
+            signatureMode: dbSignatureMode,
+            typedConfig: serializedTypedConfig,
             signatoryName: signatoryName.trim(),
             signatoryDesignation: signatoryDesignation.trim(),
             signatoryOrg: signatoryOrg.trim(),
@@ -431,11 +543,13 @@ export default function SignatureStudioModal({
           body: JSON.stringify({
             name: finalName,
             type: "SIGNATURE",
-            url: uploadResult.url,
-            publicId: uploadResult.publicId,
-            width: uploadResult.width,
-            height: uploadResult.height,
-            format: uploadResult.format,
+            signatureMode: dbSignatureMode,
+            typedConfig: serializedTypedConfig,
+            url: uploadResult?.url || "",
+            publicId: uploadResult?.publicId || null,
+            width: uploadResult?.width || (mode === "type" ? typedBoxWidth : null),
+            height: uploadResult?.height || (mode === "type" ? typedBoxHeight : null),
+            format: uploadResult?.format || (mode === "type" ? "font" : mode === "text_only" ? "text" : "png"),
             signatoryName: signatoryName.trim(),
             signatoryDesignation: signatoryDesignation.trim(),
             signatoryOrg: signatoryOrg.trim(),
@@ -473,28 +587,29 @@ export default function SignatureStudioModal({
           </button>
         </div>
 
-        {/* Mode Switch */}
-        <div className="grid grid-cols-2 gap-2 bg-[#090B0B] p-1 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setMode("upload")}
-            className={`py-2 rounded-lg flex items-center justify-center space-x-1.5 font-semibold ${
-              mode === "upload" ? "bg-[#D8B77A] text-[#090B0B]" : "text-[#A9AAA5]"
-            }`}
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Upload Image & Clean Background</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("draw")}
-            className={`py-2 rounded-lg flex items-center justify-center space-x-1.5 font-semibold ${
-              mode === "draw" ? "bg-[#D8B77A] text-[#090B0B]" : "text-[#A9AAA5]"
-            }`}
-          >
-            <PenTool className="w-3.5 h-3.5" />
-            <span>Draw Signature (Touch / Mouse / Stylus)</span>
-          </button>
+        {/* 4-Mode Selector */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-[#090B0B] p-1 rounded-xl">
+          {[
+            { id: "upload", label: "Upload Image", icon: Upload },
+            { id: "draw", label: "Draw Pad", icon: PenTool },
+            { id: "type", label: "Type Signature", icon: Type },
+            { id: "text_only", label: "Text Only", icon: FileText },
+          ].map((tabItem) => {
+            const Icon = tabItem.icon;
+            return (
+              <button
+                key={tabItem.id}
+                type="button"
+                onClick={() => setMode(tabItem.id as any)}
+                className={`py-2 px-2 rounded-lg flex items-center justify-center space-x-1.5 font-semibold transition-colors ${
+                  mode === tabItem.id ? "bg-[#D8B77A] text-[#090B0B]" : "text-[#A9AAA5] hover:text-[#F5F1E8]"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tabItem.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -624,7 +739,7 @@ export default function SignatureStudioModal({
                 </div>
               )}
             </div>
-          ) : (
+          ) : mode === "draw" ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 bg-[#090B0B] p-2.5 rounded-xl border border-white/[0.08]">
                 <div className="flex items-center gap-1.5">
@@ -650,7 +765,7 @@ export default function SignatureStudioModal({
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[#7E807B]">Width:</span>
                   <input
                     type="range"
@@ -663,7 +778,14 @@ export default function SignatureStudioModal({
                   />
                   <button
                     type="button"
-                    onClick={() => setStrokes((s) => s.slice(0, -1))}
+                    onClick={() => {
+                      setStrokes((s) => {
+                        if (s.length === 0) return s;
+                        const last = s[s.length - 1];
+                        setRedoStrokes((r) => [...r, last]);
+                        return s.slice(0, -1);
+                      });
+                    }}
                     disabled={strokes.length === 0}
                     className="px-2 py-1 rounded bg-[#151A18] text-[#A9AAA5] disabled:opacity-40 inline-flex items-center space-x-1"
                   >
@@ -672,7 +794,38 @@ export default function SignatureStudioModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setStrokes([])}
+                    onClick={() => {
+                      setRedoStrokes((r) => {
+                        if (r.length === 0) return r;
+                        const last = r[r.length - 1];
+                        setStrokes((s) => [...s, last]);
+                        return r.slice(0, -1);
+                      });
+                    }}
+                    disabled={redoStrokes.length === 0}
+                    className="px-2 py-1 rounded bg-[#151A18] text-[#A9AAA5] disabled:opacity-40 inline-flex items-center space-x-1"
+                  >
+                    <Redo2 className="w-3.5 h-3.5" />
+                    <span>Redo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const blob = await exportDrawnTransparentPng();
+                      if (blob) setDrawPreviewUrl(URL.createObjectURL(blob));
+                    }}
+                    disabled={strokes.length === 0}
+                    className="px-2 py-1 rounded bg-[#D8B77A]/15 text-[#D8B77A] disabled:opacity-40"
+                  >
+                    Preview Export
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStrokes([]);
+                      setRedoStrokes([]);
+                      setDrawPreviewUrl("");
+                    }}
                     className="px-2 py-1 rounded bg-rose-500/10 text-rose-400 inline-flex items-center space-x-1"
                   >
                     <Eraser className="w-3.5 h-3.5" />
@@ -694,8 +847,170 @@ export default function SignatureStudioModal({
                   className="w-full h-44 cursor-crosshair block"
                 />
               </div>
+
+              {drawPreviewUrl && (
+                <div
+                  className="h-20 rounded-xl border border-white/[0.1] flex items-center justify-center p-2"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(45deg, #d4d4d8 25%, transparent 25%), linear-gradient(-45deg, #d4d4d8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d4d4d8 75%), linear-gradient(-45deg, transparent 75%, #d4d4d8 75%)",
+                    backgroundSize: "14px 14px",
+                    backgroundPosition: "0 0, 0 7px, 7px -7px, -7px 0px",
+                    backgroundColor: "#f4f4f5",
+                  }}
+                >
+                  <img src={drawPreviewUrl} alt="Transparent drawn export preview" className="max-h-full object-contain" />
+                </div>
+              )}
+
               <p className="text-[10.5px] font-mono text-[#7E807B]">
-                Drawn signatures are exported automatically as crisp transparent PNGs (white canvas backdrop is never exported).
+                Drawn signatures are trimmed and exported automatically as crisp transparent PNGs (mouse, touch & stylus supported).
+              </p>
+            </div>
+          ) : mode === "type" ? (
+            <div className="space-y-3 p-4 rounded-xl bg-[#090B0B] border border-white/[0.08]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="text-[#A9AAA5]">Typed Signature Text *</span>
+                  <input
+                    type="text"
+                    value={typedText}
+                    onChange={(e) => setTypedText(e.target.value)}
+                    placeholder={signatoryName || "Type your authorized name"}
+                    className="w-full px-3 py-2 rounded-xl bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[#A9AAA5]">Handwritten Style Font (8 Licensed Fonts)</span>
+                  <select
+                    value={typedFont}
+                    onChange={(e) => setTypedFont(e.target.value as SignatureFontId)}
+                    className="w-full px-3 py-2 rounded-xl bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
+                  >
+                    {SIGNATURE_HANDWRITTEN_FONTS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.label} ({f.license})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px]">
+                <label className="space-y-1">
+                  <span className="text-[#7E807B]">Ink Color</span>
+                  <input
+                    type="color"
+                    value={typedColor}
+                    onChange={(e) => setTypedColor(e.target.value)}
+                    className="w-full h-8 rounded bg-[#111615] border border-white/[0.08]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[#7E807B]">Font Size</span>
+                  <input
+                    type="number"
+                    min={16}
+                    max={68}
+                    value={typedFontSize}
+                    onChange={(e) => setTypedFontSize(Number(e.target.value) || 34)}
+                    className="w-full px-2 py-1.5 rounded bg-[#111615] border border-white/[0.08]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[#7E807B]">Spacing</span>
+                  <input
+                    type="number"
+                    step={0.5}
+                    min={-1}
+                    max={12}
+                    value={typedLetterSpacing}
+                    onChange={(e) => setTypedLetterSpacing(Number(e.target.value) || 0)}
+                    className="w-full px-2 py-1.5 rounded bg-[#111615] border border-white/[0.08]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[#7E807B]">Rotate (°)</span>
+                  <input
+                    type="number"
+                    min={-25}
+                    max={25}
+                    value={typedRotation}
+                    onChange={(e) => setTypedRotation(Number(e.target.value) || 0)}
+                    className="w-full px-2 py-1.5 rounded bg-[#111615] border border-white/[0.08]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[#7E807B]">Width (px)</span>
+                  <input
+                    type="number"
+                    min={80}
+                    max={340}
+                    value={typedBoxWidth}
+                    onChange={(e) => setTypedBoxWidth(Number(e.target.value) || 180)}
+                    className="w-full px-2 py-1.5 rounded bg-[#111615] border border-white/[0.08]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[#7E807B]">Opacity</span>
+                  <input
+                    type="number"
+                    min={0.2}
+                    max={1}
+                    step={0.05}
+                    value={typedOpacity}
+                    onChange={(e) => setTypedOpacity(Number(e.target.value) || 1)}
+                    className="w-full px-2 py-1.5 rounded bg-[#111615] border border-white/[0.08]"
+                  />
+                </label>
+              </div>
+
+              <div
+                className="h-24 rounded-xl border border-white/[0.1] flex items-center justify-center overflow-hidden"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(45deg, #e4e4e7 25%, transparent 25%), linear-gradient(-45deg, #e4e4e7 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e4e4e7 75%), linear-gradient(-45deg, transparent 75%, #e4e4e7 75%)",
+                  backgroundSize: "14px 14px",
+                  backgroundPosition: "0 0, 0 7px, 7px -7px, -7px 0px",
+                  backgroundColor: "#ffffff",
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: `"${typedFont}", cursive`,
+                    fontSize: `${typedFontSize}px`,
+                    color: typedColor,
+                    letterSpacing: `${typedLetterSpacing}px`,
+                    transform: `rotate(${typedRotation}deg)`,
+                    opacity: typedOpacity,
+                    width: `${typedBoxWidth}px`,
+                    height: `${typedBoxHeight}px`,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {typedText.trim() || signatoryName.trim() || "Your Signature"}
+                </span>
+              </div>
+
+              <label className="flex items-start space-x-2 text-[11px] text-[#A9AAA5]">
+                <input
+                  type="checkbox"
+                  checked={typedAuthConfirmed}
+                  onChange={(e) => setTypedAuthConfirmed(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  I attest that this typed signature represents my own authorized signature or explicitly authorized signatory approval for official certificates.
+                </span>
+              </label>
+            </div>
+          ) : (
+            <div className="p-4 rounded-xl bg-[#090B0B] border border-white/[0.08] space-y-2 text-[#A9AAA5]">
+              <div className="font-semibold text-[#F5F1E8]">Text-Only Signatory Record</div>
+              <p className="text-[11px] leading-relaxed">
+                Stores a reusable signatory profile (name, designation, organization, and permissions) without a graphical signature image or handwritten stroke.
               </p>
             </div>
           )}

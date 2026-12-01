@@ -78,3 +78,31 @@ Inspection of the live `IssuedCertificate` row (`NMX-2026-7446DDFE4882`, recipie
 4. **Signature Library, RBAC & 1–6 Signature Blocks (`CertificateEditor.tsx`, `CertificateIssuerWorkspace.tsx`, `constants.ts`):**
    - Up to 6 independent signature blocks with presets (`Founder & CEO`, `Head of Department`, `Principal`, `Head of Organising Committee`, `Event Coordinator`, `Authorized Signatory`), aspect-ratio locking, align/rotate/opacity/cropZoom, signature line toggle, font size, ink color, and spacing controls.
    - Role permissions (`ADMIN` manages global library, organizer allow-lists via `/api/certificates/organizers`, and revocation; `ORGANIZER` manages org signatures and authorized ones; students/visitors receive `401`/`403`), enforced server-side via `evaluateSignatureAssetAccess()` & `verifySignatureAssetAuthorization()` across single & bulk issuance with `AdminAuditLog` trails.
+
+---
+
+## 7. NIMBLUX Final Production Upgrade & Advanced Certificate Studio (V5)
+
+### 7.1 P0 Root Cause & Fix (`NMX-2026-C31F0EDD9705` Coordinator Certificate)
+- **Root Cause Observed in DB `layoutSnapshot`:** `buildSignatureBlockElements()` previously derived `slotW = usableW / cols = 845px` when rendering 1 signature (`cols = 1`), giving `sig-line-1` an `x: 78, width: 811` rule cutting almost across the full `1123px` sheet, and centered `sig-name-1` (`x: 68, width: 831`) directly on top of center-aligned `issue-date` (`y: 588`), `credential-id` (`y: 616`), and `verification-link` (`x: 342, y: 642`).
+- **Root Cause Fix (`src/lib/certificates/constants.ts`, `src/lib/certificates/pdf.ts`):**
+  - Strictly bounded block and signature-line widths (`blockW` `<= 240px` for defaults, `<= 360px` max; `lineWidth` clamped `<= blockW`), with single signatures defaulting cleanly to bottom-left (`SINGLE_LEFT`, `x: 72..308`), clear of center metadata (`x: 342..782`) and bottom-right QR (`x: 890`).
+  - Fixed baseline calculation (`topLeadingOffset`) and center-origin rotation math (`getCenterRotatedOrigin()`) in `pdf.ts` plus font/asset caching (`FONT_BYTES_CACHE` / `PUBLIC_ASSET_CACHE`).
+  - Added bounding-box collision detection (`detectLayoutCollisions()` including thin `1.5px` rule detection with zero padding clipping) and `autoFixLayoutOverlaps()`, enforced server-side in `service.ts` before PDF/DB write.
+
+### 7.2 4-Mode Signature Studio, Direct Positioning, PNG Export & Issuance Workflows
+- **4 Signature Modes (`UPLOAD`, `DRAW`, `TYPE`, `TEXT_ONLY`):**
+  - Bundled 8 OFL / Apache-2.0 handwritten TTF fonts (`Great Vibes`, `Sacramento`, `Allura`, `Alex Brush`, `Parisienne`, `Pinyon Script`, `Pacifico`, `Satisfy`) in `public/fonts/signatures/`, loaded via `@font-face` (`src/app/globals.css`) and embedded via `@pdf-lib/fontkit` in `src/lib/certificates/pdf.ts`.
+  - Added Draw Redo stack + export preview, Type signature controls (8 fonts, size, color, letter spacing, rotation, opacity, self-authorization attestation), and searchable/archivable/duplicable Signature Library (`prisma/migrations/20261201183000_signature_studio_complete_v5/migration.sql`).
+- **Interactive Direct-on-Canvas Signature Placement & 0–6 Blocks:** Drag & drop bounding boxes and horizontal block resize directly on `CertificatePreviewCanvas.tsx`, independent typography/line/spacing controls, 9 role presets, manual `(x, y)` coordinate preservation (`customPosition`), `SINGLE_LEFT` / `SINGLE_CENTER` / `SINGLE_RIGHT` / `AUTO` / `CUSTOM` presets.
+- **Sample PDF & Print-Quality PNG Export:** `/api/certificates/sample` generates watermarked non-credential sample PDFs; `src/lib/certificates/png-export.ts` renders 2× resolution PNGs in Studio, Issuance Workspace, and Public Verification (`CertificateVerificationClient.tsx`).
+- **Issuance Safeguards, Corrections & Email:** Pre-issuance confirmation review, asset reachability gate (`validateSignatureImageLoadable()`), optional PDF email attachments (`src/lib/email.ts`), full signature snapshot preservation across `/api/certificates/manage/[id]/reissue`, Admin/Organizer correction approval (`PATCH /api/certificates/corrections`), tightened legacy opportunity certificate status validation (`APPROVED`/`PUBLISHED`/`COMPLETED` check), default active deadline filtering in `/api/opportunities`, and restricted `next.config.mjs` / CSP `img-src` / `object-src`.
+
+### 7.3 Final Measured Verification Summary
+- **`npm run typecheck`:** Passed (`exit code 0`).
+- **`npm run lint`:** Passed (`exit code 0`, zero errors; zero warnings on touched files).
+- **`npm test`:** **6/6 files passed (36/36 tests passing)** including `tests/certificate-studio-complete.test.ts` covering Coordinator P0 regression, all 8 handwritten TTF embeddings, mixed 6-signature PDF generation, collision detection & auto-fix, custom `(x, y)` retention, QR decoding, RBAC, and snapshot isolation.
+- **`npm run build`:** Passed (`exit code 0`, `143/143` pages built cleanly, shared First Load JS `87.6 kB`, Homepage `115 kB`).
+- **Live Server Crawl (`next start -p 3098`, 51 routes):** All public/API routes returned `200`, auth/admin routes strictly enforced `401`/`403`, malformed `%ZZ` returned `400`, redirects returned `307`/`308`, nonexistent routes returned `404` (`0` server errors).
+- **Database Integrity (`PostgreSQL`):** Verified zero data loss (`232` users, `27` opportunities, `3` hackathons, `3` issued certificates, `18` templates, `2` certificate assets).
+- **Dependency Audit (`npm audit --omit=dev`):** Remaining advisories belong exclusively to the locked `next@14.2.35` / `postcss` / `source-map-js` dependency tree (mitigated via strict CSP, `dangerouslyAllowSVG: false`, locked `images.remotePatterns`, and absence of unauthenticated Server Actions; major Next `15.5.x`/`16.x` migration documented separately due to breaking async route param changes).

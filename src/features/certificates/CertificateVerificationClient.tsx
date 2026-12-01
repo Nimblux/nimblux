@@ -28,6 +28,7 @@ import {
 } from "@/lib/certificates/constants";
 import { formatDate } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
+import { exportCertificateLayoutToPngBlob } from "@/lib/certificates/png-export";
 
 interface VerificationResult {
   valid: boolean;
@@ -226,9 +227,9 @@ export default function CertificateVerificationClient({
         icon: AlertTriangle,
       };
     }
-    if (st === "ERROR" || st === "RATE_LIMITED") {
+    if (st === "ERROR" || st === "RATE_LIMITED" || st === "UNVERIFIED_LEGACY") {
       return {
-        label: "Verification Service Notice",
+        label: st === "UNVERIFIED_LEGACY" ? "Unverified Legacy Record" : "Verification Service Notice",
         classes: "bg-amber-500/15 border-amber-500/35 text-amber-300",
         icon: AlertTriangle,
       };
@@ -434,16 +435,44 @@ export default function CertificateVerificationClient({
                     <span>{copied ? "Copied URL" : "Share Link"}</span>
                   </button>
                   {cert.downloadUrl && (
-                    <a
-                      href={cert.downloadUrl}
-                      onClick={() =>
-                        trackEvent("cert_download", { credential_id: cert.credentialId })
-                      }
-                      className="flex-1 inline-flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-[#D8B77A] text-[#090B0B] font-semibold"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download PDF</span>
-                    </a>
+                    <>
+                      <a
+                        href={cert.downloadUrl}
+                        onClick={() =>
+                          trackEvent("cert_download", { credential_id: cert.credentialId })
+                        }
+                        className="flex-1 inline-flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-[#D8B77A] text-[#090B0B] font-semibold"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download PDF</span>
+                      </a>
+                      {cert.publicVisibility && previewValues && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const blob = await exportCertificateLayoutToPngBlob({
+                              layout: parsedLayout,
+                              width: cert.template?.width || 1123,
+                              height: cert.template?.height || 794,
+                              backgroundAsset: cert.template?.backgroundAsset,
+                              values: previewValues,
+                              scale: 2,
+                            });
+                            if (!blob) return;
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement("a");
+                            a.href = url;
+                            a.download = `${cert.credentialId}-${cert.recipientName.replace(/[^a-zA-Z0-9_-]/g, "_")}.png`;
+                            a.click();
+                            setTimeout(() => URL.revokeObjectURL(url), 1500);
+                          }}
+                          className="inline-flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.1] text-[#F5F1E8]"
+                        >
+                          <Download className="w-3.5 h-3.5 text-[#8FA58E]" />
+                          <span>PNG</span>
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
 

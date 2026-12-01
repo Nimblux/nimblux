@@ -26,6 +26,11 @@ import {
   ShieldCheck,
   Users,
   CheckCircle2,
+  Type,
+  Archive,
+  Copy,
+  Sliders,
+  RotateCcw,
 } from "lucide-react";
 import {
   BUILT_IN_TEMPLATES,
@@ -33,10 +38,16 @@ import {
   buildCategoryBodyStatement,
   CERTIFICATE_CATEGORIES,
   CertificateLayoutConfig,
+  detectLayoutCollisions,
   formatIssuerHeader,
   formatTeamAndCollegeMetadata,
+  SIGNATURE_HANDWRITTEN_FONTS,
   SignatureBlockInput,
+  SignatureFontId,
+  SignatureLayoutPreset,
+  SignatureMode,
 } from "@/lib/certificates/constants";
+import { exportCertificateLayoutToPngBlob } from "@/lib/certificates/png-export";
 import { formatDate } from "@/lib/utils";
 import SignatureStudioModal, {
   SavedSignatureAsset,
@@ -66,6 +77,9 @@ const SIGNATURE_ROLE_PRESETS = [
   { label: "Principal", designation: "Principal", organization: "" },
   { label: "Head of Organising Committee", designation: "Head of Organising Committee", organization: "" },
   { label: "Event Coordinator", designation: "Event Coordinator", organization: "" },
+  { label: "Program Organizer", designation: "Program Organizer", organization: "" },
+  { label: "Judge", designation: "Judge", organization: "" },
+  { label: "Mentor", designation: "Mentor", organization: "" },
   { label: "Authorized Signatory", designation: "Authorized Signatory", organization: "" },
 ];
 
@@ -99,12 +113,16 @@ export default function CertificateIssuerWorkspace({
 
   // Signature Studio & Permissions Modals
   const [showSigModal, setShowSigModal] = useState(false);
+  const [sigModalInitialMode, setSigModalInitialMode] = useState<"upload" | "draw" | "type" | "text_only">("upload");
   const [replacingSigAsset, setReplacingSigAsset] = useState<SavedSignatureAsset | null>(null);
   const [assignToSlotIdx, setAssignToSlotIdx] = useState<number | null>(null);
   const [permModalAsset, setPermModalAsset] = useState<any | null>(null);
   const [organizersList, setOrganizersList] = useState<any[]>([]);
   const [selectedOrganizerIds, setSelectedOrganizerIds] = useState<string[]>([]);
   const [savingPerms, setSavingPerms] = useState(false);
+  const [sigSearch, setSigSearch] = useState("");
+  const [sigModeFilter, setSigModeFilter] = useState("ALL");
+  const [showArchivedSigs, setShowArchivedSigs] = useState(false);
 
   // Shared issuance fields
   const [templateId, setTemplateId] = useState(BUILT_IN_TEMPLATES[0].id);
@@ -118,10 +136,28 @@ export default function CertificateIssuerWorkspace({
   const [customMessage, setCustomMessage] = useState("");
   const [publicVisibility, setPublicVisibility] = useState(true);
   const [sendEmail, setSendEmail] = useState(true);
+  const [attachPdf, setAttachPdf] = useState(false);
+  const [showReviewConfirm, setShowReviewConfirm] = useState(false);
 
-  // Signatures (1 to 6 blocks)
+  // Signatures (0 to 6 blocks)
+  const [signaturePreset, setSignaturePreset] = useState<SignatureLayoutPreset>("AUTO");
+  const [selectedSigIdx, setSelectedSigIdx] = useState<number | null>(null);
+  const [expandedSigTuning, setExpandedSigTuning] = useState<number | null>(null);
   const [signatures, setSignatures] = useState<SignatureBlockInput[]>([
-    { name: "", designation: "Program Organizer", organization: "", imageUrl: "", assetId: null, showLine: true, fontSize: 14, spacing: 6 },
+    {
+      mode: "UPLOAD",
+      name: "",
+      designation: "Program Organizer",
+      organization: "",
+      imageUrl: "",
+      assetId: null,
+      showLine: true,
+      lineWidth: 180,
+      lineThickness: 1.5,
+      fontSize: 14,
+      spacing: 6,
+      align: "center",
+    },
   ]);
 
   // Single issue fields
@@ -158,7 +194,7 @@ export default function CertificateIssuerWorkspace({
       fetch(`/api/certificates/issued?${params.toString()}`),
       fetch("/api/certificates/corrections"),
       fetch(`/api/hackathons?status=${isAdmin ? "ALL" : "MINE"}`),
-      fetch("/api/certificates/assets"),
+      fetch(`/api/certificates/assets${showArchivedSigs ? "?includeArchived=true" : ""}`),
     ]);
 
     if (tplRes.ok) {
@@ -182,7 +218,7 @@ export default function CertificateIssuerWorkspace({
       const d = await assetRes.json();
       setAssets(d.assets || []);
     }
-  }, [isAdmin, searchQuery, statusFilter]);
+  }, [isAdmin, searchQuery, statusFilter, showArchivedSigs]);
 
   useEffect(() => {
     loadAll();
@@ -209,13 +245,124 @@ export default function CertificateIssuerWorkspace({
     } catch {}
   }
 
-  // Merge multi-signature blocks (1 to 6) into live preview identically to PDF generation
+  const activeCanvasWidth = selectedTemplateObj?.width || 1123;
+  const activeCanvasHeight = selectedTemplateObj?.height || 794;
+
+  // Merge multi-signature blocks (0 to 6) into live preview identically to PDF generation
   const previewLayout: CertificateLayoutConfig = applySignaturesToLayout(
     activeLayout,
-    signatures.filter((s) => s.name?.trim()),
-    selectedTemplateObj?.width || 1123,
-    selectedTemplateObj?.height || 794
+    signatures.filter((s) => s.visible !== false && s.name?.trim()),
+    activeCanvasWidth,
+    activeCanvasHeight,
+    signaturePreset
   );
+
+  const previewCollisions = detectLayoutCollisions(
+    previewLayout,
+    activeCanvasWidth,
+    activeCanvasHeight
+  );
+  const criticalCollision = previewCollisions.find((c) => c.severity === "critical");
+
+  const handleDuplicateSignature = async (asset: any) => {
+    const res = await fetch(`/api/certificates/assets/${asset.id}`, {
+      method: "POST",
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setErrorMsg(data.error || "Failed to duplicate signature");
+      return;
+    }
+    notify(`Duplicated signature "${asset.name}".`);
+    await loadAll();
+  };
+
+  const handleToggleSignatureArchive = async (asset: any) => {
+    const res = await fetch(`/api/certificates/assets/${asset.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isArchived: !asset.isArchived }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setErrorMsg(data.error || "Failed to update archive status");
+      return;
+    }
+    notify(data.asset?.isArchived ? `Archived "${asset.name}".` : `Restored "${asset.name}" from archive.`);
+    await loadAll();
+  };
+
+  const handleDownloadSamplePdf = async () => {
+    setErrorMsg("");
+    const res = await fetch("/api/certificates/sample", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        templateId,
+        category,
+        organizationName,
+        organizationLogo: organizationLogo || null,
+        certificateTitle,
+        eventName: eventName || "Sample Event 2026",
+        recipientName: effRecipient,
+        achievement: effAchievement || null,
+        rank: effRank || null,
+        teamName: effTeam || null,
+        collegeName: effCollege || null,
+        participantRole: effRole || null,
+        eventDate: eventDate || null,
+        customMessage: customMessage || null,
+        signatures: signatures.filter((s) => s.visible !== false && s.name?.trim()),
+        signaturePreset,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setErrorMsg(err.error || "Failed to generate sample PDF");
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `NIMBLUX-SAMPLE-${certificateTitle.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const handleExportPreviewPng = async () => {
+    const blob = await exportCertificateLayoutToPngBlob({
+      layout: previewLayout,
+      width: activeCanvasWidth,
+      height: activeCanvasHeight,
+      backgroundAsset: selectedTemplateObj?.backgroundAsset,
+      values: previewValues,
+      scale: 2,
+      isSample: true,
+    });
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `NIMBLUX-PREVIEW-${certificateTitle.replace(/[^a-zA-Z0-9_-]/g, "_")}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const handleReviewCorrection = async (reqRow: any, status: "APPROVED" | "REJECTED") => {
+    const res = await fetch("/api/certificates/corrections", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: reqRow.id, status }),
+    });
+    if (res.ok) {
+      notify(`Correction request marked ${status}.`);
+      await loadAll();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setErrorMsg(data.error || "Failed to review correction request");
+    }
+  };
 
   const handleToggleSignatureActive = async (asset: any) => {
     const res = await fetch(`/api/certificates/assets/${asset.id}`, {
@@ -369,6 +516,10 @@ export default function CertificateIssuerWorkspace({
 
   const handleSingleIssue = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (criticalCollision) {
+      setErrorMsg(`Cannot issue: ${criticalCollision.message} Click Auto-Fix Overlaps first.`);
+      return;
+    }
     setSubmitting(true);
     setErrorMsg("");
     try {
@@ -394,10 +545,12 @@ export default function CertificateIssuerWorkspace({
           signatoryName: primarySig.name || null,
           signatoryDesignation: primarySig.designation || null,
           signatorySignatureUrl: primarySig.imageUrl || null,
-          signatures: signatures.filter((s) => s.name?.trim()),
+          signatures: signatures.filter((s) => s.visible !== false && s.name?.trim()),
+          signaturePreset,
           customMessage: customMessage || null,
           publicVisibility,
           sendEmail,
+          attachPdf,
         }),
       });
       const data = await res.json();
@@ -408,6 +561,7 @@ export default function CertificateIssuerWorkspace({
       notify(`Issued credential ${data.certificate.credentialId} to ${recipientEmail}`);
       setRecipientName("");
       setRecipientEmail("");
+      setShowReviewConfirm(false);
       await loadAll();
     } finally {
       setSubmitting(false);
@@ -416,6 +570,10 @@ export default function CertificateIssuerWorkspace({
 
   const handleBulkIssue = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (criticalCollision) {
+      setErrorMsg(`Cannot start bulk batch: ${criticalCollision.message}`);
+      return;
+    }
     setSubmitting(true);
     setErrorMsg("");
     try {
@@ -439,10 +597,12 @@ export default function CertificateIssuerWorkspace({
           signatoryName: primarySig.name || null,
           signatoryDesignation: primarySig.designation || null,
           signatorySignatureUrl: primarySig.imageUrl || null,
-          signatures: signatures.filter((s) => s.name?.trim()),
+          signatures: signatures.filter((s) => s.visible !== false && s.name?.trim()),
+          signaturePreset,
           customMessage: customMessage || null,
           publicVisibility,
           sendEmail,
+          attachPdf,
           sourceMode,
           recipients: validRecipients,
           chunked: true,
@@ -1212,24 +1372,39 @@ export default function CertificateIssuerWorkspace({
               </div>
             )}
 
-            {/* Multi-Signature Manager (1 to 6 Signatories) */}
-            <div className="space-y-2.5 pt-2 border-t border-white/[0.06]">
+            {/* Multi-Signature Manager (0 to 6 Signatories with 4 Modes & Independent Layout Controls) */}
+            <div className="space-y-3 pt-2 border-t border-white/[0.06]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[#A9AAA5] font-medium">
-                  Signatory Blocks ({signatures.length}/6)
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[#A9AAA5] font-medium">
+                    Signatory Blocks ({signatures.length}/6)
+                  </span>
+                  <select
+                    value={signaturePreset}
+                    onChange={(e) => setSignaturePreset(e.target.value as SignatureLayoutPreset)}
+                    aria-label="Signature layout preset"
+                    className="px-2 py-1 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[10.5px] text-[#D8B77A]"
+                  >
+                    <option value="AUTO">Auto Balanced Grid</option>
+                    <option value="SINGLE_LEFT">1-Sig: Left Aligned</option>
+                    <option value="SINGLE_CENTER">1-Sig: Center Aligned</option>
+                    <option value="SINGLE_RIGHT">1-Sig: Right Aligned</option>
+                    <option value="CUSTOM">Custom Free Positioning</option>
+                  </select>
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setReplacingSigAsset(null);
                       setAssignToSlotIdx(null);
+                      setSigModalInitialMode("upload");
                       setShowSigModal(true);
                     }}
                     className="inline-flex items-center space-x-1 px-2 py-1 rounded-lg bg-[#151A18] border border-white/[0.1] text-[11px] text-[#F5F1E8] hover:border-[#D8B77A]/40"
                   >
                     <PenTool className="w-3 h-3 text-[#D8B77A]" />
-                    <span>Upload / Draw Signature</span>
+                    <span>Studio Modal</span>
                   </button>
                   {signatures.length < 6 && (
                     <button
@@ -1238,14 +1413,18 @@ export default function CertificateIssuerWorkspace({
                         setSignatures((prev) => [
                           ...prev,
                           {
+                            mode: "UPLOAD",
                             name: "",
                             designation: "Co-Organizer",
                             organization: "",
                             imageUrl: "",
                             assetId: null,
                             showLine: true,
+                            lineWidth: 170,
+                            lineThickness: 1.5,
                             fontSize: 13,
                             spacing: 6,
+                            align: "center",
                           },
                         ])
                       }
@@ -1279,14 +1458,18 @@ export default function CertificateIssuerWorkspace({
                           return [
                             ...prev,
                             {
+                              mode: "UPLOAD",
                               name: "",
                               designation: preset.designation,
                               organization: preset.organization,
                               imageUrl: "",
                               assetId: null,
                               showLine: true,
+                              lineWidth: 170,
+                              lineThickness: 1.5,
                               fontSize: 13,
                               spacing: 6,
+                              align: "center",
                             },
                           ];
                         });
@@ -1299,187 +1482,656 @@ export default function CertificateIssuerWorkspace({
                 </div>
               )}
 
-              {signatures.map((sig, idx) => (
-                <div
-                  key={idx}
-                  className="p-3 rounded-xl bg-[#090B0B] border border-white/[0.06] space-y-2"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                      type="text"
-                      value={sig.name}
-                      onChange={(e) =>
-                        setSignatures((prev) =>
-                          prev.map((s, i) => (i === idx ? { ...s, name: e.target.value } : s))
-                        )
-                      }
-                      placeholder={`Signatory ${idx + 1} Name`}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
-                    />
-                    <input
-                      type="text"
-                      value={sig.designation}
-                      onChange={(e) =>
-                        setSignatures((prev) =>
-                          prev.map((s, i) =>
-                            i === idx ? { ...s, designation: e.target.value } : s
-                          )
-                        )
-                      }
-                      placeholder="Designation"
-                      className="px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
-                    />
-                    <input
-                      type="text"
-                      value={sig.organization || ""}
-                      onChange={(e) =>
-                        setSignatures((prev) =>
-                          prev.map((s, i) =>
-                            i === idx ? { ...s, organization: e.target.value } : s
-                          )
-                        )
-                      }
-                      placeholder="Organization (opt.)"
-                      className="px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={sig.assetId || sig.imageUrl || ""}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const matched = signatureAssets.find(
-                          (a) => a.id === val || a.url === val
-                        );
-                        setSignatures((prev) =>
-                          prev.map((s, i) =>
-                            i === idx
-                              ? {
-                                  ...s,
-                                  assetId: matched?.id || null,
-                                  imageUrl: matched?.url || val || "",
-                                  name: s.name?.trim()
-                                    ? s.name
-                                    : matched?.signatoryName || s.name,
-                                  designation:
-                                    s.designation && s.designation !== "Program Organizer"
-                                      ? s.designation
-                                      : matched?.signatoryDesignation || s.designation,
-                                  organization:
-                                    s.organization || matched?.signatoryOrg || "",
-                                }
-                              : s
-                          )
-                        );
-                      }}
-                      className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[11px]"
-                    >
-                      <option value="">No graphical signature image (text only)</option>
-                      {signatureAssets
-                        .filter((a) => a.isActive !== false)
-                        .map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.name}
-                            {a.signatoryName ? ` — ${a.signatoryName}` : ""} (v{a.version || 1})
-                          </option>
-                        ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReplacingSigAsset(null);
-                        setAssignToSlotIdx(idx);
-                        setShowSigModal(true);
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-[#D8B77A]/30 text-[11px] text-[#D8B77A] hover:bg-[#D8B77A]/10"
-                      title="Upload or draw signature for this slot"
-                    >
-                      + New / Draw
-                    </button>
-                    {signatures.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSignatures((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="p-1.5 rounded bg-rose-500/10 text-rose-400"
-                        title="Remove signatory"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 pt-1 text-[10px] text-[#A9AAA5]">
-                    <label className="inline-flex items-center gap-1.5">
-                      <input
-                        type="checkbox"
-                        checked={sig.showLine !== false}
-                        onChange={(e) =>
-                          setSignatures((prev) =>
-                            prev.map((s, i) =>
-                              i === idx ? { ...s, showLine: e.target.checked } : s
-                            )
-                          )
-                        }
-                      />
-                      <span>Signature Line</span>
-                    </label>
-                    <label className="inline-flex items-center gap-1">
-                      <span>Font</span>
-                      <input
-                        type="number"
-                        min={9}
-                        max={22}
-                        value={sig.fontSize || 13}
-                        onChange={(e) =>
-                          setSignatures((prev) =>
-                            prev.map((s, i) =>
-                              i === idx
-                                ? { ...s, fontSize: Number(e.target.value) || 13 }
-                                : s
-                            )
-                          )
-                        }
-                        className="w-12 px-1.5 py-0.5 rounded bg-[#111615] border border-white/[0.08]"
-                      />
-                    </label>
-                    <label className="inline-flex items-center gap-1">
-                      <span>Gap</span>
-                      <input
-                        type="number"
-                        min={2}
-                        max={24}
-                        value={sig.spacing ?? 6}
-                        onChange={(e) =>
-                          setSignatures((prev) =>
-                            prev.map((s, i) =>
-                              i === idx
-                                ? { ...s, spacing: Number(e.target.value) || 6 }
-                                : s
-                            )
-                          )
-                        }
-                        className="w-12 px-1.5 py-0.5 rounded bg-[#111615] border border-white/[0.08]"
-                      />
-                    </label>
-                    <label className="inline-flex items-center gap-1">
-                      <span>Ink</span>
-                      <input
-                        type="color"
-                        value={sig.color || "#0F172A"}
-                        onChange={(e) =>
-                          setSignatures((prev) =>
-                            prev.map((s, i) =>
-                              i === idx ? { ...s, color: e.target.value } : s
-                            )
-                          )
-                        }
-                        className="w-6 h-5 rounded bg-transparent border border-white/[0.08]"
-                      />
-                    </label>
-                  </div>
+              {signatures.length === 0 && (
+                <div className="p-3 rounded-xl bg-[#090B0B] border border-white/[0.06] text-[11px] text-[#7E807B] flex items-center justify-between">
+                  <span>0 signatories configured (signature-free layout).</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSignatures([
+                        {
+                          mode: "UPLOAD",
+                          name: "",
+                          designation: "Program Organizer",
+                          organization: "",
+                          showLine: true,
+                          lineWidth: 180,
+                        },
+                      ])
+                    }
+                    className="text-[#D8B77A] hover:underline"
+                  >
+                    + Add 1st Signatory
+                  </button>
                 </div>
-              ))}
+              )}
+
+              {signatures.map((sig, idx) => {
+                const effMode: SignatureMode =
+                  sig.mode ||
+                  (sig.typedText && sig.typedFont
+                    ? "TYPE"
+                    : sig.imageUrl
+                    ? "UPLOAD"
+                    : "TEXT_ONLY");
+                const showTune = expandedSigTuning === idx || selectedSigIdx === idx;
+
+                return (
+                  <div
+                    key={idx}
+                    className={`p-3 rounded-xl bg-[#090B0B] border space-y-2.5 ${
+                      selectedSigIdx === idx ? "border-[#D8B77A]/60" : "border-white/[0.06]"
+                    }`}
+                  >
+                    {/* Per-Block Header: 4 Modes + Tune + Remove */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 bg-[#111615] p-0.5 rounded-lg border border-white/[0.06] text-[10px]">
+                        {(["UPLOAD", "DRAW", "TYPE", "TEXT_ONLY"] as SignatureMode[]).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => {
+                              setSignatures((prev) =>
+                                prev.map((s, i) =>
+                                  i === idx
+                                    ? {
+                                        ...s,
+                                        mode: m,
+                                        typedFont:
+                                          m === "TYPE" ? s.typedFont || "SigGreatVibes" : s.typedFont,
+                                      }
+                                    : s
+                                )
+                              );
+                            }}
+                            className={`px-2 py-0.5 rounded font-semibold ${
+                              effMode === m
+                                ? "bg-[#D8B77A] text-[#090B0B]"
+                                : "text-[#A9AAA5] hover:text-[#F5F1E8]"
+                            }`}
+                          >
+                            {m === "UPLOAD"
+                              ? "Upload"
+                              : m === "DRAW"
+                              ? "Draw"
+                              : m === "TYPE"
+                              ? "Type"
+                              : "Text Only"}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExpandedSigTuning(showTune ? null : idx);
+                            setSelectedSigIdx(idx);
+                          }}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] border ${
+                            showTune
+                              ? "bg-[#D8B77A]/15 border-[#D8B77A]/40 text-[#D8B77A]"
+                              : "bg-[#111615] border-white/[0.08] text-[#A9AAA5]"
+                          }`}
+                          title="Fine-tune Position, Line Width, Dimensions & Spacing"
+                        >
+                          <Sliders className="w-3 h-3" />
+                          <span>Position &amp; Style</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSignatures((prev) => prev.filter((_, i) => i !== idx));
+                            if (selectedSigIdx === idx) setSelectedSigIdx(null);
+                          }}
+                          className="p-1.5 rounded bg-rose-500/10 text-rose-400"
+                          title="Remove signatory block"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        value={sig.name}
+                        onChange={(e) =>
+                          setSignatures((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, name: e.target.value } : s))
+                          )
+                        }
+                        placeholder={`Signatory ${idx + 1} Name`}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
+                      />
+                      <input
+                        type="text"
+                        value={sig.designation}
+                        onChange={(e) =>
+                          setSignatures((prev) =>
+                            prev.map((s, i) =>
+                              i === idx ? { ...s, designation: e.target.value } : s
+                            )
+                          )
+                        }
+                        placeholder="Designation"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
+                      />
+                      <input
+                        type="text"
+                        value={sig.organization || ""}
+                        onChange={(e) =>
+                          setSignatures((prev) =>
+                            prev.map((s, i) =>
+                              i === idx ? { ...s, organization: e.target.value } : s
+                            )
+                          )
+                        }
+                        placeholder="Organization (opt.)"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
+                      />
+                    </div>
+
+                    {(effMode === "UPLOAD" || effMode === "DRAW") && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={sig.assetId || sig.imageUrl || ""}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const matched = signatureAssets.find(
+                              (a) => a.id === val || a.url === val
+                            );
+                            let parsedTyped: any = null;
+                            if (matched?.typedConfig) {
+                              try {
+                                parsedTyped = JSON.parse(matched.typedConfig);
+                              } catch {}
+                            }
+                            setSignatures((prev) =>
+                              prev.map((s, i) =>
+                                i === idx
+                                  ? {
+                                      ...s,
+                                      mode: (matched?.signatureMode as SignatureMode) || s.mode || "UPLOAD",
+                                      assetId: matched?.id || null,
+                                      imageUrl: matched?.url || val || "",
+                                      ...(parsedTyped ? parsedTyped : {}),
+                                      name: s.name?.trim()
+                                        ? s.name
+                                        : matched?.signatoryName || s.name,
+                                      designation:
+                                        s.designation && s.designation !== "Program Organizer"
+                                          ? s.designation
+                                          : matched?.signatoryDesignation || s.designation,
+                                      organization:
+                                        s.organization || matched?.signatoryOrg || "",
+                                    }
+                                  : s
+                              )
+                            );
+                          }}
+                          className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[11px]"
+                        >
+                          <option value="">Select saved signature from library...</option>
+                          {signatureAssets
+                            .filter((a) => a.isActive !== false && !a.isArchived)
+                            .map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.name}
+                                {a.signatoryName ? ` — ${a.signatoryName}` : ""} (v{a.version || 1})
+                              </option>
+                            ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplacingSigAsset(null);
+                            setAssignToSlotIdx(idx);
+                            setSigModalInitialMode(effMode === "DRAW" ? "draw" : "upload");
+                            setShowSigModal(true);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-[#D8B77A]/30 text-[11px] text-[#D8B77A] hover:bg-[#D8B77A]/10"
+                        >
+                          + {effMode === "DRAW" ? "Draw New" : "Upload New"}
+                        </button>
+                      </div>
+                    )}
+
+                    {effMode === "TYPE" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2 rounded-lg bg-[#111615] border border-white/[0.06]">
+                        <input
+                          type="text"
+                          value={sig.typedText ?? sig.name}
+                          onChange={(e) =>
+                            setSignatures((prev) =>
+                              prev.map((s, i) =>
+                                i === idx ? { ...s, typedText: e.target.value } : s
+                              )
+                            )
+                          }
+                          placeholder="Typed handwritten text"
+                          className="px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08] text-[11px]"
+                        />
+                        <select
+                          value={sig.typedFont || "SigGreatVibes"}
+                          onChange={(e) =>
+                            setSignatures((prev) =>
+                              prev.map((s, i) =>
+                                i === idx
+                                  ? { ...s, typedFont: e.target.value as SignatureFontId }
+                                  : s
+                              )
+                            )
+                          }
+                          className="px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08] text-[11px]"
+                        >
+                          {SIGNATURE_HANDWRITTEN_FONTS.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.label}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="flex items-center gap-1.5 text-[10px] text-[#A9AAA5]">
+                          <input
+                            type="number"
+                            min={16}
+                            max={64}
+                            value={sig.typedFontSize || 32}
+                            onChange={(e) =>
+                              setSignatures((prev) =>
+                                prev.map((s, i) =>
+                                  i === idx
+                                    ? { ...s, typedFontSize: Number(e.target.value) || 32 }
+                                    : s
+                                )
+                              )
+                            }
+                            className="w-14 px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            title="Typed signature size"
+                          />
+                          <input
+                            type="color"
+                            value={sig.typedColor || sig.color || "#0F172A"}
+                            onChange={(e) =>
+                              setSignatures((prev) =>
+                                prev.map((s, i) =>
+                                  i === idx ? { ...s, typedColor: e.target.value } : s
+                                )
+                              )
+                            }
+                            className="w-7 h-6 rounded bg-transparent border border-white/[0.08]"
+                            title="Typed ink color"
+                          />
+                          <input
+                            type="number"
+                            step={0.5}
+                            min={-1}
+                            max={10}
+                            value={sig.typedLetterSpacing ?? 0.5}
+                            onChange={(e) =>
+                              setSignatures((prev) =>
+                                prev.map((s, i) =>
+                                  i === idx
+                                    ? { ...s, typedLetterSpacing: Number(e.target.value) || 0 }
+                                    : s
+                                )
+                              )
+                            }
+                            className="w-12 px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            title="Letter spacing"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Independent Element & Position Tuning Controls */}
+                    {showTune && (
+                      <div className="p-2.5 rounded-lg bg-[#111615] border border-[#D8B77A]/20 space-y-2 text-[10px]">
+                        <div className="flex items-center justify-between text-[#D8B77A] font-mono">
+                          <span>Exact Position &amp; Element Layout</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSignatures((prev) =>
+                                prev.map((s, i) =>
+                                  i === idx
+                                    ? {
+                                        ...s,
+                                        x: undefined,
+                                        y: undefined,
+                                        customPosition: false,
+                                        rotation: 0,
+                                      }
+                                    : s
+                                )
+                              )
+                            }
+                            className="inline-flex items-center gap-1 hover:underline"
+                          >
+                            <RotateCcw className="w-2.5 h-2.5" />
+                            <span>Reset Auto Pos</span>
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">X px</span>
+                            <input
+                              type="number"
+                              value={sig.x ?? ""}
+                              placeholder="auto"
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx
+                                      ? {
+                                          ...s,
+                                          x: e.target.value ? Number(e.target.value) : undefined,
+                                          customPosition: Boolean(e.target.value),
+                                        }
+                                      : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Y px</span>
+                            <input
+                              type="number"
+                              value={sig.y ?? ""}
+                              placeholder="auto"
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx
+                                      ? {
+                                          ...s,
+                                          y: e.target.value ? Number(e.target.value) : undefined,
+                                          customPosition: Boolean(e.target.value),
+                                        }
+                                      : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Block W</span>
+                            <input
+                              type="number"
+                              min={120}
+                              max={360}
+                              value={sig.blockWidth || 220}
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx
+                                      ? { ...s, blockWidth: Number(e.target.value) || 220 }
+                                      : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Line W</span>
+                            <input
+                              type="number"
+                              min={60}
+                              max={320}
+                              value={sig.lineWidth ?? 170}
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx
+                                      ? { ...s, lineWidth: Number(e.target.value) || 170 }
+                                      : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Sig W</span>
+                            <input
+                              type="number"
+                              min={48}
+                              max={280}
+                              value={sig.width || 156}
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, width: Number(e.target.value) || 156 } : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Sig H</span>
+                            <input
+                              type="number"
+                              min={20}
+                              max={120}
+                              value={sig.height || 48}
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, height: Number(e.target.value) || 48 } : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                        </div>
+
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Align</span>
+                            <select
+                              value={sig.align || "center"}
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, align: e.target.value as any } : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            >
+                              <option value="left">Left</option>
+                              <option value="center">Center</option>
+                              <option value="right">Right</option>
+                            </select>
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Line px</span>
+                            <input
+                              type="number"
+                              step={0.5}
+                              min={0.5}
+                              max={5}
+                              value={sig.lineThickness ?? 1.5}
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx
+                                      ? { ...s, lineThickness: Number(e.target.value) || 1.5 }
+                                      : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Line Col</span>
+                            <input
+                              type="color"
+                              value={sig.lineColor || "#9A6B21"}
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, lineColor: e.target.value } : s
+                                  )
+                                )
+                              }
+                              className="w-full h-6 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Rotate °</span>
+                            <input
+                              type="number"
+                              min={-30}
+                              max={30}
+                              value={sig.rotation || 0}
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, rotation: Number(e.target.value) || 0 } : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Opacity</span>
+                            <input
+                              type="number"
+                              step={0.05}
+                              min={0.2}
+                              max={1}
+                              value={sig.opacity ?? 1}
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, opacity: Number(e.target.value) || 1 } : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[#7E807B]">Z-Layer</span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={30}
+                              value={sig.zIndex || 10}
+                              onChange={(e) =>
+                                setSignatures((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, zIndex: Number(e.target.value) || 10 } : s
+                                  )
+                                )
+                              }
+                              className="w-full px-1.5 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-3 pt-1 text-[10px] text-[#A9AAA5]">
+                      <label className="inline-flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={sig.showLine !== false}
+                          onChange={(e) =>
+                            setSignatures((prev) =>
+                              prev.map((s, i) =>
+                                i === idx ? { ...s, showLine: e.target.checked } : s
+                              )
+                            )
+                          }
+                        />
+                        <span>Signature Line</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1">
+                        <span>Name Font</span>
+                        <input
+                          type="number"
+                          min={9}
+                          max={24}
+                          value={sig.fontSize || 14}
+                          onChange={(e) =>
+                            setSignatures((prev) =>
+                              prev.map((s, i) =>
+                                i === idx
+                                  ? { ...s, fontSize: Number(e.target.value) || 14 }
+                                  : s
+                              )
+                            )
+                          }
+                          className="w-12 px-1.5 py-0.5 rounded bg-[#111615] border border-white/[0.08]"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1">
+                        <span>Desig Font</span>
+                        <input
+                          type="number"
+                          min={7}
+                          max={18}
+                          value={sig.designationFontSize || 10.5}
+                          onChange={(e) =>
+                            setSignatures((prev) =>
+                              prev.map((s, i) =>
+                                i === idx
+                                  ? { ...s, designationFontSize: Number(e.target.value) || 10.5 }
+                                  : s
+                              )
+                            )
+                          }
+                          className="w-12 px-1.5 py-0.5 rounded bg-[#111615] border border-white/[0.08]"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1">
+                        <span>Gap</span>
+                        <input
+                          type="number"
+                          min={2}
+                          max={24}
+                          value={sig.spacing ?? 6}
+                          onChange={(e) =>
+                            setSignatures((prev) =>
+                              prev.map((s, i) =>
+                                i === idx
+                                  ? { ...s, spacing: Number(e.target.value) || 6 }
+                                  : s
+                              )
+                            )
+                          }
+                          className="w-12 px-1.5 py-0.5 rounded bg-[#111615] border border-white/[0.08]"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1">
+                        <span>Ink</span>
+                        <input
+                          type="color"
+                          value={sig.color || "#0F172A"}
+                          onChange={(e) =>
+                            setSignatures((prev) =>
+                              prev.map((s, i) =>
+                                i === idx ? { ...s, color: e.target.value } : s
+                              )
+                            )
+                          }
+                          className="w-6 h-5 rounded bg-transparent border border-white/[0.08]"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             {nameDuplicateWarning && (
@@ -1491,7 +2143,7 @@ export default function CertificateIssuerWorkspace({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-6 text-xs text-[#A9AAA5]">
+            <div className="flex flex-wrap items-center gap-5 text-xs text-[#A9AAA5]">
               <label className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -1506,69 +2158,157 @@ export default function CertificateIssuerWorkspace({
                   checked={sendEmail}
                   onChange={(e) => setSendEmail(e.target.checked)}
                 />
-                <span>Send automated email notification</span>
+                <span>Send automated email</span>
               </label>
+              {sendEmail && (
+                <label className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    checked={attachPdf}
+                    onChange={(e) => setAttachPdf(e.target.checked)}
+                  />
+                  <span>Attach PDF file to email</span>
+                </label>
+              )}
             </div>
 
-            {batchProgress && (
-              <div className="p-3 rounded-xl bg-[#090B0B] border border-[#D8B77A]/30 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#D8B77A]">
+            {tab === "single" && !showReviewConfirm ? (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!recipientName.trim() || !recipientEmail.trim() || !eventName.trim()) {
+                      setErrorMsg("Fill recipient name, recipient email, and event name before reviewing.");
+                      return;
+                    }
+                    setErrorMsg("");
+                    setShowReviewConfirm(true);
+                  }}
+                  className="w-full inline-flex items-center justify-center space-x-2 py-2.5 rounded-xl bg-[#D8B77A] text-[#090B0B] font-semibold hover:bg-[#E7D5B2]"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Review Details Before Issuance</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {tab === "single" && showReviewConfirm && (
+                  <div className="p-3.5 rounded-xl bg-[#090B0B] border border-[#D8B77A]/35 space-y-1.5 text-[11px]">
+                    <div className="font-mono uppercase text-[#D8B77A] font-semibold">
+                      Pre-Issuance Confirmation Summary
+                    </div>
+                    <div className="text-[#F5F1E8]">
+                      Recipient: <strong>{recipientName}</strong> ({recipientEmail})
+                    </div>
+                    <div className="text-[#A9AAA5]">
+                      Award: {certificateTitle} • {eventName} ({organizationName})
+                    </div>
+                    <div className="text-[#A9AAA5]">
+                      Signatories: {signatures.filter((s) => s.name?.trim()).length} block(s) • Collisions:{" "}
+                      <span className={previewCollisions.length > 0 ? "text-amber-300" : "text-[#8FA58E]"}>
+                        {previewCollisions.length === 0 ? "0 overlaps" : `${previewCollisions.length} notice(s)`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowReviewConfirm(false)}
+                      className="text-[10.5px] text-[#7E807B] hover:text-[#F5F1E8] underline"
+                    >
+                      Edit details
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting || Boolean(criticalCollision)}
+                  className="w-full inline-flex items-center justify-center space-x-2 py-2.5 rounded-xl bg-[#D8B77A] text-[#090B0B] font-semibold hover:bg-[#E7D5B2] disabled:opacity-50"
+                >
+                  <Send className="w-4 h-4" />
                   <span>
-                    Durable Batch Progress: {batchProgress.processed} / {batchProgress.total}
+                    {submitting
+                      ? "Generating PDF & Issuing..."
+                      : tab === "single"
+                      ? "Confirm & Issue Verified Certificate"
+                      : "Start Durable Bulk Issuance"}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => handleBatchAction(batchProgress.batchId, "cancel")}
-                    className="inline-flex items-center space-x-1 text-rose-400"
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                    <span>Cancel</span>
-                  </button>
+                </button>
+              </div>
+            )}
+          </form>
+
+          {/* Interactive Live Preview Panel (with Direct Canvas Drag & Collision Guard) */}
+          <div className="xl:col-span-6 rounded-2xl bg-[#111615] border border-white/[0.08] p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <span className="font-mono uppercase text-[#D8B77A] font-semibold">
+                  Interactive Canvas Preview
+                </span>
+                <div className="text-[10.5px] text-[#7E807B] mt-0.5">
+                  Drag signatory boxes directly on canvas • Matches canonical PDF layout ({activeCanvasWidth}×{activeCanvasHeight})
                 </div>
-                <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full bg-[#D8B77A] transition-all"
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round((batchProgress.processed / Math.max(1, batchProgress.total)) * 100)
-                      )}%`,
-                    }}
-                  />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleExportPreviewPng}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.1] text-[11px] text-[#F5F1E8]"
+                >
+                  <Download className="w-3 h-3 text-[#8FA58E]" />
+                  <span>Export PNG</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadSamplePdf}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#090B0B] border border-[#D8B77A]/35 text-[11px] text-[#D8B77A]"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Sample PDF</span>
+                </button>
+              </div>
+            </div>
+
+            {previewCollisions.length > 0 && (
+              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-200">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                  <span>{previewCollisions[0].message}</span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignaturePreset("AUTO");
+                    setSignatures((prev) =>
+                      prev.map((s) => ({
+                        ...s,
+                        x: undefined,
+                        y: undefined,
+                        customPosition: false,
+                        lineWidth: Math.min(200, s.lineWidth ?? 170),
+                      }))
+                    );
+                  }}
+                  className="px-2.5 py-1 rounded bg-[#D8B77A] text-[#090B0B] font-semibold"
+                >
+                  Auto-Fix Overlaps
+                </button>
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full inline-flex items-center justify-center space-x-2 py-2.5 rounded-xl bg-[#D8B77A] text-[#090B0B] font-semibold hover:bg-[#E7D5B2] disabled:opacity-50"
-            >
-              <Send className="w-4 h-4" />
-              <span>
-                {submitting
-                  ? "Generating PDF & Issuing..."
-                  : tab === "single"
-                  ? "Issue Verified Certificate"
-                  : "Start Durable Bulk Issuance"}
-              </span>
-            </button>
-          </form>
-
-          {/* Live Preview Panel */}
-          <div className="xl:col-span-6 rounded-2xl bg-[#111615] border border-white/[0.08] p-5 space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-mono uppercase text-[#D8B77A] font-semibold">
-                Unified Issuance Preview
-              </span>
-              <span className="text-[#7E807B] font-mono">Matches Downloaded PDF 1:1</span>
-            </div>
             <CertificatePreviewCanvas
               layout={previewLayout}
-              width={selectedTemplateObj?.width || 1123}
-              height={selectedTemplateObj?.height || 794}
+              width={activeCanvasWidth}
+              height={activeCanvasHeight}
               backgroundAsset={selectedTemplateObj?.backgroundAsset}
               values={previewValues}
+              interactiveSignatures={signatures}
+              selectedSigIndex={selectedSigIdx}
+              onSelectSigIndex={setSelectedSigIdx}
+              onUpdateSignatureBlock={(idx, patch) => {
+                setSignatures((prev) =>
+                  prev.map((s, i) => (i === idx ? { ...s, ...patch } : s))
+                );
+              }}
             />
           </div>
         </div>
@@ -1583,137 +2323,258 @@ export default function CertificateIssuerWorkspace({
                 Authorized Signature Library
               </h2>
               <p className="text-xs text-[#A9AAA5] mt-0.5">
-                Upload PNG/JPG/WebP/SVG signatures with automatic background removal, or draw directly with mouse, touch, or stylus.
+                Create reusable Upload, Draw, Type, or Text-Only signatures with version tracking, permissions, archiving, and duplication.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setReplacingSigAsset(null);
-                setAssignToSlotIdx(null);
-                setShowSigModal(true);
-              }}
-              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#D8B77A] text-[#090B0B] text-xs font-semibold hover:bg-[#E7D5B2]"
-            >
-              <PenTool className="w-3.5 h-3.5" />
-              <span>Upload / Draw Signature</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReplacingSigAsset(null);
+                  setAssignToSlotIdx(null);
+                  setSigModalInitialMode("upload");
+                  setShowSigModal(true);
+                }}
+                className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-[#D8B77A] text-[#090B0B] text-xs font-semibold hover:bg-[#E7D5B2]"
+              >
+                <PenTool className="w-3.5 h-3.5" />
+                <span>Upload / Draw Signature</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setReplacingSigAsset(null);
+                  setAssignToSlotIdx(null);
+                  setSigModalInitialMode("type");
+                  setShowSigModal(true);
+                }}
+                className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-[#151A18] border border-[#D8B77A]/40 text-xs font-semibold text-[#D8B77A]"
+              >
+                <Type className="w-3.5 h-3.5" />
+                <span>Type Handwritten Signature</span>
+              </button>
+            </div>
           </div>
 
-          {signatureAssets.length === 0 ? (
-            <div className="rounded-2xl bg-[#111615] border border-white/[0.08] p-12 text-center text-xs text-[#7E807B]">
-              No saved signatures yet. Upload or draw your first authorized signature to reuse across templates and issued certificates.
+          {/* Search & Filters */}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-[#111615] border border-white/[0.08]">
+                <Search className="w-3.5 h-3.5 text-[#D8B77A]" />
+                <input
+                  type="text"
+                  value={sigSearch}
+                  onChange={(e) => setSigSearch(e.target.value)}
+                  placeholder="Search signatory, ID, org..."
+                  className="bg-transparent text-xs text-[#F5F1E8] focus:outline-none w-52"
+                />
+              </div>
+              <select
+                value={sigModeFilter}
+                onChange={(e) => setSigModeFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
+              >
+                <option value="ALL">All Modes</option>
+                <option value="UPLOAD">Upload</option>
+                <option value="DRAW">Drawn</option>
+                <option value="TYPE">Typed Handwritten</option>
+                <option value="TEXT_ONLY">Text Only</option>
+              </select>
+              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#111615] border border-white/[0.08] text-[#A9AAA5]">
+                <input
+                  type="checkbox"
+                  checked={showArchivedSigs}
+                  onChange={(e) => setShowArchivedSigs(e.target.checked)}
+                />
+                <span>Show Archived</span>
+              </label>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-              {signatureAssets.map((asset) => (
-                <div
-                  key={asset.id}
-                  className={`rounded-2xl bg-[#111615] border p-4 space-y-3 ${
-                    asset.isActive === false
-                      ? "border-rose-500/30 opacity-75"
-                      : "border-white/[0.08]"
-                  }`}
-                >
-                  <div
-                    className="h-24 rounded-xl border border-white/[0.08] flex items-center justify-center p-2 overflow-hidden"
-                    style={{
-                      backgroundImage:
-                        "linear-gradient(45deg, #f3f4f6 25%, transparent 25%), linear-gradient(-45deg, #f3f4f6 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f3f4f6 75%), linear-gradient(-45deg, transparent 75%, #f3f4f6 75%)",
-                      backgroundSize: "14px 14px",
-                      backgroundPosition: "0 0, 0 7px, 7px -7px, -7px 0px",
-                      backgroundColor: "#ffffff",
-                    }}
-                  >
-                    <img
-                      src={asset.url}
-                      alt={asset.name}
-                      className="max-h-full max-w-full object-contain"
-                    />
-                  </div>
+          </div>
 
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#F5F1E8] truncate">
-                        {asset.name}
-                      </span>
-                      <div className="flex items-center gap-1.5 flex-shrink-0 font-mono text-[10px]">
-                        <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[#D8B77A]">
-                          v{asset.version || 1}
-                        </span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded ${
-                            asset.isActive === false
-                              ? "bg-rose-500/15 text-rose-400"
-                              : "bg-[#8FA58E]/15 text-[#8FA58E]"
-                          }`}
-                        >
-                          {asset.isActive === false ? "REVOKED" : "ACTIVE"}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-[#A9AAA5]">
-                      {asset.signatoryName || "Signatory not set"}
-                      {asset.signatoryDesignation ? ` • ${asset.signatoryDesignation}` : ""}
-                      {asset.signatoryOrg ? ` (${asset.signatoryOrg})` : ""}
-                    </div>
-                    <div className="flex items-center justify-between text-[10.5px] font-mono text-[#7E807B] pt-1">
-                      <span>{asset.visibility}</span>
-                      <span>
-                        {asset.uploader?.name ? `By ${asset.uploader.name} • ` : ""}
-                        {formatDate(asset.createdAt)}
-                      </span>
-                    </div>
-                  </div>
+          {(() => {
+            const q = sigSearch.trim().toLowerCase();
+            const filteredSigs = signatureAssets.filter((a) => {
+              if (!showArchivedSigs && a.isArchived) return false;
+              if (sigModeFilter !== "ALL" && (a.signatureMode || "UPLOAD") !== sigModeFilter) {
+                return false;
+              }
+              if (q) {
+                const hay = [a.id, a.name, a.signatoryName, a.signatoryDesignation, a.signatoryOrg]
+                  .filter(Boolean)
+                  .join(" ")
+                  .toLowerCase();
+                if (!hay.includes(q)) return false;
+              }
+              return true;
+            });
 
-                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/[0.06]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReplacingSigAsset(asset);
-                        setAssignToSlotIdx(null);
-                        setShowSigModal(true);
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] hover:border-[#D8B77A]/40"
-                    >
-                      <RefreshCw className="w-3 h-3 text-[#D8B77A]" />
-                      <span>Replace</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleSignatureActive(asset)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border ${
-                        asset.isActive === false
-                          ? "bg-[#8FA58E]/15 border-[#8FA58E]/30 text-[#8FA58E]"
-                          : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+            if (filteredSigs.length === 0) {
+              return (
+                <div className="rounded-2xl bg-[#111615] border border-white/[0.08] p-12 text-center text-xs text-[#7E807B]">
+                  No signatures match your filter. Create a new Upload, Draw, Type, or Text-Only signature above.
+                </div>
+              );
+            }
+
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                {filteredSigs.map((asset) => {
+                  const typedCfg = (() => {
+                    if (!asset.typedConfig) return null;
+                    try {
+                      return JSON.parse(asset.typedConfig);
+                    } catch {
+                      return null;
+                    }
+                  })();
+                  return (
+                    <div
+                      key={asset.id}
+                      className={`rounded-2xl bg-[#111615] border p-4 space-y-3 ${
+                        asset.isArchived
+                          ? "border-zinc-600/40 opacity-65"
+                          : asset.isActive === false
+                          ? "border-rose-500/30 opacity-75"
+                          : "border-white/[0.08]"
                       }`}
                     >
-                      <ShieldCheck className="w-3 h-3" />
-                      <span>{asset.isActive === false ? "Activate" : "Revoke Future Use"}</span>
-                    </button>
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => openPermissionsModal(asset)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#D8B77A]"
+                      <div
+                        className="h-24 rounded-xl border border-white/[0.08] flex items-center justify-center p-2 overflow-hidden"
+                        style={{
+                          backgroundImage:
+                            "linear-gradient(45deg, #f3f4f6 25%, transparent 25%), linear-gradient(-45deg, #f3f4f6 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f3f4f6 75%), linear-gradient(-45deg, transparent 75%, #f3f4f6 75%)",
+                          backgroundSize: "14px 14px",
+                          backgroundPosition: "0 0, 0 7px, 7px -7px, -7px 0px",
+                          backgroundColor: "#ffffff",
+                        }}
                       >
-                        <Users className="w-3 h-3" />
-                        <span>Permissions</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSignature(asset)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-400 ml-auto"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Delete</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+                        {asset.signatureMode === "TYPE" && typedCfg ? (
+                          <span
+                            style={{
+                              fontFamily: `"${typedCfg.typedFont || "SigGreatVibes"}", cursive`,
+                              fontSize: `${Math.min(34, typedCfg.typedFontSize || 28)}px`,
+                              color: typedCfg.typedColor || "#090B0B",
+                            }}
+                          >
+                            {typedCfg.typedText || asset.signatoryName}
+                          </span>
+                        ) : asset.url ? (
+                          <img
+                            src={asset.url}
+                            alt={asset.name}
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        ) : (
+                          <span className="font-serif text-zinc-700 text-sm">
+                            {asset.signatoryName || asset.name} (Text Only)
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#F5F1E8] truncate">
+                            {asset.name}
+                          </span>
+                          <div className="flex items-center gap-1 flex-shrink-0 font-mono text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[#A9AAA5]">
+                              {asset.signatureMode || "UPLOAD"}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[#D8B77A]">
+                              v{asset.version || 1}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded ${
+                                asset.isArchived
+                                  ? "bg-zinc-500/20 text-zinc-300"
+                                  : asset.isActive === false
+                                  ? "bg-rose-500/15 text-rose-400"
+                                  : "bg-[#8FA58E]/15 text-[#8FA58E]"
+                              }`}
+                            >
+                              {asset.isArchived ? "ARCHIVED" : asset.isActive === false ? "REVOKED" : "ACTIVE"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-[#A9AAA5]">
+                          {asset.signatoryName || "Signatory not set"}
+                          {asset.signatoryDesignation ? ` • ${asset.signatoryDesignation}` : ""}
+                          {asset.signatoryOrg ? ` (${asset.signatoryOrg})` : ""}
+                        </div>
+                        <div className="text-[10px] font-mono text-[#7E807B] space-y-0.5 pt-1">
+                          <div>ID: {asset.id} • Auth: {asset.visibility}</div>
+                          <div>
+                            Uploader: {asset.uploader?.name || "System"} • Created {formatDate(asset.createdAt)} • Modified {formatDate(asset.updatedAt)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplacingSigAsset(asset);
+                            setAssignToSlotIdx(null);
+                            setShowSigModal(true);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] hover:border-[#D8B77A]/40"
+                        >
+                          <RefreshCw className="w-3 h-3 text-[#D8B77A]" />
+                          <span>Edit / Replace</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicateSignature(asset)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#A9AAA5]"
+                        >
+                          <Copy className="w-3 h-3" />
+                          <span>Duplicate</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSignatureArchive(asset)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#A9AAA5]"
+                        >
+                          <Archive className="w-3 h-3" />
+                          <span>{asset.isArchived ? "Restore" : "Archive"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSignatureActive(asset)}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${
+                            asset.isActive === false
+                              ? "bg-[#8FA58E]/15 border-[#8FA58E]/30 text-[#8FA58E]"
+                              : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                          }`}
+                        >
+                          <ShieldCheck className="w-3 h-3" />
+                          <span>{asset.isActive === false ? "Activate" : "Revoke"}</span>
+                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => openPermissionsModal(asset)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#D8B77A]"
+                          >
+                            <Users className="w-3 h-3" />
+                            <span>Permissions</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSignature(asset)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/10 text-rose-400 ml-auto"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1739,9 +2600,29 @@ export default function CertificateIssuerWorkspace({
                   </div>
                   <div className="text-[#A9AAA5]">Reason: {req.reason}</div>
                 </div>
-                <span className="px-2.5 py-1 rounded bg-white/[0.06] font-mono text-[11px]">
-                  {req.status}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded bg-white/[0.06] font-mono text-[11px]">
+                    {req.status}
+                  </span>
+                  {req.status === "PENDING" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleReviewCorrection(req, "APPROVED")}
+                        className="px-2.5 py-1 rounded bg-[#8FA58E]/20 text-[#8FA58E] font-semibold"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleReviewCorrection(req, "REJECTED")}
+                        className="px-2.5 py-1 rounded bg-rose-500/15 text-rose-400"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             ))
           )}
@@ -1790,6 +2671,7 @@ export default function CertificateIssuerWorkspace({
       <SignatureStudioModal
         open={showSigModal}
         isAdmin={isAdmin}
+        initialMode={sigModalInitialMode}
         replacingAsset={replacingSigAsset}
         onClose={() => {
           setShowSigModal(false);
@@ -1799,13 +2681,21 @@ export default function CertificateIssuerWorkspace({
         onSaved={async (saved) => {
           await loadAll();
           if (assignToSlotIdx !== null) {
+            let parsedTyped: any = null;
+            if (saved.typedConfig) {
+              try {
+                parsedTyped = JSON.parse(saved.typedConfig);
+              } catch {}
+            }
             setSignatures((prev) =>
               prev.map((s, idx) =>
                 idx === assignToSlotIdx
                   ? {
                       ...s,
+                      mode: (saved.signatureMode as SignatureMode) || s.mode || "UPLOAD",
                       assetId: saved.id,
                       imageUrl: saved.url,
+                      ...(parsedTyped ? parsedTyped : {}),
                       name: s.name?.trim() ? s.name : saved.signatoryName || s.name,
                       designation:
                         s.designation && s.designation !== "Program Organizer"

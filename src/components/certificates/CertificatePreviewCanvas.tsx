@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
   BUILT_IN_TEMPLATES,
   CertificateLayoutConfig,
   PlaceholderValues,
   resolvePlaceholders,
+  SignatureBlockInput,
 } from "@/lib/certificates/constants";
 
 interface CertificatePreviewCanvasProps {
@@ -16,6 +17,11 @@ interface CertificatePreviewCanvasProps {
   backgroundAsset?: string | null;
   values: PlaceholderValues;
   showPlaceholdersRaw?: boolean;
+  showSampleWatermark?: boolean;
+  interactiveSignatures?: SignatureBlockInput[];
+  selectedSigIndex?: number | null;
+  onSelectSigIndex?: (idx: number | null) => void;
+  onUpdateSignatureBlock?: (idx: number, patch: Partial<SignatureBlockInput>) => void;
   className?: string;
 }
 
@@ -26,10 +32,30 @@ export default function CertificatePreviewCanvas({
   backgroundAsset,
   values,
   showPlaceholdersRaw = false,
+  showSampleWatermark = false,
+  interactiveSignatures,
+  selectedSigIndex = null,
+  onSelectSigIndex,
+  onUpdateSignatureBlock,
   className = "",
 }: CertificatePreviewCanvasProps) {
   const effectiveLayout = layout || BUILT_IN_TEMPLATES[0].layout;
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const dragSigRef = useRef<{
+    idx: number;
+    mode: "move" | "resize";
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    origW: number;
+  } | null>(null);
+  const [snapGuide, setSnapGuide] = useState<{ xCenter?: boolean; yCenter?: boolean }>({});
+
+  const qrEl = (effectiveLayout.elements || []).find((e) => e.type === "qr");
+  const qrDark = qrEl?.color || "#090B0B";
+  const qrLight = qrEl?.bgColor || "#FFFFFF";
 
   const verifyUrl =
     values.verification_url || "https://www.nimblux.xyz/certificates/verify";
@@ -39,7 +65,7 @@ export default function CertificatePreviewCanvas({
     QRCode.toDataURL(verifyUrl, {
       width: 260,
       margin: 2,
-      color: { dark: "#090B0B", light: "#FFFFFF" },
+      color: { dark: qrDark, light: qrLight },
       errorCorrectionLevel: "M",
     })
       .then((url) => {
@@ -49,7 +75,43 @@ export default function CertificatePreviewCanvas({
     return () => {
       active = false;
     };
-  }, [verifyUrl]);
+  }, [verifyUrl, qrDark, qrLight]);
+
+  const handleSigPointerMove = (e: React.PointerEvent) => {
+    if (!dragSigRef.current || !containerRef.current || !onUpdateSignatureBlock) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    if (!rect.width) return;
+    const scaleX = width / rect.width;
+    const scaleY = height / rect.height;
+    const { idx, mode, startClientX, startClientY, origX, origY, origW } = dragSigRef.current;
+    const dx = Math.round((e.clientX - startClientX) * scaleX);
+    const dy = Math.round((e.clientY - startClientY) * scaleY);
+
+    if (mode === "move") {
+      let nextX = Math.max(24, Math.min(width - origW - 24, origX + dx));
+      let nextY = Math.max(24, Math.min(height - 96, origY + dy));
+      const centerX = Math.round((width - origW) / 2);
+      const snapX = Math.abs(nextX - centerX) <= 10;
+      if (snapX) nextX = centerX;
+      setSnapGuide({ xCenter: snapX });
+      onUpdateSignatureBlock(idx, {
+        x: nextX,
+        y: nextY,
+        customPosition: true,
+      });
+    } else {
+      const nextW = Math.max(120, Math.min(360, origW + dx));
+      onUpdateSignatureBlock(idx, {
+        blockWidth: nextW,
+        lineWidth: Math.min(nextW, Math.round(nextW * 0.85)),
+      });
+    }
+  };
+
+  const handleSigPointerUp = () => {
+    dragSigRef.current = null;
+    setSnapGuide({});
+  };
 
   const rawBg = backgroundAsset || effectiveLayout.backgroundImage || "";
   const bgImage = showPlaceholdersRaw ? rawBg : resolvePlaceholders(rawBg, values).trim();
@@ -60,6 +122,11 @@ export default function CertificatePreviewCanvas({
   return (
     <div className={`w-full overflow-hidden ${className}`}>
       <div
+        ref={containerRef}
+        onPointerMove={handleSigPointerMove}
+        onPointerUp={handleSigPointerUp}
+        onPointerLeave={handleSigPointerUp}
+        onClick={() => onSelectSigIndex?.(null)}
         className="relative w-full mx-auto shadow-2xl overflow-hidden select-none rounded-sm"
         style={{
           aspectRatio: `${width} / ${height}`,
@@ -116,8 +183,12 @@ export default function CertificatePreviewCanvas({
 
         {/* Canonical Elements */}
         {[...(effectiveLayout.elements || [])]
+          .filter((el) => !el.hidden)
           .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0))
           .map((el) => {
+            if (el.id === "verify-caption" && effectiveLayout.showQrLabel === false) {
+              return null;
+            }
             const leftPct = (el.x / width) * 100;
             const topPct = (el.y / height) * 100;
             const widthPct = (el.width / width) * 100;
@@ -161,10 +232,11 @@ export default function CertificatePreviewCanvas({
                     top: `${topPct}%`,
                     width: `${(size / width) * 100}%`,
                     height: `${(size / height) * 100}%`,
+                    backgroundColor: el.bgColor || "#FFFFFF",
                     transform,
                     zIndex: el.zIndex || 5,
                   }}
-                  className="bg-white p-[2px] rounded-sm shadow-sm flex items-center justify-center"
+                  className="p-[2px] rounded-sm shadow-sm flex items-center justify-center"
                 >
                   {qrDataUrl ? (
                     <img
@@ -221,12 +293,13 @@ export default function CertificatePreviewCanvas({
               if (!rawText) return null;
 
               const family = el.fontFamily || "Sans";
-              const fontFamily =
-                family === "Times" || family === "Serif"
-                  ? "Georgia, 'Noto Serif', 'Times New Roman', serif"
-                  : family === "Courier" || family === "Mono"
-                  ? "var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace"
-                  : "var(--font-inter), 'Noto Sans', -apple-system, sans-serif";
+              const fontFamily = family.startsWith("Sig")
+                ? `"${family}", cursive`
+                : family === "Times" || family === "Serif"
+                ? "Georgia, 'Noto Serif', 'Times New Roman', serif"
+                : family === "Courier" || family === "Mono"
+                ? "var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace"
+                : "var(--font-inter), 'Noto Sans', -apple-system, sans-serif";
 
               const cqwSize = ((el.fontSize || 16) / width) * 100;
               const letterCqw = el.letterSpacing ? (el.letterSpacing / width) * 100 : 0;
@@ -261,6 +334,113 @@ export default function CertificatePreviewCanvas({
 
             return null;
           })}
+
+        {/* Center alignment guide while dragging signature blocks directly on issuance canvas */}
+        {snapGuide.xCenter && (
+          <div className="pointer-events-none absolute inset-y-0 left-1/2 w-[1px] bg-[#D8B77A]/80 z-40" />
+        )}
+
+        {/* Interactive Drag & Resize Bounding Boxes for Signature Blocks */}
+        {interactiveSignatures &&
+          onUpdateSignatureBlock &&
+          interactiveSignatures.map((sig, sIdx) => {
+            if (sig.visible === false || !sig.name?.trim()) return null;
+            const blockKey = sig.id || `sig-block-${sIdx}`;
+            const blockElements = (effectiveLayout.elements || []).filter(
+              (el) =>
+                el.blockId === blockKey ||
+                el.id === `sig-img-${sIdx + 1}` ||
+                el.id === `sig-typed-${sIdx + 1}` ||
+                el.id === `sig-line-${sIdx + 1}` ||
+                el.id === `sig-name-${sIdx + 1}` ||
+                el.id === `sig-desig-${sIdx + 1}` ||
+                el.id === `sig-org-${sIdx + 1}`
+            );
+            if (blockElements.length === 0) return null;
+
+            const minX = Math.min(...blockElements.map((b) => b.x));
+            const minY = Math.min(...blockElements.map((b) => b.y));
+            const maxX = Math.max(...blockElements.map((b) => b.x + b.width));
+            const maxY = Math.max(...blockElements.map((b) => b.y + b.height));
+            const bw = maxX - minX;
+            const bh = maxY - minY;
+            const isSelected = selectedSigIndex === sIdx;
+
+            return (
+              <div
+                key={blockKey}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  onSelectSigIndex?.(sIdx);
+                  dragSigRef.current = {
+                    idx: sIdx,
+                    mode: "move",
+                    startClientX: e.clientX,
+                    startClientY: e.clientY,
+                    origX: minX,
+                    origY: minY,
+                    origW: bw,
+                  };
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectSigIndex?.(sIdx);
+                }}
+                style={{
+                  position: "absolute",
+                  left: `${(minX / width) * 100}%`,
+                  top: `${(minY / height) * 100}%`,
+                  width: `${(bw / width) * 100}%`,
+                  height: `${(bh / height) * 100}%`,
+                  zIndex: 45,
+                }}
+                className={`cursor-move transition-colors ${
+                  isSelected
+                    ? "ring-2 ring-[#D8B77A] bg-[#D8B77A]/10"
+                    : "hover:ring-1 hover:ring-[#D8B77A]/60"
+                }`}
+                title={`Drag Signatory ${sIdx + 1}: ${sig.name}`}
+              >
+                {isSelected && (
+                  <>
+                    <span className="absolute -top-5 left-0 px-1.5 py-0.5 rounded bg-[#D8B77A] text-[#090B0B] text-[9px] font-mono font-bold whitespace-nowrap">
+                      Sig {sIdx + 1} ({Math.round(minX)},{Math.round(minY)})
+                    </span>
+                    <div
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        dragSigRef.current = {
+                          idx: sIdx,
+                          mode: "resize",
+                          startClientX: e.clientX,
+                          startClientY: e.clientY,
+                          origX: minX,
+                          origY: minY,
+                          origW: bw,
+                        };
+                      }}
+                      className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-full bg-[#D8B77A] border border-[#090B0B] cursor-ew-resize"
+                      title="Drag horizontally to resize signature block width"
+                    />
+                  </>
+                )}
+              </div>
+            );
+          })}
+
+        {showSampleWatermark && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-30">
+            <div
+              className="font-mono font-bold tracking-widest uppercase text-[#B48636]/25 text-center select-none"
+              style={{
+                fontSize: "2.8cqw",
+                transform: "rotate(-24deg)",
+              }}
+            >
+              SAMPLE PREVIEW — NOT AN OFFICIAL CREDENTIAL
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
