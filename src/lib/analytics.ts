@@ -1,48 +1,92 @@
-/**
- * NIMBLUX Google Analytics 4 (GA4) Custom Event Tracking
- * Measurement ID: G-H4WEYZ57EL
- */
+"use client";
 
 declare global {
   interface Window {
-    gtag?: (...args: any[]) => void;
-    dataLayer?: any[];
+    gtag?: (command: string, target: string, params?: Record<string, any>) => void;
   }
 }
 
-export type AnalyticsEvent =
-  | "view_opportunity"
+export type AnalyticsEventName =
+  | "opportunity_view"
   | "apply_click"
   | "bookmark"
-  | "newsletter_signup"
   | "search"
-  | "category_view"
-  | "share_opportunity"
-  | "community_join"
-  | "article_view"
-  | "outbound_click";
+  | "filter_change"
+  | "signup"
+  | "login"
+  | "newsletter_subscribe"
+  | "hackathon_register"
+  | "gallery_view"
+  | "cert_verify"
+  | "cert_download";
 
-export function trackEvent(event: AnalyticsEvent, params: Record<string, any> = {}) {
-  if (typeof window === "undefined" || typeof window.gtag !== "function") {
-    return;
-  }
+const EVENT_TYPE_MAP: Record<string, string> = {
+  opportunity_view: "OPPORTUNITY_VIEW",
+  apply_click: "APPLY_CLICK",
+  bookmark: "SAVE_OPPORTUNITY",
+  search: "SEARCH",
+  filter_change: "FILTER",
+  signup: "SIGNUP",
+  newsletter_subscribe: "NEWSLETTER_SUB",
+  gallery_view: "GALLERY_VIEW",
+  cert_verify: "CERT_VERIFY",
+  cert_download: "CERT_DOWNLOAD",
+};
 
-  // Capture UTM parameters from URL if present
+export function captureUtmParams(): {
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+} {
+  if (typeof window === "undefined") return {};
   try {
-    const urlParams = new URLSearchParams(window.location.search);
-    const utmSource = urlParams.get("utm_source");
-    const utmMedium = urlParams.get("utm_medium");
-    const utmCampaign = urlParams.get("utm_campaign");
+    const url = new URL(window.location.href);
+    const source = url.searchParams.get("utm_source");
+    const medium = url.searchParams.get("utm_medium");
+    const campaign = url.searchParams.get("utm_campaign");
 
-    const eventParams = {
-      ...params,
-      ...(utmSource && { utm_source: utmSource }),
-      ...(utmMedium && { utm_medium: utmMedium }),
-      ...(utmCampaign && { utm_campaign: utmCampaign }),
-    };
+    if (source || medium || campaign) {
+      const payload = {
+        utmSource: source || undefined,
+        utmMedium: medium || undefined,
+        utmCampaign: campaign || undefined,
+      };
+      sessionStorage.setItem("nmx_utm", JSON.stringify(payload));
+      return payload;
+    }
 
-    window.gtag("event", event, eventParams);
+    const stored = sessionStorage.getItem("nmx_utm");
+    return stored ? JSON.parse(stored) : {};
   } catch {
-    window.gtag("event", event, params);
+    return {};
+  }
+}
+
+export function trackEvent(eventName: AnalyticsEventName | string, params?: Record<string, any>) {
+  if (typeof window === "undefined") return;
+
+  try {
+    if (typeof window.gtag === "function") {
+      window.gtag("event", eventName, params);
+    }
+  } catch {}
+
+  const mappedType = EVENT_TYPE_MAP[eventName];
+  if (mappedType) {
+    const utm = captureUtmParams();
+    try {
+      fetch("/api/analytics/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventType: mappedType,
+          entityType: params?.entity_type || params?.category || null,
+          entityId: params?.opportunity_id || params?.album_id || params?.credential_id || null,
+          ...utm,
+          metadata: params || null,
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {}
   }
 }

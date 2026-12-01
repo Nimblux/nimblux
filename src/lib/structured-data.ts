@@ -322,3 +322,41 @@ export function generateArticleSchema(article: {
 
   return [breadcrumbs, articleSchema];
 }
+
+export function generateGalleryAlbumSchema(album: {
+  title: string;
+  slug: string;
+  description?: string | null;
+  location?: string | null;
+  eventDate?: Date | string | null;
+  photos: Array<{
+    imageUrl: string;
+    caption?: string | null;
+    altText: string;
+    createdAt: Date | string;
+  }>;
+}) {
+  const canonicalUrl = `https://www.nimblux.xyz/gallery/${album.slug}`;
+  const breadcrumbs = generateBreadcrumbSchema([
+    { name: "Home", url: "https://www.nimblux.xyz" },
+    { name: "Gallery", url: "https://www.nimblux.xyz/gallery" },
+    { name: album.title, url: canonicalUrl },
+  ]);
+
+  const gallerySchema = {
+    "@context": "https://schema.org",
+    "@type": "ImageGallery",
+    name: album.title,
+    description: album.description || `${album.title} event photographs on NIMBLUX`,
+    url: canonicalUrl,
+    associatedMedia: album.photos.slice(0, 20).map((photo) => ({
+      "@type": "ImageObject",
+      contentUrl: photo.imageUrl,
+      name: photo.caption || photo.altText,
+      description: photo.altText,
+      uploadDate: new Date(photo.createdAt).toISOString(),
+    })),
+  };
+
+  return [breadcrumbs, gallerySchema];
+}

@@ -1,8 +1,21 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { GoogleAnalytics } from "@next/third-parties/google";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 export const viewport: Viewport = {
   themeColor: "#090B0B",
@@ -14,22 +27,21 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.nimblux.xyz"),
   title: {
-    default: "NIMBLUX — Discover Internships, Hackathons & Student Opportunities",
+    default: "NIMBLUX — Verified Internships, Hackathons, Scholarships & Student Opportunities",
     template: "%s | NIMBLUX",
   },
   description:
-    "Discover verified internships, coding competitions, scholarships, student programs and technology events. Find opportunities, meet communities and build your future with NIMBLUX.",
+    "Discover verified internships, jobs, hackathons, scholarships, workshops and verifiable credentials — all in one place on NIMBLUX.",
   keywords: [
-    "internships",
-    "remote internships",
     "paid internships for students",
-    "hackathons India",
+    "remote internships in India",
     "online hackathons",
     "coding competitions",
-    "student jobs",
+    "AI ML internships",
     "scholarships for engineering students",
     "campus ambassador programs",
     "free courses with certificates",
+    "hackathons for beginners",
     "NIMBLUX",
   ],
   authors: [{ name: "NIMBLUX Editorial & Verification Team", url: "https://www.nimblux.xyz" }],
@@ -39,24 +51,24 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: "https://www.nimblux.xyz",
-    title: "NIMBLUX — Discover Internships, Hackathons & Student Opportunities",
+    title: "NIMBLUX — Your Next Big Opportunity Starts Here",
     description:
-      "Discover verified internships, coding competitions, scholarships, student programs and technology events. Find opportunities, meet communities and build your future with NIMBLUX.",
+      "Discover verified internships, jobs, hackathons, scholarships and career opportunities — all in one place.",
     siteName: "NIMBLUX",
     images: [
       {
         url: "/nimblux-logo.png",
         width: 1200,
         height: 630,
-        alt: "NIMBLUX — Discover Internships, Hackathons & Student Opportunities",
+        alt: "NIMBLUX — Technology • Innovation • Community",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "NIMBLUX — Discover Internships, Hackathons & Student Opportunities",
+    title: "NIMBLUX — Your Next Big Opportunity Starts Here",
     description:
-      "Discover verified internships, coding competitions, scholarships, student programs and technology events. Find opportunities, meet communities and build your future with NIMBLUX.",
+      "Discover verified internships, jobs, hackathons, scholarships and career opportunities — all in one place.",
     images: ["/nimblux-logo.png"],
     creator: "@joinimblux",
   },
@@ -76,6 +88,12 @@ export const metadata: Metadata = {
     shortcut: "/icon.svg",
     apple: "/icon.png",
   },
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION
+      ? { "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION }
+      : undefined,
+  },
 };
 
 export default function RootLayout({
@@ -84,10 +102,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark scroll-smooth">
-      <body className="bg-background text-foreground min-h-screen flex flex-col antialiased selection:bg-bronze-500/20 selection:text-ivory-50">
+    <html lang="en" className={`dark scroll-smooth ${inter.variable} ${jetbrainsMono.variable}`}>
+      <body className="bg-[#090B0B] text-[#F5F1E8] min-h-screen flex flex-col antialiased selection:bg-[#D8B77A]/20 selection:text-[#FAFAF7]">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#D8B77A] focus:text-[#090B0B] focus:text-xs focus:font-semibold"
+        >
+          Skip to main content
+        </a>
         <Navbar />
-        <main className="flex-1">{children}</main>
+        <main id="main-content" className="flex-1 pb-16 lg:pb-0">
+          {children}
+        </main>
         <Footer />
         <GoogleAnalytics gaId="G-H4WEYZ57EL" />
       </body>

@@ -7,12 +7,21 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
+        allow: ["/", "/gallery", "/certificates", "/certificates/verify"],
         disallow: [
           "/admin/",
           "/api/",
           "/dashboard/",
-          "/organizer/",
+          "/organizer/opportunities",
+          "/organizer/applications",
+          "/organizer/registrations",
+          "/organizer/participants",
+          "/organizer/hackathons",
+          "/organizer/events",
+          "/organizer/analytics",
+          "/organizer/organization",
+          "/organizer/onboarding",
+          "/organizer/certificates",
           "/applications/",
           "/profile/",
           "/saved/",

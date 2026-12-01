@@ -26,6 +26,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.95,
     },
     {
+      url: `${baseUrl}/gallery`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/certificates`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/certificates/verify`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/community`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    {
       url: `${baseUrl}/daily`,
       lastModified: new Date(),
       changeFrequency: "daily",
@@ -215,6 +239,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ]);
   } catch {}
 
+  // Dynamic Public Gallery Albums (never include private certificates or unpublished albums)
+  let galleryRoutes: MetadataRoute.Sitemap = [];
+  try {
+    const albums = await prisma.galleryAlbum.findMany({
+      where: { isPublished: true, isArchived: false },
+      select: { slug: true, updatedAt: true },
+    });
+
+    galleryRoutes = albums.map((album) => ({
+      url: `${baseUrl}/gallery/${album.slug}`,
+      lastModified: album.updatedAt,
+      changeFrequency: "weekly",
+      priority: 0.75,
+    }));
+  } catch {}
+
   return [
     ...staticRoutes,
     ...clusterLandingPages,
@@ -222,5 +262,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...opportunityRoutes,
     ...hackathonRoutes,
     ...blogRoutes,
+    ...galleryRoutes,
   ];
 }

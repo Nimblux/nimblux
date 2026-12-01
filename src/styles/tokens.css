@@ -1,0 +1,33 @@
+:root {
+  /* Core Surfaces */
+  --nmx-bg: #090B0B;
+  --nmx-bg-secondary: #0E1110;
+  --nmx-surface: #111615;
+  --nmx-surface-elevated: #151A18;
+  --nmx-surface-hover: #181F1C;
+
+  /* Brand & Status Accents */
+  --nmx-gold: #D8B77A;
+  --nmx-gold-hover: #E7D5B2;
+  --nmx-gold-muted: rgba(216, 183, 122, 0.14);
+  --nmx-success: #8FA58E;
+  --nmx-success-muted: rgba(143, 165, 142, 0.14);
+
+  /* Typography */
+  --nmx-text-primary: #F5F1E8;
+  --nmx-text-secondary: #A9AAA5;
+  --nmx-text-muted: #7E807B;
+
+  /* Borders & Radii */
+  --nmx-border: rgba(255, 255, 255, 0.08);
+  --nmx-border-strong: rgba(255, 255, 255, 0.14);
+  --nmx-border-gold: rgba(216, 183, 122, 0.30);
+
+  /* Compatibility aliases */
+  --background: var(--nmx-bg);
+  --foreground: var(--nmx-text-primary);
+  --card: var(--nmx-surface);
+  --card-elevated: var(--nmx-surface-elevated);
+  --border: var(--nmx-border);
+  --accent-gold: var(--nmx-gold);
+}
