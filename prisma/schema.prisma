@@ -90,6 +90,7 @@ model User {
   opportunityViews      OpportunityView[]
   deadlineRemindersList DeadlineReminder[]
   adminAuditLogs        AdminAuditLog[]
+  certificateAssets     CertificateAsset[]
 }
 
 model Opportunity {
@@ -118,7 +119,7 @@ model Opportunity {
   status          String        @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED"
   rejectionReason String?
   featured        Boolean       @default(false)
-  verified        Boolean       @default(true)
+  verified        Boolean       @default(false)
   clicksCount     Int           @default(0)
   viewsCount      Int           @default(0)
 
@@ -214,6 +215,8 @@ model Notification {
   link      String?
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
+
+  @@index([userId, isRead, createdAt])
 }
 
 model Report {
@@ -933,6 +936,7 @@ model CertificateTemplate {
   width               Int      @default(1123) // A4 Landscape 96dpi
   height              Int      @default(794)
   orientation         String   @default("LANDSCAPE") // "LANDSCAPE" | "PORTRAIT"
+  pagePreset          String   @default("A4_LANDSCAPE") // "A4_LANDSCAPE" | "A4_PORTRAIT" | "LETTER_LANDSCAPE" | "LETTER_PORTRAIT" | "CUSTOM"
   createdBy           String
   creator             User     @relation("CreatedCertificateTemplates", fields: [createdBy], references: [id], onDelete: Cascade)
   organizationId      String?
@@ -976,7 +980,17 @@ model IssuedCertificate {
   rank                  String?
   teamName              String?
   collegeName           String?
+  participantRole       String?
   customFields          String?                        @db.Text // JSON key-value map for placeholders
+  layoutSnapshot        String?                        @db.Text // Immutable frozen CertificateLayoutConfig JSON captured at issuance
+  backgroundSnapshot    String?                        // Frozen background asset URL at issuance
+  canvasWidth           Int?                           // Frozen canonical canvas width at issuance
+  canvasHeight          Int?                           // Frozen canonical canvas height at issuance
+  orientation           String?                        // Frozen "LANDSCAPE" | "PORTRAIT"
+  pagePreset            String?                        // Frozen "A4_LANDSCAPE" | "A4_PORTRAIT" | "LETTER_LANDSCAPE" | "LETTER_PORTRAIT" | "CUSTOM"
+  fontConfig            String?                        @db.Text // Frozen JSON font embedding metadata
+  organizationLogoSnapshot String?                     // Frozen organization logo URL
+  signaturesSnapshot    String?                        @db.Text // Frozen JSON array of signature blocks
   issueDate             DateTime                       @default(now())
   expiresAt             DateTime?
   verificationStatus    String                         @default("VALID") // "VALID" | "REVOKED" | "EXPIRED" | "SUPERSEDED"
@@ -1036,14 +1050,39 @@ model CertificateBatch {
   totalRecipients  Int                  @default(0)
   successfulCount  Int                  @default(0)
   failedCount      Int                  @default(0)
-  processingStatus String               @default("PROCESSING") // "PROCESSING" | "COMPLETED" | "PARTIAL" | "FAILED"
+  processingStatus String               @default("PROCESSING") // "PROCESSING" | "COMPLETED" | "PARTIAL" | "FAILED" | "CANCELLED"
+  configSnapshot   String?              @db.Text // Frozen issuance settings & recipients manifest JSON for durable processing/retries
   errorSummary     String?              @db.Text
   createdAt        DateTime             @default(now())
   completedAt      DateTime?
+  cancelledAt      DateTime?
 
   certificates     IssuedCertificate[]
 
   @@index([createdBy, createdAt])
+}
+
+model CertificateAsset {
+  id                   String   @id @default(cuid())
+  name                 String
+  type                 String   // "NIMBLUX_LOGO" | "COLLEGE_LOGO" | "ORG_LOGO" | "SPONSOR_LOGO" | "PARTNER_LOGO" | "SIGNATURE" | "SEAL" | "BACKGROUND"
+  url                  String
+  publicId             String?
+  width                Int?
+  height               Int?
+  format               String?
+  signatoryName        String?
+  signatoryDesignation String?
+  signatoryOrg         String?
+  visibility           String   @default("PRIVATE") // "PUBLIC" | "ADMIN_ONLY" | "PRIVATE"
+  isProtected          Boolean  @default(false) // Protect handwritten signatures & official seals
+  uploadedBy           String
+  uploader             User     @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([type, visibility])
+  @@index([uploadedBy, createdAt])
 }
 
 model CertificateCorrectionRequest {
