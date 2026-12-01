@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { uploadImage } from "@/lib/cloudinary";
@@ -104,6 +105,10 @@ export async function POST(req: NextRequest) {
       details: { uploadedCount: uploadedPhotos.length, failedCount: errors.length },
       ipAddress: getClientIp(req.headers),
     });
+
+    revalidatePath("/gallery");
+    revalidatePath(`/gallery/${album.slug}`);
+    revalidatePath("/");
 
     return NextResponse.json({
       success: uploadedPhotos.length > 0,

@@ -49,8 +49,11 @@ export default function AlbumDetailClient({ album }: { album: AlbumDetail }) {
   const [zoom, setZoom] = useState(1);
   const [slideshow, setSlideshow] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(36);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   const photos = album.photos || [];
+  const visiblePhotos = photos.slice(0, visibleCount);
 
   useEffect(() => {
     trackEvent("gallery_view", { album_id: album.id, title: album.title });
@@ -180,7 +183,7 @@ export default function AlbumDetailClient({ album }: { album: AlbumDetail }) {
         </div>
       ) : (
         <div className="columns-1 sm:columns-2 lg:columns-3 gap-4 space-y-4">
-          {photos.map((photo, index) => (
+          {visiblePhotos.map((photo, index) => (
             <div
               key={photo.id}
               className="break-inside-avoid group relative rounded-[14px] overflow-hidden bg-[#111615] border border-white/[0.08] hover:border-[#D8B77A]/40 transition-all"
@@ -194,6 +197,9 @@ export default function AlbumDetailClient({ album }: { album: AlbumDetail }) {
                   src={photo.thumbnailUrl || photo.imageUrl}
                   alt={photo.altText}
                   loading="lazy"
+                  onError={(e) => {
+                    e.currentTarget.src = "/nimblux-logo-dark.png";
+                  }}
                   className="w-full h-auto object-cover group-hover:scale-[1.02] transition-transform duration-300"
                 />
               </button>
@@ -222,6 +228,18 @@ export default function AlbumDetailClient({ album }: { album: AlbumDetail }) {
         </div>
       )}
 
+      {visibleCount < photos.length && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((c) => c + 36)}
+            className="px-5 py-2.5 rounded-xl bg-[#111615] border border-white/[0.1] text-xs font-semibold text-[#D8B77A] hover:border-[#D8B77A]/50"
+          >
+            Load More Photographs ({photos.length - visibleCount} remaining)
+          </button>
+        </div>
+      )}
+
       {/* Fullscreen Lightbox */}
       {activePhoto && lightboxIdx !== null && (
         <div
@@ -229,6 +247,17 @@ export default function AlbumDetailClient({ album }: { album: AlbumDetail }) {
           role="dialog"
           aria-modal="true"
           aria-label="Photo Lightbox"
+          onTouchStart={(e) => setTouchStartX(e.touches[0]?.clientX ?? null)}
+          onTouchEnd={(e) => {
+            if (touchStartX === null) return;
+            const endX = e.changedTouches[0]?.clientX ?? touchStartX;
+            const delta = endX - touchStartX;
+            if (Math.abs(delta) > 45) {
+              if (delta > 0) showPrev();
+              else showNext();
+            }
+            setTouchStartX(null);
+          }}
         >
           {/* Top Controls */}
           <div className="flex items-center justify-between text-xs text-[#F5F1E8] z-10">

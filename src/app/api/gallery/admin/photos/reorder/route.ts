@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 
@@ -19,6 +20,8 @@ export async function POST(req: NextRequest) {
         })
       )
     );
+
+    revalidatePath("/gallery");
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

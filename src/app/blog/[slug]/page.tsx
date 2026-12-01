@@ -56,14 +56,6 @@ export default async function BlogPostDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  // Increment view count in background
-  prisma.blogPost
-    .update({
-      where: { id: post.id },
-      data: { viewsCount: { increment: 1 } },
-    })
-    .catch(() => {});
-
   // Fetch related articles
   const relatedPosts = await prisma.blogPost.findMany({
     where: {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
@@ -77,6 +78,10 @@ export async function POST(req: NextRequest) {
       details: { title: album.title, slug: album.slug },
       ipAddress: getClientIp(req.headers),
     });
+
+    revalidatePath("/gallery");
+    revalidatePath(`/gallery/${album.slug}`);
+    revalidatePath("/");
 
     return NextResponse.json({ success: true, album });
   } catch (error: any) {

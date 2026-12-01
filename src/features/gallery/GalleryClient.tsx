@@ -32,16 +32,21 @@ interface RecentPhoto {
 export default function GalleryClient({
   initialAlbums,
   initialRecentPhotos,
+  initialTotalPages = 1,
+  initialTotalCount,
 }: {
   initialAlbums: AlbumSummary[];
   initialRecentPhotos: RecentPhoto[];
+  initialTotalPages?: number;
+  initialTotalCount?: number;
 }) {
   const [albums, setAlbums] = useState<AlbumSummary[]>(initialAlbums);
   const [recentPhotos] = useState<RecentPhoto[]>(initialRecentPhotos);
   const [category, setCategory] = useState("ALL");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [totalPages, setTotalPages] = useState(initialTotalPages);
+  const [totalCount, setTotalCount] = useState(initialTotalCount ?? initialAlbums.length);
   const [loading, setLoading] = useState(false);
 
   const fetchAlbums = async (cat: string, q: string, targetPage: number) => {
@@ -56,6 +61,7 @@ export default function GalleryClient({
         const data = await res.json();
         setAlbums(data.albums || []);
         setTotalPages(data.totalPages || 1);
+        setTotalCount(data.totalCount ?? (data.albums?.length || 0));
       }
     } finally {
       setLoading(false);
@@ -194,7 +200,7 @@ export default function GalleryClient({
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold text-[#F5F1E8]">Event Albums</h2>
           <span className="text-xs font-mono text-[#7E807B]">
-            {loading ? "Loading..." : `${albums.length} albums`}
+            {loading ? "Loading..." : `${totalCount} albums`}
           </span>
         </div>
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { photoUpdateSchema } from "@/lib/gallery/validation";
@@ -53,6 +54,9 @@ export async function PATCH(
       ipAddress: getClientIp(req.headers),
     });
 
+    revalidatePath("/gallery");
+    revalidatePath("/");
+
     return NextResponse.json({ success: true, photo: updated });
   } catch (error: any) {
     if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -83,6 +87,9 @@ export async function DELETE(
       details: { albumId: photo.albumId },
       ipAddress: getClientIp(req.headers),
     });
+
+    revalidatePath("/gallery");
+    revalidatePath("/");
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

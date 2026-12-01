@@ -19,6 +19,8 @@ import {
   Mail,
   Images,
   Award,
+  Menu,
+  X,
 } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
 
@@ -26,6 +28,11 @@ export default function AdminSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [pendingCount, setPendingCount] = useState(0);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     fetch("/api/admin/stats")
@@ -115,7 +122,30 @@ export default function AdminSidebar() {
   };
 
   return (
-    <aside className="w-64 bg-charcoal-950 border-r border-charcoal-cardBorder flex flex-col justify-between min-h-screen p-4">
+    <>
+      {/* Mobile Admin Top Bar */}
+      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-charcoal-950 border-b border-charcoal-cardBorder">
+        <div className="flex items-center space-x-2">
+          <NimbluxLogo size="sm" href="/admin" />
+          <span className="text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-bronze-500/15 text-bronze-300 border border-bronze-500/25">
+            ADMIN
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(!mobileOpen)}
+          className="p-2 rounded-lg bg-charcoal-900 text-ivory-200 border border-charcoal-cardBorder"
+          aria-label="Toggle admin navigation"
+        >
+          {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+        </button>
+      </div>
+
+      <aside
+        className={`${
+          mobileOpen ? "flex" : "hidden"
+        } md:flex w-full md:w-64 bg-charcoal-950 border-r border-charcoal-cardBorder flex-col justify-between md:min-h-screen p-4`}
+      >
       <div>
         {/* Admin Header */}
         <div className="px-3 py-4 mb-6 border-b border-charcoal-cardBorder space-y-2">
@@ -187,5 +217,6 @@ export default function AdminSidebar() {
         </button>
       </div>
     </aside>
+    </>
   );
 }

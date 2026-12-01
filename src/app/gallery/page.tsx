@@ -15,11 +15,14 @@ export const metadata: Metadata = {
 };
 
 export default async function GalleryPage() {
-  const [albums, recentPhotos] = await Promise.all([
+  const pageSize = 12;
+  const wherePublished = { isPublished: true, isArchived: false };
+
+  const [albums, totalCount, recentPhotos] = await Promise.all([
     prisma.galleryAlbum.findMany({
-      where: { isPublished: true, isArchived: false },
+      where: wherePublished,
       orderBy: [{ isFeatured: "desc" }, { eventDate: "desc" }, { createdAt: "desc" }],
-      take: 12,
+      take: pageSize,
       include: {
         _count: { select: { photos: true } },
         photos: {
@@ -29,8 +32,9 @@ export default async function GalleryPage() {
         },
       },
     }),
+    prisma.galleryAlbum.count({ where: wherePublished }),
     prisma.galleryPhoto.findMany({
-      where: { album: { isPublished: true, isArchived: false } },
+      where: { album: wherePublished },
       orderBy: { createdAt: "desc" },
       take: 12,
       include: {
@@ -56,6 +60,8 @@ export default async function GalleryPage() {
     <GalleryClient
       initialAlbums={formattedAlbums}
       initialRecentPhotos={recentPhotos as any}
+      initialTotalPages={Math.max(1, Math.ceil(totalCount / pageSize))}
+      initialTotalCount={totalCount}
     />
   );
 }
