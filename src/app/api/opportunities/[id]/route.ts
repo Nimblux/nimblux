@@ -29,6 +29,17 @@ export async function GET(
       );
     }
 
+    const canViewUnpublished =
+      currentUser &&
+      (currentUser.role === "ADMIN" || currentUser.id === opportunity.createdById);
+
+    if (opportunity.status !== "APPROVED" && !canViewUnpublished) {
+      return NextResponse.json(
+        { error: "Opportunity not found" },
+        { status: 404 }
+      );
+    }
+
     // Increment view count in background
     await prisma.opportunity.update({
       where: { id: opportunity.id },

@@ -1,13 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, Eye, EyeOff } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight, CheckCircle2, Eye, EyeOff, AlertCircle } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
 
-export default function ResetPasswordPage() {
+function ResetPasswordInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const token = searchParams?.get("token") || "";
+
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -15,21 +18,42 @@ export default function ResetPasswordPage() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!token) {
+      setError("Missing or invalid reset token. Please request a new reset link.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      return;
+    }
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
+
     setError("");
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update password.");
+      }
       setSuccess(true);
       setTimeout(() => {
         router.push("/login");
       }, 2000);
-    }, 800);
+    } catch (err: any) {
+      setError(err.message || "Failed to update password.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -39,51 +63,63 @@ export default function ResetPasswordPage() {
           <div className="mb-4 flex justify-center">
             <NimbluxLogo size="md" href="/" />
           </div>
-          <h2 className="font-serif-heading font-medium text-2xl sm:text-3xl text-ivory-100">
+          <h1 className="font-bold text-2xl sm:text-3xl text-[#F5F1E8] tracking-tight">
             Set New Password
-          </h2>
-          <p className="mt-1 text-xs text-ivory-500">
-            Create a secure new password for your NIMBLUX account.
+          </h1>
+          <p className="mt-1 text-xs text-[#A9AAA5]">
+            Create a strong new password (at least 8 characters) for your NIMBLUX account.
           </p>
         </div>
 
-        <div className="rounded-3xl bg-charcoal-card p-6 sm:p-8 border border-charcoal-cardBorder shadow-2xl">
+        <div className="rounded-2xl bg-[#111615] p-6 sm:p-8 border border-white/[0.08] shadow-card">
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
-              {error}
+            <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center space-x-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {!token && !success && (
+            <div className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+              No reset token detected in the URL.{" "}
+              <Link href="/forgot-password" className="underline font-semibold">
+                Request a reset link
+              </Link>
+              .
             </div>
           )}
 
           {success ? (
             <div className="text-center py-6 space-y-3">
-              <div className="w-12 h-12 rounded-full bg-forest-500/20 text-forest-300 flex items-center justify-center mx-auto border border-forest-500/30">
+              <div className="w-12 h-12 rounded-full bg-[#8FA58E]/20 text-[#8FA58E] flex items-center justify-center mx-auto border border-[#8FA58E]/30">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-ivory-100">Password Updated</h3>
-              <p className="text-xs text-ivory-500">
+              <h2 className="text-base font-bold text-[#F5F1E8]">Password Updated</h2>
+              <p className="text-xs text-[#A9AAA5]">
                 Your password has been updated. Redirecting you to sign in...
               </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="text-xs font-semibold text-ivory-300 block mb-1.5 font-mono">
-                  New Password (min 6 chars)
+                <label className="text-xs font-semibold text-[#F5F1E8] block mb-1.5 font-mono">
+                  New Password (min 8 chars)
                 </label>
                 <div className="relative">
                   <input
                     type={showPassword ? "text" : "password"}
                     required
-                    minLength={6}
+                    minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-xs text-ivory-100 placeholder-ivory-500 focus:outline-none focus:border-bronze-500/50 pr-10"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50 pr-10"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ivory-500 hover:text-ivory-300"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7E807B] hover:text-[#F5F1E8]"
+                    aria-label="Toggle password visibility"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -91,24 +127,24 @@ export default function ResetPasswordPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-ivory-300 block mb-1.5 font-mono">
+                <label className="text-xs font-semibold text-[#F5F1E8] block mb-1.5 font-mono">
                   Confirm New Password
                 </label>
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-xs text-ivory-100 placeholder-ivory-500 focus:outline-none focus:border-bronze-500/50"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50"
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={loading}
-                className="w-full flex items-center justify-center space-x-2 py-3 rounded-xl font-bold text-xs text-charcoal-950 bg-bronze-500 hover:bg-bronze-400 shadow-button transition-all"
+                disabled={loading || !token}
+                className="w-full flex items-center justify-center space-x-2 py-3 rounded-xl font-bold text-xs text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] transition-all disabled:opacity-50"
               >
                 <span>{loading ? "Updating..." : "Update Password"}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -118,5 +154,13 @@ export default function ResetPasswordPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[80vh]" />}>
+      <ResetPasswordInner />
+    </Suspense>
   );
 }

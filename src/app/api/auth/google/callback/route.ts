@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signJwt, AUTH_COOKIE_NAME } from "@/lib/auth";
+import { sanitizeRedirectPath } from "@/lib/security";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -9,13 +10,13 @@ export async function GET(req: NextRequest) {
   const error = searchParams.get("error");
 
   let redirectTarget = "/dashboard";
-  let redirectUriFromState: string | null = null;
 
   if (state) {
     try {
       const decoded = JSON.parse(Buffer.from(state, "base64").toString("utf-8"));
-      if (decoded.redirect) redirectTarget = decoded.redirect;
-      if (decoded.redirectUri) redirectUriFromState = decoded.redirectUri;
+      if (decoded.redirect) {
+        redirectTarget = sanitizeRedirectPath(decoded.redirect, "/dashboard");
+      }
     } catch {}
   }
 
@@ -50,9 +51,9 @@ export async function GET(req: NextRequest) {
 
   const fallbackRedirectUri = host.includes("localhost") || host.includes("127.0.0.1")
     ? `${proto}://${host}/api/auth/google/callback`
-    : `${(process.env.NEXT_PUBLIC_APP_URL || "https://nimblux.xyz").replace(/\/$/, "")}/api/auth/google/callback`;
+    : `${(process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "")}/api/auth/google/callback`;
 
-  const redirectUri = redirectUriFromState || process.env.GOOGLE_REDIRECT_URI || fallbackRedirectUri;
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI || fallbackRedirectUri;
 
   try {
     // Exchange authorization code for token
@@ -152,6 +153,9 @@ export async function GET(req: NextRequest) {
           authProvider: newProvider,
           profileImage: user.profileImage || user.profileImageUrl || picture || null,
           profileImageUrl: user.profileImageUrl || user.profileImage || picture || null,
+          emailVerified: true,
+          emailVerifiedAt: user.emailVerifiedAt || new Date(),
+          status: user.status === "PENDING_VERIFICATION" ? "ACTIVE" : user.status,
         },
       });
     } else {
@@ -166,6 +170,8 @@ export async function GET(req: NextRequest) {
           profileImageUrl: picture || null,
           role: "USER",
           status: "ACTIVE",
+          emailVerified: true,
+          emailVerifiedAt: new Date(),
         },
       });
 

@@ -20,6 +20,8 @@ export async function GET() {
 
     return NextResponse.json({ reports });
   } catch (error: any) {
+    if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (error.message === "FORBIDDEN_ADMIN_REQUIRED") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
@@ -40,6 +42,8 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true, report: updated });
   } catch (error: any) {
+    if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (error.message === "FORBIDDEN_ADMIN_REQUIRED") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

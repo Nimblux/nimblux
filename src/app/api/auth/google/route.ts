@@ -28,7 +28,15 @@ export async function POST(req: NextRequest) {
     }
 
     const payload = await verifyRes.json();
-    const { sub: googleId, email, email_verified, name, picture } = payload;
+    const { sub: googleId, email, email_verified, name, picture, aud } = payload;
+
+    const expectedClientId = process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (!expectedClientId || aud !== expectedClientId) {
+      return NextResponse.json(
+        { error: "Google token audience mismatch." },
+        { status: 401 }
+      );
+    }
 
     if (!email) {
       return NextResponse.json(
@@ -72,6 +80,9 @@ export async function POST(req: NextRequest) {
           authProvider: user.googleId ? user.authProvider : (user.authProvider === "credentials" ? "both" : "google"),
           profileImage: user.profileImage || user.profileImageUrl || picture || null,
           profileImageUrl: user.profileImageUrl || user.profileImage || picture || null,
+          emailVerified: true,
+          emailVerifiedAt: user.emailVerifiedAt || new Date(),
+          status: user.status === "PENDING_VERIFICATION" ? "ACTIVE" : user.status,
         },
       });
     } else {
@@ -87,6 +98,8 @@ export async function POST(req: NextRequest) {
           profileImageUrl: picture || null,
           role: "USER",
           status: "ACTIVE",
+          emailVerified: true,
+          emailVerifiedAt: new Date(),
         },
       });
 

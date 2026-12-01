@@ -19,6 +19,20 @@ export async function POST(req: NextRequest) {
       ? (folder as UploadFolder)
       : "opportunities";
 
+    if (targetFolder === "gallery" && user.role !== "ADMIN") {
+      return NextResponse.json(
+        { error: "Forbidden: Only administrators can sign gallery uploads." },
+        { status: 403 }
+      );
+    }
+
+    if (targetFolder === "certificates" && user.role !== "ADMIN" && !user.isOrganizer) {
+      return NextResponse.json(
+        { error: "Forbidden: Organizer or administrator role required." },
+        { status: 403 }
+      );
+    }
+
     const signData = generateUploadSignature(targetFolder);
 
     return NextResponse.json({

@@ -10,6 +10,8 @@ export async function GET() {
     });
     return NextResponse.json({ events });
   } catch (error: any) {
+    if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (error.message === "FORBIDDEN_ADMIN_REQUIRED") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
@@ -48,6 +50,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, event });
   } catch (error: any) {
+    if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (error.message === "FORBIDDEN_ADMIN_REQUIRED") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
@@ -65,6 +69,8 @@ export async function DELETE(req: NextRequest) {
     await prisma.event.delete({ where: { id: eventId } });
     return NextResponse.json({ success: true, message: "Event deleted" });
   } catch (error: any) {
+    if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (error.message === "FORBIDDEN_ADMIN_REQUIRED") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

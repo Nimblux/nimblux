@@ -70,6 +70,14 @@ export async function GET(
       return NextResponse.json({ error: "Hackathon not found." }, { status: 404 });
     }
 
+    const isPublicHackathon = ["PUBLISHED", "APPROVED", "COMPLETED"].includes(hackathon.status);
+    const canViewPrivate =
+      currentUser && (currentUser.role === "ADMIN" || currentUser.id === hackathon.createdById);
+
+    if (!isPublicHackathon && !canViewPrivate) {
+      return NextResponse.json({ error: "Hackathon not found." }, { status: 404 });
+    }
+
     // Check user registration & team details
     let userRegistration = null;
     let userTeam = null;
@@ -193,8 +201,21 @@ export async function PATCH(
       "maxTeamSize", "isExternalRegistration", "externalRegistrationUrl", "isRegistrationOpen",
       "registrationFee", "isPaid", "rules", "submissionRequirements", "codeOfConduct",
       "techAllowed", "techProhibited", "hasPrizePool", "totalPrizePool", "prizeCurrency",
-      "status", "rejectionReason", "featured", "verified", "isLeaderboardPublished", "allowLateSubmissions",
+      "isLeaderboardPublished", "allowLateSubmissions", "attendanceEnabled", "roundsConfig", "postEventReport",
     ];
+
+    if (user.role === "ADMIN") {
+      allowedFields.push("status", "rejectionReason", "featured", "verified", "isNimbluxHosted");
+    } else if (typeof body.status === "string") {
+      // Organizers may only submit a DRAFT/REJECTED hackathon for review or mark an approved one COMPLETED/PAUSED
+      const allowedOrganizerStatuses = ["DRAFT", "PENDING"];
+      if (["PUBLISHED", "APPROVED", "COMPLETED", "PAUSED"].includes(hackathon.status)) {
+        allowedOrganizerStatuses.push("PAUSED", "COMPLETED");
+      }
+      if (allowedOrganizerStatuses.includes(body.status.toUpperCase())) {
+        updateData.status = body.status.toUpperCase();
+      }
+    }
 
     allowedFields.forEach((field) => {
       if (body[field] !== undefined) {

@@ -28,7 +28,9 @@ export type UploadFolder =
   | "organizations"
   | "opportunities"
   | "events"
-  | "hackathons";
+  | "hackathons"
+  | "gallery"
+  | "certificates";
 
 export const FOLDER_MAP: Record<UploadFolder, string> = {
   users: "nimblux/users",
@@ -36,10 +38,13 @@ export const FOLDER_MAP: Record<UploadFolder, string> = {
   opportunities: "nimblux/opportunities",
   events: "nimblux/events",
   hackathons: "nimblux/hackathons",
+  gallery: "nimblux/gallery",
+  certificates: "nimblux/certificates",
 };
 
 export interface UploadResult {
   url: string;
+  thumbnailUrl?: string;
   publicId: string;
   width: number;
   height: number;
@@ -65,28 +70,90 @@ export async function uploadImage(
   }
 
   return new Promise((resolve, reject) => {
+    const isGallery = folderType === "gallery";
+    const allowedFormats = isGallery
+      ? ["jpg", "jpeg", "png", "webp", "avif"]
+      : ["jpg", "jpeg", "png", "webp", "svg"];
+
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         folder: targetFolder,
         resource_type: "image",
-        allowed_formats: ["jpg", "jpeg", "png", "webp", "svg"],
+        allowed_formats: allowedFormats,
+        // Strip EXIF & GPS metadata from gallery and user uploads
+        image_metadata: false,
+        exif: false,
         transformation:
           folderType === "users"
             ? [{ width: 500, height: 500, crop: "fill", gravity: "face", quality: "auto", fetch_format: "auto" }]
             : folderType === "organizations"
             ? [{ width: 400, height: 400, crop: "fit", quality: "auto", fetch_format: "auto" }]
+            : isGallery
+            ? [{ width: 2400, crop: "limit", quality: "auto:good", fetch_format: "auto" }]
             : [{ quality: "auto", fetch_format: "auto" }],
       },
       (error, result) => {
         if (error || !result) {
           reject(error || new Error("Failed to upload image to Cloudinary."));
         } else {
+          const secureUrl = result.secure_url || result.url;
+          const thumbnailUrl = isGallery
+            ? cloudinary.url(result.public_id, {
+                secure: true,
+                width: 640,
+                height: 480,
+                crop: "fill",
+                gravity: "auto",
+                quality: "auto",
+                fetch_format: "auto",
+              })
+            : secureUrl;
+
           resolve({
-            url: result.secure_url || result.url,
+            url: secureUrl,
+            thumbnailUrl,
             publicId: result.public_id,
             width: result.width,
             height: result.height,
             format: result.format,
+          });
+        }
+      }
+    );
+
+    uploadStream.end(buffer);
+  });
+}
+
+/**
+ * Upload raw asset (e.g., generated certificate PDF) to Cloudinary
+ */
+export async function uploadRawAsset(
+  buffer: Buffer,
+  folderType: UploadFolder,
+  publicId: string
+): Promise<{ url: string; publicId: string }> {
+  const targetFolder = FOLDER_MAP[folderType] || "nimblux/certificates";
+
+  if (!isCloudinaryConfigured) {
+    throw new Error("Cloudinary is not configured.");
+  }
+
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: targetFolder,
+        public_id: publicId,
+        resource_type: "raw",
+        overwrite: true,
+      },
+      (error, result) => {
+        if (error || !result) {
+          reject(error || new Error("Failed to upload raw asset to Cloudinary."));
+        } else {
+          resolve({
+            url: result.secure_url || result.url,
+            publicId: result.public_id,
           });
         }
       }

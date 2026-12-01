@@ -47,6 +47,17 @@ model User {
   organizationInstagram String?
   organizationGithub   String?
 
+  // Student Preferences, Opportunity Radar & Achievement Passport
+  interests            String?        // Comma-separated interest categories/domains
+  preferredModes       String?        // Comma-separated work modes e.g. "REMOTE,HYBRID"
+  educationLevel       String?        // "HIGH_SCHOOL" | "UNDERGRADUATE" | "POSTGRADUATE" | "GRADUATE"
+  resumeUrl            String?
+  digestFrequency      String         @default("WEEKLY") // "DAILY" | "WEEKLY" | "NONE"
+  emailNotifications   Boolean        @default(true)
+  deadlineReminders    Boolean        @default(true)
+  passportPublic       Boolean        @default(false)
+  passportSlug         String?        @unique
+
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
@@ -67,6 +78,18 @@ model User {
   applications          OpportunityApplication[]
   registrations         OpportunityRegistration[]
   certificates          Certificate[]
+  galleryAlbums         GalleryAlbum[]          @relation("CreatedGalleryAlbums")
+  galleryPhotos         GalleryPhoto[]          @relation("UploadedGalleryPhotos")
+  certificateTemplates  CertificateTemplate[]   @relation("CreatedCertificateTemplates")
+  issuedCertificates    IssuedCertificate[]     @relation("RecipientCertificates")
+  certificatesIssued    IssuedCertificate[]     @relation("IssuedByCertificates")
+  certificateBatches    CertificateBatch[]
+  certificateAuditLogs  CertificateAuditLog[]
+  certificateCorrections CertificateCorrectionRequest[]
+  savedSearches         SavedSearch[]
+  opportunityViews      OpportunityView[]
+  deadlineRemindersList DeadlineReminder[]
+  adminAuditLogs        AdminAuditLog[]
 }
 
 model Opportunity {
@@ -130,6 +153,15 @@ model Opportunity {
   prize3rd        String?
   prizeSpecial    String?
   prizeDetails    String?
+
+  // Trust, Discovery & Filtering Enhancements
+  lastVerifiedAt      DateTime?
+  sourceName          String?
+  educationLevel      String?       @default("ANY")
+  minCompensation     Int?
+  maxCompensation     Int?
+  isNimbluxHosted     Boolean       @default(false)
+  certificateIncluded Boolean       @default(false)
   
   createdById     String
   createdBy       User          @relation("CreatedOpportunities", fields: [createdById], references: [id], onDelete: Cascade)
@@ -145,12 +177,17 @@ model Opportunity {
   registrations   OpportunityRegistration[]
   announcements   OpportunityAnnouncement[]
   certificates    Certificate[]
+  views           OpportunityView[]
+  reminders       DeadlineReminder[]
+  issuedCertificates IssuedCertificate[]
 
   @@index([status, category])
   @@index([deadline])
   @@index([featured])
   @@index([createdAt])
   @@index([status, deadline])
+  @@index([status, mode])
+  @@index([status, isPaid])
 }
 
 model Bookmark {
@@ -289,6 +326,10 @@ model Hackathon {
   isLeaderboardPublished  Boolean                 @default(false)
   allowLateSubmissions    Boolean                 @default(false)
   viewsCount              Int                     @default(0)
+  isNimbluxHosted         Boolean                 @default(false)
+  attendanceEnabled       Boolean                 @default(false)
+  roundsConfig            String?                 @db.Text
+  postEventReport         String?                 @db.Text
 
   // Ownership & Approval
   createdById             String
@@ -311,6 +352,9 @@ model Hackathon {
   sponsors                HackathonSponsor[]
   winners                 HackathonWinner[]
   certificates            HackathonCertificate[]
+  galleryAlbums           GalleryAlbum[]
+  issuedCertificates      IssuedCertificate[]
+  certificateBatches      CertificateBatch[]
 
   @@index([status])
   @@index([startDate])
@@ -375,6 +419,9 @@ model HackathonRegistration {
   status          String         @default("APPROVED") // "PENDING" | "APPROVED" | "REJECTED"
   teamId          String?
   team            HackathonTeam? @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  checkInCode     String?        @unique
+  checkedIn       Boolean        @default(false)
+  checkedInAt     DateTime?
 
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
@@ -726,6 +773,294 @@ model BlogPost {
   @@index([category])
   @@index([publishedAt])
   @@index([slug])
+}
+
+// =======================================================
+// PASSWORD RESET, AUDIT LOGGING & PERSONALIZATION
+// =======================================================
+
+model PasswordResetToken {
+  id          String    @id @default(cuid())
+  email       String
+  tokenHash   String    @unique
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  ipAddress   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  admin      User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  action     String   // e.g. "APPROVE_OPPORTUNITY", "REVOKE_CERTIFICATE", "PUBLISH_ALBUM"
+  targetType String   // "USER" | "OPPORTUNITY" | "HACKATHON" | "GALLERY_ALBUM" | "CERTIFICATE" | "TEMPLATE"
+  targetId   String
+  details    String?  @db.Text
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([adminId, createdAt])
+  @@index([targetType, targetId])
+}
+
+model SavedSearch {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  query     String?
+  filters   String   @db.Text // JSON filters
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model OpportunityView {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  viewedAt      DateTime    @default(now())
+
+  @@unique([userId, opportunityId])
+  @@index([userId, viewedAt])
+}
+
+model DeadlineReminder {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  remindAt      DateTime
+  sent          Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  @@unique([userId, opportunityId])
+  @@index([remindAt, sent])
+}
+
+model AnalyticsEvent {
+  id          String   @id @default(cuid())
+  eventType   String   // "OPPORTUNITY_VIEW" | "SEARCH" | "FILTER" | "APPLY_CLICK" | "SIGNUP" | "GALLERY_VIEW" | "CERT_VERIFY" | "CERT_DOWNLOAD" | "NEWSLETTER_SUB"
+  entityType  String?
+  entityId    String?
+  userId      String?
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  metadata    String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([eventType, createdAt])
+  @@index([utmSource, createdAt])
+}
+
+// =======================================================
+// EVENT PHOTO GALLERY MODULE
+// =======================================================
+
+model GalleryAlbum {
+  id             String         @id @default(cuid())
+  title          String
+  slug           String         @unique
+  description    String?        @db.Text
+  category       String         @default("EVENT") // "HACKATHON" | "WORKSHOP" | "CONFERENCE" | "COMMUNITY" | "EVENT"
+  eventId        String?
+  hackathonId    String?
+  hackathon      Hackathon?     @relation(fields: [hackathonId], references: [id], onDelete: SetNull)
+  eventDate      DateTime?
+  location       String?
+  coverImage     String?
+  isPublished    Boolean        @default(false)
+  isFeatured     Boolean        @default(false)
+  isArchived     Boolean        @default(false)
+  allowDownloads Boolean        @default(false)
+  viewsCount     Int            @default(0)
+  createdBy      String
+  creator        User           @relation("CreatedGalleryAlbums", fields: [createdBy], references: [id], onDelete: Cascade)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  photos         GalleryPhoto[]
+
+  @@index([isPublished, isFeatured])
+  @@index([isArchived, isPublished])
+  @@index([category])
+  @@index([eventDate])
+}
+
+model GalleryPhoto {
+  id                 String       @id @default(cuid())
+  albumId            String
+  album              GalleryAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  imageUrl           String
+  cloudinaryPublicId String
+  thumbnailUrl       String
+  caption            String?      @db.Text
+  altText            String
+  width              Int?
+  height             Int?
+  displayOrder       Int          @default(0)
+  uploadedBy         String
+  uploader           User         @relation("UploadedGalleryPhotos", fields: [uploadedBy], references: [id], onDelete: Cascade)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@index([albumId, displayOrder])
+}
+
+// =======================================================
+// ENTERPRISE CERTIFICATE MANAGEMENT & VERIFICATION
+// =======================================================
+
+model CertificateTemplate {
+  id                  String   @id @default(cuid())
+  name                String
+  description         String?  @db.Text
+  category            String   @default("PARTICIPATION")
+  isBuiltIn           Boolean  @default(false)
+  backgroundAsset     String?
+  backgroundPublicId  String?
+  layoutConfiguration String   @db.Text // JSON Canvas configuration (elements, fonts, QR, borders, colors)
+  width               Int      @default(1123) // A4 Landscape 96dpi
+  height              Int      @default(794)
+  orientation         String   @default("LANDSCAPE") // "LANDSCAPE" | "PORTRAIT"
+  createdBy           String
+  creator             User     @relation("CreatedCertificateTemplates", fields: [createdBy], references: [id], onDelete: Cascade)
+  organizationId      String?
+  visibility          String   @default("PRIVATE") // "PUBLIC" | "APPROVED_ORGANIZERS" | "PRIVATE"
+  approvalStatus      String   @default("PENDING") // "DRAFT" | "PENDING" | "APPROVED" | "REJECTED"
+  version             Int      @default(1)
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  issuedCertificates  IssuedCertificate[]
+  batches             CertificateBatch[]
+
+  @@index([approvalStatus, visibility, isActive])
+  @@index([createdBy])
+}
+
+model IssuedCertificate {
+  id                    String                         @id @default(cuid())
+  credentialId          String                         @unique // e.g. NMX-2026-A8F29C1D4E7B
+  templateId            String?
+  template              CertificateTemplate?           @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  templateVersion       Int                            @default(1)
+  recipientId           String?
+  recipient             User?                          @relation("RecipientCertificates", fields: [recipientId], references: [id], onDelete: SetNull)
+  recipientName         String
+  recipientEmail        String
+  category              String                         @default("PARTICIPATION")
+  eventId               String?
+  hackathonId           String?
+  hackathon             Hackathon?                     @relation(fields: [hackathonId], references: [id], onDelete: SetNull)
+  opportunityId         String?
+  opportunity           Opportunity?                   @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  organizationId        String?
+  organizationName      String
+  issuedBy              String
+  issuer                User                           @relation("IssuedByCertificates", fields: [issuedBy], references: [id], onDelete: Cascade)
+  certificateTitle      String
+  eventName             String
+  achievement           String?
+  rank                  String?
+  teamName              String?
+  collegeName           String?
+  customFields          String?                        @db.Text // JSON key-value map for placeholders
+  issueDate             DateTime                       @default(now())
+  expiresAt             DateTime?
+  verificationStatus    String                         @default("VALID") // "VALID" | "REVOKED" | "EXPIRED" | "SUPERSEDED"
+  revokedReason         String?
+  pdfUrl                String?
+  previewUrl            String?
+  documentHash          String?
+  publicVisibility      Boolean                        @default(true)
+  previousCertificateId String?
+  previousCertificate   IssuedCertificate?             @relation("CertificateVersioning", fields: [previousCertificateId], references: [id], onDelete: SetNull)
+  supersededBy          IssuedCertificate[]            @relation("CertificateVersioning")
+  emailStatus           String                         @default("PENDING") // "PENDING" | "SENT" | "FAILED" | "SKIPPED"
+  emailSentAt           DateTime?
+  emailError            String?
+  downloadsCount        Int                            @default(0)
+  batchId               String?
+  batch                 CertificateBatch?              @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  createdAt             DateTime                       @default(now())
+  updatedAt             DateTime                       @updatedAt
+
+  auditLogs             CertificateAuditLog[]
+  correctionRequests    CertificateCorrectionRequest[]
+
+  @@index([recipientId])
+  @@index([recipientEmail])
+  @@index([issuedBy])
+  @@index([hackathonId])
+  @@index([opportunityId])
+  @@index([verificationStatus])
+  @@index([batchId])
+}
+
+model CertificateAuditLog {
+  id              String            @id @default(cuid())
+  certificateId   String
+  certificate     IssuedCertificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  performedBy     String
+  performer       User              @relation(fields: [performedBy], references: [id], onDelete: Cascade)
+  action          String            // "ISSUED" | "EDITED" | "REISSUED" | "REVOKED" | "RESTORED" | "EMAIL_SENT" | "EMAIL_FAILED"
+  previousVersion String?           @db.Text
+  newVersion      String?           @db.Text
+  reason          String?
+  createdAt       DateTime          @default(now())
+
+  @@index([certificateId, createdAt])
+}
+
+model CertificateBatch {
+  id               String               @id @default(cuid())
+  eventId          String?
+  hackathonId      String?
+  hackathon        Hackathon?           @relation(fields: [hackathonId], references: [id], onDelete: SetNull)
+  createdBy        String
+  creator          User                 @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  templateId       String?
+  template         CertificateTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  totalRecipients  Int                  @default(0)
+  successfulCount  Int                  @default(0)
+  failedCount      Int                  @default(0)
+  processingStatus String               @default("PROCESSING") // "PROCESSING" | "COMPLETED" | "PARTIAL" | "FAILED"
+  errorSummary     String?              @db.Text
+  createdAt        DateTime             @default(now())
+  completedAt      DateTime?
+
+  certificates     IssuedCertificate[]
+
+  @@index([createdBy, createdAt])
+}
+
+model CertificateCorrectionRequest {
+  id               String            @id @default(cuid())
+  certificateId    String
+  certificate      IssuedCertificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  requestedBy      String
+  requester        User              @relation(fields: [requestedBy], references: [id], onDelete: Cascade)
+  requestedChanges String            @db.Text
+  reason           String            @db.Text
+  status           String            @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED"
+  reviewedBy       String?
+  resolutionNotes  String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([certificateId, status])
 }
 
 

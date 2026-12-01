@@ -2,8 +2,8 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
+import { getJwtSecret } from "./security";
 
-const JWT_SECRET = process.env.JWT_SECRET || "nimblux_default_secret_key_2026";
 export const AUTH_COOKIE_NAME = "nimblux_session";
 
 export interface SessionUser {
@@ -51,12 +51,12 @@ export function comparePassword(password: string, hash: string): Promise<boolean
 }
 
 export function signJwt(payload: { id: string; email: string; role: string }): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: "7d" });
 }
 
 export function verifyJwt(token: string): { id: string; email: string; role: string } | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as { id: string; email: string; role: string };
+    return jwt.verify(token, getJwtSecret()) as { id: string; email: string; role: string };
   } catch {
     return null;
   }

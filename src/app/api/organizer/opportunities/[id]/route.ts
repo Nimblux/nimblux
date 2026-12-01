@@ -68,13 +68,69 @@ export async function PATCH(
 
     const body = await req.json();
 
+    // Prevent privilege escalation or moderation bypass: organizers cannot self-approve, verify, or feature
+    const nextStatus =
+      user.role === "ADMIN" && typeof body.status === "string"
+        ? body.status
+        : opportunity.status === "REJECTED"
+        ? "PENDING"
+        : opportunity.status;
+
     const updated = await prisma.opportunity.update({
       where: { id: params.id },
       data: {
-        ...body,
+        title: typeof body.title === "string" ? body.title.trim() : undefined,
+        description: typeof body.description === "string" ? body.description : undefined,
+        category: typeof body.category === "string" ? body.category.toLowerCase().trim() : undefined,
+        opportunityType: typeof body.opportunityType === "string" ? body.opportunityType.toUpperCase().trim() : undefined,
+        organization: typeof body.organization === "string" ? body.organization.trim() : undefined,
+        logo: body.logo !== undefined ? (body.logo?.trim() || null) : undefined,
+        banner: body.banner !== undefined ? (body.banner?.trim() || null) : undefined,
+        location: typeof body.location === "string" ? body.location.trim() : undefined,
+        mode: typeof body.mode === "string" ? body.mode.toUpperCase().trim() : undefined,
+        eligibility: body.eligibility !== undefined ? (body.eligibility?.trim() || null) : undefined,
+        skills: body.skills !== undefined ? (body.skills?.trim() || null) : undefined,
+        stipend: body.stipend !== undefined ? (body.stipend?.trim() || null) : undefined,
+        salary: body.salary !== undefined ? (body.salary?.trim() || null) : undefined,
+        registrationFee: body.registrationFee !== undefined ? (body.registrationFee?.trim() || "Free") : undefined,
+        isPaid: body.isPaid !== undefined ? Boolean(body.isPaid) : undefined,
+        isExternal: body.isExternal !== undefined ? Boolean(body.isExternal) : undefined,
+        externalUrl: body.externalUrl !== undefined ? (body.externalUrl?.trim() || null) : undefined,
+        applicationUrl: typeof body.applicationUrl === "string" ? body.applicationUrl.trim() : undefined,
+        department: body.department !== undefined ? (body.department?.trim() || null) : undefined,
+        duration: body.duration !== undefined ? (body.duration?.trim() || null) : undefined,
+        experienceLevel: typeof body.experienceLevel === "string" ? body.experienceLevel.trim() : undefined,
+        educationLevel: typeof body.educationLevel === "string" ? body.educationLevel.trim() : undefined,
+        responsibilities: body.responsibilities !== undefined ? (body.responsibilities?.trim() || null) : undefined,
+        requirements: body.requirements !== undefined ? (body.requirements?.trim() || null) : undefined,
+        benefits: body.benefits !== undefined ? (body.benefits?.trim() || null) : undefined,
+        instructor: body.instructor !== undefined ? (body.instructor?.trim() || null) : undefined,
+        curriculum: body.curriculum !== undefined ? (body.curriculum?.trim() || null) : undefined,
+        capacity: body.capacity !== undefined ? (body.capacity ? parseInt(String(body.capacity), 10) : null) : undefined,
+        price: body.price !== undefined ? (body.price?.trim() || null) : undefined,
+        currency: typeof body.currency === "string" ? body.currency.trim() : undefined,
+        venue: body.venue !== undefined ? (body.venue?.trim() || null) : undefined,
+        meetingUrl: body.meetingUrl !== undefined ? (body.meetingUrl?.trim() || null) : undefined,
+        agenda: body.agenda !== undefined ? (body.agenda?.trim() || null) : undefined,
+        faq: body.faq !== undefined ? (body.faq?.trim() || null) : undefined,
+        rules: body.rules !== undefined ? (body.rules?.trim() || null) : undefined,
+        customQuestions: body.customQuestions !== undefined
+          ? (typeof body.customQuestions === "string" ? body.customQuestions : JSON.stringify(body.customQuestions))
+          : undefined,
+        hasPrizePool: body.hasPrizePool !== undefined ? Boolean(body.hasPrizePool) : undefined,
+        totalPrizePool: body.totalPrizePool !== undefined ? (body.totalPrizePool?.trim() || null) : undefined,
+        prizeCurrency: typeof body.prizeCurrency === "string" ? body.prizeCurrency.trim() : undefined,
+        prize1st: body.prize1st !== undefined ? (body.prize1st?.trim() || null) : undefined,
+        prize2nd: body.prize2nd !== undefined ? (body.prize2nd?.trim() || null) : undefined,
+        prize3rd: body.prize3rd !== undefined ? (body.prize3rd?.trim() || null) : undefined,
+        prizeSpecial: body.prizeSpecial !== undefined ? (body.prizeSpecial?.trim() || null) : undefined,
+        prizeDetails: body.prizeDetails !== undefined ? (body.prizeDetails?.trim() || null) : undefined,
+        sourceName: body.sourceName !== undefined ? (body.sourceName?.trim() || null) : undefined,
         deadline: body.deadline ? new Date(body.deadline) : undefined,
         startDate: body.startDate ? new Date(body.startDate) : undefined,
         endDate: body.endDate ? new Date(body.endDate) : undefined,
+        status: nextStatus,
+        rejectionReason: nextStatus === "PENDING" ? null : undefined,
       },
     });
 

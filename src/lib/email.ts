@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter, type SendMailOptions } from "nodemailer";
+import { escapeHtml } from "./security";
 
 /**
  * NIMBLUX SMTP Email Configuration
@@ -78,8 +79,10 @@ export interface SendEmailResult {
  * Generate responsive, dark-mode branded HTML email matching NIMBLUX visual identity
  */
 function generateOtpHtml(otp: string, name?: string): string {
-  const greeting = name ? `Hi ${name},` : "Hello,";
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://nimblux.xyz").replace(/\/$/, "");
+  const safeName = name ? escapeHtml(name) : "";
+  const greeting = safeName ? `Hi ${safeName},` : "Hello,";
+  const safeOtp = escapeHtml(otp);
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "");
 
   return `<!DOCTYPE html>
 <html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -424,5 +427,115 @@ export async function sendNewsletterConfirmationEmail(
 </html>`;
 
   return sendRawEmail({ to: email, subject, html });
+}
+
+/**
+ * Send password reset email with secure single-use reset URL
+ */
+export async function sendPasswordResetEmail(params: {
+  to: string;
+  name?: string;
+  resetUrl: string;
+}): Promise<SendEmailResult> {
+  const safeName = params.name ? escapeHtml(params.name) : "there";
+  const safeUrl = escapeHtml(params.resetUrl);
+  const subject = "Reset your NIMBLUX account password";
+  const html = `<!DOCTYPE html>
+<html>
+<body style="background-color: #090B0B; color: #F5F1E8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 32px 16px;">
+  <div style="max-width: 520px; margin: 0 auto; background-color: #111615; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 32px;">
+    <div style="margin-bottom: 20px;">
+      <span style="font-size: 18px; font-weight: 700; color: #F5F1E8;">NIMBLUX</span>
+      <span style="color: #D8B77A; margin-left: 6px; font-size: 11px; text-transform: uppercase;">SECURITY</span>
+    </div>
+    <h2 style="font-size: 20px; font-weight: 600; color: #F5F1E8; margin-top: 0;">Password Reset Request</h2>
+    <p style="font-size: 14px; color: #A9AAA5; line-height: 1.6;">
+      Hi ${safeName}, we received a request to reset your NIMBLUX password. This link expires in 30 minutes and can only be used once.
+    </p>
+    <div style="margin: 24px 0;">
+      <a href="${safeUrl}" style="display: inline-block; background-color: #D8B77A; color: #090B0B; font-weight: 600; font-size: 13px; text-decoration: none; padding: 12px 24px; border-radius: 8px;">
+        Reset Password →
+      </a>
+    </div>
+    <p style="font-size: 12px; color: #7E807B; line-height: 1.5;">
+      If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.
+    </p>
+  </div>
+</body>
+</html>`;
+
+  return sendRawEmail({
+    to: params.to,
+    subject,
+    html,
+    text: `Hi ${params.name || "there"},\n\nReset your NIMBLUX password (valid 30 mins, single use): ${params.resetUrl}\n\nIf you did not request this, please ignore this email.`,
+  });
+}
+
+/**
+ * Send official certificate issuance email with download & verification links
+ */
+export async function sendCertificateIssuedEmail(params: {
+  to: string;
+  recipientName: string;
+  eventName: string;
+  certificateTitle: string;
+  credentialId: string;
+  verifyUrl: string;
+  downloadUrl: string;
+  organizationName: string;
+}): Promise<SendEmailResult> {
+  const safeName = escapeHtml(params.recipientName);
+  const safeEvent = escapeHtml(params.eventName);
+  const safeTitle = escapeHtml(params.certificateTitle);
+  const safeOrg = escapeHtml(params.organizationName);
+  const safeCredId = escapeHtml(params.credentialId);
+  const safeVerifyUrl = escapeHtml(params.verifyUrl);
+  const safeDownloadUrl = escapeHtml(params.downloadUrl);
+
+  const subject = `Your NIMBLUX Verified Certificate: ${params.eventName}`;
+  const html = `<!DOCTYPE html>
+<html>
+<body style="background-color: #090B0B; color: #F5F1E8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 32px 16px;">
+  <div style="max-width: 560px; margin: 0 auto; background-color: #111615; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden;">
+    <div style="height: 3px; background: linear-gradient(90deg, #D8B77A, #E7D5B2, #B8934A);"></div>
+    <div style="padding: 32px;">
+      <div style="margin-bottom: 18px;">
+        <span style="font-size: 16px; font-weight: 800; letter-spacing: 2px; color: #F5F1E8;">NIMBLUX</span>
+        <span style="color: #8FA58E; margin-left: 8px; font-size: 11px; font-family: monospace;">VERIFIED CREDENTIAL</span>
+      </div>
+      <h1 style="font-size: 22px; font-weight: 700; color: #F5F1E8; margin: 0 0 12px 0;">
+        Congratulations, ${safeName}!
+      </h1>
+      <p style="font-size: 14px; color: #A9AAA5; line-height: 1.6;">
+        You have been awarded the <strong style="color: #F5F1E8;">${safeTitle}</strong> for <strong style="color: #D8B77A;">${safeEvent}</strong>, issued by ${safeOrg}.
+      </p>
+      <div style="background-color: #090B0B; border: 1px solid rgba(216,183,122,0.3); border-radius: 12px; padding: 16px; margin: 20px 0;">
+        <div style="font-size: 11px; color: #7E807B; text-transform: uppercase; letter-spacing: 1.5px;">Credential ID</div>
+        <div style="font-family: monospace; font-size: 18px; font-weight: 700; color: #D8B77A; margin-top: 4px;">${safeCredId}</div>
+      </div>
+      <div style="margin: 24px 0;">
+        <a href="${safeDownloadUrl}" style="display: inline-block; background-color: #D8B77A; color: #090B0B; font-weight: 600; font-size: 13px; text-decoration: none; padding: 12px 20px; border-radius: 8px; margin-right: 10px;">
+          Download Certificate (PDF)
+        </a>
+        <a href="${safeVerifyUrl}" style="display: inline-block; background-color: #151A18; color: #F5F1E8; border: 1px solid rgba(255,255,255,0.12); font-weight: 600; font-size: 13px; text-decoration: none; padding: 12px 20px; border-radius: 8px;">
+          Verify Credential
+        </a>
+      </div>
+      <p style="font-size: 12px; color: #7E807B; line-height: 1.5; margin-top: 24px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 16px;">
+        Need help or a name correction? Contact <a href="mailto:support@nimblux.xyz" style="color: #D8B77A;">support@nimblux.xyz</a>.<br/>
+        NIMBLUX • Technology • Innovation • Community
+      </p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  return sendRawEmail({
+    to: params.to,
+    subject,
+    html,
+    text: `Congratulations ${params.recipientName}!\n\nYou have been awarded "${params.certificateTitle}" for ${params.eventName} by ${params.organizationName}.\nCredential ID: ${params.credentialId}\nDownload PDF: ${params.downloadUrl}\nVerify online: ${params.verifyUrl}\n\nSupport: support@nimblux.xyz`,
+  });
 }
 

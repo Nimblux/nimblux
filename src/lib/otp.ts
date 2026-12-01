@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { prisma } from "./prisma";
+import { getHmacSecret } from "./security";
 
 // Expiry and cooldown constants
 export const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
@@ -11,8 +12,6 @@ export const MAX_OTP_PER_EMAIL_PER_HOUR = 5;
 export const MAX_OTP_PER_IP_PER_HOUR = 10;
 export const MAX_FAILED_VERIFICATIONS_PER_IP_WINDOW = 10;
 export const FAILED_VERIFICATION_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-
-const HMAC_SECRET = process.env.JWT_SECRET || "nimblux_secure_otp_salt_2026";
 
 /**
  * Validates and normalizes an email address.
@@ -53,7 +52,7 @@ export function generateSecureOtp(): string {
  */
 export function hashOtp(normalizedEmail: string, otp: string): string {
   return crypto
-    .createHmac("sha256", HMAC_SECRET)
+    .createHmac("sha256", getHmacSecret())
     .update(`${normalizedEmail}:${otp.trim()}`)
     .digest("hex");
 }

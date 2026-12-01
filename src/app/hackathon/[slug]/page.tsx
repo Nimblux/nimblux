@@ -16,11 +16,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const hackathon = await prisma.hackathon.findFirst({
     where: {
       OR: [{ slug: params.slug }, { id: params.slug }],
+      status: { in: ["PUBLISHED", "APPROVED", "COMPLETED"] },
     },
   });
 
   if (!hackathon) {
-    return { title: "Hackathon Not Found | NIMBLUX" };
+    return {
+      title: "Hackathon Not Found | NIMBLUX",
+      robots: { index: false, follow: false },
+    };
   }
 
   const canonicalUrl = `https://www.nimblux.xyz/hackathon/${hackathon.slug}`;
@@ -90,6 +94,14 @@ export default async function HackathonDetailPage({ params }: PageProps) {
   });
 
   if (!hackathon) {
+    notFound();
+  }
+
+  const isPublicHackathon = ["PUBLISHED", "APPROVED", "COMPLETED"].includes(hackathon.status);
+  const canViewPrivate =
+    currentUser && (currentUser.role === "ADMIN" || currentUser.id === hackathon.createdById);
+
+  if (!isPublicHackathon && !canViewPrivate) {
     notFound();
   }
 

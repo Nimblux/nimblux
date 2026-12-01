@@ -18,13 +18,20 @@ export async function GET(req: NextRequest) {
 
     const currentUser = await getCurrentUser();
 
-    // Query builder
+    // Query builder: non-admins can only list public hackathons unless filtering their own
     const where: any = {};
+    const requestedStatus = status?.toUpperCase();
 
-    if (status === "PUBLISHED") {
+    if (currentUser?.role === "ADMIN" && requestedStatus && requestedStatus !== "PUBLISHED") {
+      if (requestedStatus !== "ALL") {
+        where.status = requestedStatus;
+      }
+    } else if (requestedStatus === "MINE" && currentUser) {
+      where.createdById = currentUser.id;
+    } else if (requestedStatus === "COMPLETED") {
+      where.status = "COMPLETED";
+    } else {
       where.status = { in: ["PUBLISHED", "APPROVED", "COMPLETED"] };
-    } else if (status && status !== "ALL") {
-      where.status = status.toUpperCase();
     }
 
     if (mode && mode !== "all") {
