@@ -61,3 +61,20 @@ Inspection of the live `IssuedCertificate` row (`NMX-2026-7446DDFE4882`, recipie
   1. Official photographs for **ORVIX** and **Innovathon** must be uploaded by an Admin in `/admin/gallery` (zero synthetic placeholder photos were inserted).
   2. Configure a Vercel Cron Job if scheduled daily/weekly reminder & newsletter digest dispatches are desired.
   3. Next.js 14 -> 15.5.x LTS / 16.x upgrade remains a planned future milestone requiring the `next-async-request-api` codemod for `params`/`cookies()`.
+
+---
+
+## 6. NIMBLUX Certificate Studio — Custom Signature Upload, Draw, Library & 6-Block Engine (V4)
+
+1. **Migration (`prisma/migrations/20261201160000_signature_library_v4/migration.sql`):**
+   - Extended `CertificateAsset` with `isActive` (`Boolean @default(true)`), `version` (`Int @default(1)`), `allowedOrganizerIds` (`String? @db.Text`), and `[type, visibility, isActive]` index without touching existing user or certificate rows.
+2. **Protected Cloudinary Signature Storage (`src/lib/cloudinary.ts`):**
+   - Dedicated `nimblux/signatures` folder using `type: "authenticated"` (`uploadSignatureImage()` & `getSignedSignatureUrl()`), EXIF stripping, SVG/WebP/JPEG conversion to transparent PNG (`f_png`), and server-side authenticated re-signing inside `src/lib/certificates/pdf.ts`.
+3. **Upload, Background Removal, Crop & Draw Studio (`SignatureStudioModal.tsx` & `signature-canvas.ts`):**
+   - Drag-and-drop PNG/JPG/WebP/sanitized SVG upload with real XHR upload progress.
+   - Pure RGBA white/paper background removal (`removeLightBackgroundRgba`), feather threshold slider, ink auto-trim + manual `%` crop (`findNonTransparentBounds`), checkerboard alpha preview, and low-resolution warnings.
+   - Pressure-sensitive Draw Pad (`PointerEvent`: mouse/touch/stylus) with pen color picker + presets, thickness slider, undo stroke, clear, and transparent PNG export.
+   - Replace Signature mode updating `url`, `publicId`, and incrementing `version` while leaving historical `IssuedCertificate` snapshots untouched.
+4. **Signature Library, RBAC & 1–6 Signature Blocks (`CertificateEditor.tsx`, `CertificateIssuerWorkspace.tsx`, `constants.ts`):**
+   - Up to 6 independent signature blocks with presets (`Founder & CEO`, `Head of Department`, `Principal`, `Head of Organising Committee`, `Event Coordinator`, `Authorized Signatory`), aspect-ratio locking, align/rotate/opacity/cropZoom, signature line toggle, font size, ink color, and spacing controls.
+   - Role permissions (`ADMIN` manages global library, organizer allow-lists via `/api/certificates/organizers`, and revocation; `ORGANIZER` manages org signatures and authorized ones; students/visitors receive `401`/`403`), enforced server-side via `evaluateSignatureAssetAccess()` & `verifySignatureAssetAuthorization()` across single & bulk issuance with `AdminAuditLog` trails.

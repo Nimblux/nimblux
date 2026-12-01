@@ -27,6 +27,8 @@ import {
   AlignRight,
   RotateCw,
   FolderOpen,
+  PenTool,
+  RefreshCw,
 } from "lucide-react";
 import {
   BUILT_IN_TEMPLATES,
@@ -39,6 +41,7 @@ import {
   resolvePageDimensions,
 } from "@/lib/certificates/constants";
 import CertificatePreviewCanvas from "./CertificatePreviewCanvas";
+import SignatureStudioModal, { SavedSignatureAsset } from "./SignatureStudioModal";
 
 interface EditableTemplate {
   id?: string;
@@ -146,6 +149,8 @@ export default function CertificateEditor({
   const [previewMode, setPreviewMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingAsset, setUploadingAsset] = useState(false);
+  const [showSigModal, setShowSigModal] = useState(false);
+  const [replacingSigAsset, setReplacingSigAsset] = useState<SavedSignatureAsset | null>(null);
 
   const dragRef = useRef<{
     id: string;
@@ -330,11 +335,18 @@ export default function CertificateEditor({
 
       updateElement(id, { x: Math.max(0, nextX), y: Math.max(0, nextY) }, false);
     } else {
+      const targetEl = layout.elements.find((item) => item.id === id);
+      const nextWidth = Math.max(30, origW + dx);
+      let nextHeight = Math.max(12, origH + dy);
+      if (targetEl?.aspectLocked && origW > 0 && origH > 0) {
+        const ratio = origH / origW;
+        nextHeight = Math.max(12, Math.round(nextWidth * ratio));
+      }
       updateElement(
         id,
         {
-          width: Math.max(30, origW + dx),
-          height: Math.max(12, origH + dy),
+          width: nextWidth,
+          height: nextHeight,
         },
         false
       );
@@ -418,11 +430,99 @@ export default function CertificateEditor({
           width: widthPx,
           height: heightPx,
           objectFit: "contain",
+          aspectLocked: true,
           zIndex: maxZ + 1,
         },
       ],
     });
     setSelectedIds([id]);
+  };
+
+  const addSignatureBlockToCanvas = (asset: SavedSignatureAsset) => {
+    const existingSigCount = layout.elements.filter((el) =>
+      el.id.startsWith("sig-img-") || el.id.startsWith("sig-name-")
+    ).length;
+    if (existingSigCount >= 6) {
+      alert("Up to 6 signature blocks are supported per certificate template.");
+      return;
+    }
+    const maxZ = layout.elements.reduce((m, el) => Math.max(m, el.zIndex || 1), 1);
+    const sigWidth = 148;
+    const sigHeight = 52;
+    const colIdx = existingSigCount % 3;
+    const xPos =
+      colIdx === 0 ? 110 : colIdx === 1 ? Math.round(width / 2 - sigWidth / 2) : width - 260;
+    const yBase = existingSigCount < 3 ? height - 185 : height - 285;
+    const suffix = Date.now();
+    const roleText = asset.signatoryOrg
+      ? `${asset.signatoryDesignation || "Authorized Signatory"}, ${asset.signatoryOrg}`
+      : asset.signatoryDesignation || "Authorized Signatory";
+
+    const blockEls: CertificateElement[] = [
+      {
+        id: `sig-img-${suffix}`,
+        type: "image",
+        label: `Signature: ${asset.signatoryName || asset.name}`,
+        src: asset.url,
+        x: xPos,
+        y: yBase,
+        width: sigWidth,
+        height: sigHeight,
+        objectFit: "contain",
+        aspectLocked: true,
+        zIndex: maxZ + 1,
+      },
+      {
+        id: `sig-line-${suffix}`,
+        type: "shape",
+        label: "Signature Line",
+        x: xPos - 10,
+        y: yBase + sigHeight + 4,
+        width: sigWidth + 20,
+        height: 1.5,
+        fillColor: layout.accentColor || "#D8B77A",
+        opacity: 0.75,
+        zIndex: maxZ + 1,
+      },
+      {
+        id: `sig-name-${suffix}`,
+        type: "text",
+        label: "Signatory Name",
+        content: asset.signatoryName || asset.name || "Authorized Signatory",
+        x: xPos - 26,
+        y: yBase + sigHeight + 10,
+        width: sigWidth + 52,
+        height: 22,
+        fontFamily: "Serif",
+        fontSize: 13,
+        fontWeight: "bold",
+        color: layout.isDarkTheme ? "#F5F1E8" : "#0F172A",
+        textAlign: "center",
+        zIndex: maxZ + 1,
+      },
+      {
+        id: `sig-desig-${suffix}`,
+        type: "text",
+        label: "Signatory Role",
+        content: roleText,
+        x: xPos - 26,
+        y: yBase + sigHeight + 28,
+        width: sigWidth + 52,
+        height: 20,
+        fontFamily: "Sans",
+        fontSize: 9.5,
+        fontWeight: "normal",
+        color: layout.isDarkTheme ? "#A9AAA5" : "#475569",
+        textAlign: "center",
+        zIndex: maxZ + 1,
+      },
+    ];
+
+    commitLayout({
+      ...layout,
+      elements: [...layout.elements, ...blockEls],
+    });
+    setSelectedIds([blockEls[0].id]);
   };
 
   const handleUploadAsset = async (
@@ -822,16 +922,17 @@ export default function CertificateEditor({
                     className="hidden"
                   />
                 </label>
-                <label className="cursor-pointer flex items-center justify-center space-x-1 px-2 py-2 rounded-lg bg-[#090B0B] border border-dashed border-[#D8B77A]/40 text-[11px] text-[#D8B77A]">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Sign</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) => handleUploadAsset(e, "signature")}
-                    className="hidden"
-                  />
-                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReplacingSigAsset(null);
+                    setShowSigModal(true);
+                  }}
+                  className="flex items-center justify-center space-x-1 px-2 py-2 rounded-lg bg-[#D8B77A]/15 border border-[#D8B77A]/40 text-[11px] font-semibold text-[#D8B77A] hover:bg-[#D8B77A]/25"
+                >
+                  <PenTool className="w-3.5 h-3.5" />
+                  <span>Upload / Draw Sign</span>
+                </button>
               </div>
 
               <select
@@ -847,28 +948,75 @@ export default function CertificateEditor({
                 <option value="SEAL">Official Seals</option>
               </select>
 
-              <div className="max-h-56 overflow-y-auto grid grid-cols-2 gap-2">
+              <div className="max-h-60 overflow-y-auto grid grid-cols-2 gap-2">
                 {assets
                   .filter((a) => assetFilter === "ALL" || a.type === assetFilter)
                   .map((a) => (
-                    <button
+                    <div
                       key={a.id}
-                      type="button"
-                      onClick={() =>
-                        addImageToCanvas(
-                          a.url,
-                          a.name,
-                          140,
-                          a.type === "SIGNATURE" ? 56 : 70
-                        )
-                      }
-                      className="p-2 rounded-lg bg-[#090B0B] border border-white/[0.08] hover:border-[#D8B77A]/50 text-left space-y-1"
+                      className={`p-2 rounded-lg bg-[#090B0B] border ${
+                        a.isActive === false
+                          ? "border-rose-500/30 opacity-60"
+                          : "border-white/[0.08] hover:border-[#D8B77A]/50"
+                      } text-left space-y-1`}
                     >
-                      <div className="h-10 flex items-center justify-center bg-white/95 rounded p-1">
-                        <img src={a.url} alt={a.name} className="max-h-full object-contain" />
-                      </div>
-                      <div className="text-[10px] text-[#F5F1E8] truncate">{a.name}</div>
-                    </button>
+                      <button
+                        type="button"
+                        disabled={a.isActive === false}
+                        onClick={() =>
+                          a.type === "SIGNATURE"
+                            ? addSignatureBlockToCanvas(a)
+                            : addImageToCanvas(a.url, a.name, 140, 70)
+                        }
+                        className="w-full text-left space-y-1 disabled:cursor-not-allowed"
+                        title={
+                          a.type === "SIGNATURE"
+                            ? "Click to add signature block with name & designation"
+                            : "Click to insert graphic"
+                        }
+                      >
+                        <div className="h-10 flex items-center justify-center bg-white/95 rounded p-1">
+                          <img src={a.url} alt={a.name} className="max-h-full object-contain" />
+                        </div>
+                        <div className="text-[10px] text-[#F5F1E8] truncate font-medium">
+                          {a.signatoryName || a.name}
+                        </div>
+                        {a.type === "SIGNATURE" && (
+                          <div className="flex items-center justify-between text-[9px] text-[#7E807B]">
+                            <span className="truncate">{a.signatoryDesignation || "Signatory"}</span>
+                            <span className={a.isActive === false ? "text-rose-400" : "text-emerald-400"}>
+                              {a.isActive === false ? "Revoked" : `v${a.version || 1}`}
+                            </span>
+                          </div>
+                        )}
+                      </button>
+                      {a.type === "SIGNATURE" && (
+                        <div className="flex items-center justify-between pt-1 border-t border-white/[0.05]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplacingSigAsset(a);
+                              setShowSigModal(true);
+                            }}
+                            className="inline-flex items-center gap-1 text-[9px] text-[#D8B77A] hover:underline"
+                          >
+                            <RefreshCw className="w-2.5 h-2.5" />
+                            <span>Replace</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!confirm(`Delete signature "${a.name}"? Existing issued certificates stay intact.`)) return;
+                              const res = await fetch(`/api/certificates/assets/${a.id}`, { method: "DELETE" });
+                              if (res.ok) await loadAssets();
+                            }}
+                            className="text-[9px] text-rose-400 hover:underline"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   ))}
                 {assets.length === 0 && (
                   <div className="col-span-2 text-center py-6 text-[11px] text-[#7E807B]">
@@ -1407,6 +1555,16 @@ export default function CertificateEditor({
                       />
                     </label>
                   </div>
+                  <label className="flex items-center space-x-2 text-[11px] text-[#A9AAA5]">
+                    <input
+                      type="checkbox"
+                      checked={selectedElement.aspectLocked !== false}
+                      onChange={(e) =>
+                        updateElement(selectedElement.id, { aspectLocked: e.target.checked })
+                      }
+                    />
+                    <span>Lock aspect ratio while resizing</span>
+                  </label>
                 </div>
               )}
 
@@ -1491,9 +1649,18 @@ export default function CertificateEditor({
                   <input
                     type="number"
                     value={selectedElement.width}
-                    onChange={(e) =>
-                      updateElement(selectedElement.id, { width: Number(e.target.value) || 40 })
-                    }
+                    onChange={(e) => {
+                      const nextW = Math.max(20, Number(e.target.value) || 40);
+                      if (selectedElement.aspectLocked && selectedElement.width > 0) {
+                        const nextH = Math.max(
+                          12,
+                          Math.round(nextW * (selectedElement.height / selectedElement.width))
+                        );
+                        updateElement(selectedElement.id, { width: nextW, height: nextH });
+                      } else {
+                        updateElement(selectedElement.id, { width: nextW });
+                      }
+                    }}
                     className="w-full px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
                   />
                 </label>
@@ -1502,12 +1669,44 @@ export default function CertificateEditor({
                   <input
                     type="number"
                     value={selectedElement.height}
-                    onChange={(e) =>
-                      updateElement(selectedElement.id, { height: Number(e.target.value) || 20 })
-                    }
+                    onChange={(e) => {
+                      const nextH = Math.max(12, Number(e.target.value) || 20);
+                      if (selectedElement.aspectLocked && selectedElement.height > 0) {
+                        const nextW = Math.max(
+                          20,
+                          Math.round(nextH * (selectedElement.width / selectedElement.height))
+                        );
+                        updateElement(selectedElement.id, { width: nextW, height: nextH });
+                      } else {
+                        updateElement(selectedElement.id, { height: nextH });
+                      }
+                    }}
                     className="w-full px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
                   />
                 </label>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 pt-1 text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => alignSelected("top")}
+                  className="px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08] text-[#A9AAA5] hover:text-[#F5F1E8]"
+                >
+                  Align Top
+                </button>
+                <button
+                  type="button"
+                  onClick={() => alignSelected("centerY")}
+                  className="px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08] text-[#A9AAA5] hover:text-[#F5F1E8]"
+                >
+                  V-Middle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => alignSelected("bottom")}
+                  className="px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08] text-[#A9AAA5] hover:text-[#F5F1E8]"
+                >
+                  Align Bottom
+                </button>
               </div>
             </div>
           ) : (
@@ -1542,6 +1741,23 @@ export default function CertificateEditor({
           </div>
         </div>
       </div>
+
+      <SignatureStudioModal
+        open={showSigModal}
+        isAdmin={isAdmin}
+        replacingAsset={replacingSigAsset}
+        onClose={() => {
+          setShowSigModal(false);
+          setReplacingSigAsset(null);
+        }}
+        onSaved={async (savedAsset) => {
+          await loadAssets();
+          if (!replacingSigAsset && savedAsset.isActive !== false) {
+            addSignatureBlockToCanvas(savedAsset);
+          }
+          setReplacingSigAsset(null);
+        }}
+      />
     </div>
   );
 }

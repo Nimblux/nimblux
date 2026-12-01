@@ -22,11 +22,15 @@ import {
   Trash2,
   FileSpreadsheet,
   XCircle,
+  PenTool,
+  ShieldCheck,
+  Users,
+  CheckCircle2,
 } from "lucide-react";
 import {
   BUILT_IN_TEMPLATES,
+  applySignaturesToLayout,
   buildCategoryBodyStatement,
-  buildSignatureBlockElements,
   CERTIFICATE_CATEGORIES,
   CertificateLayoutConfig,
   formatIssuerHeader,
@@ -34,6 +38,9 @@ import {
   SignatureBlockInput,
 } from "@/lib/certificates/constants";
 import { formatDate } from "@/lib/utils";
+import SignatureStudioModal, {
+  SavedSignatureAsset,
+} from "@/components/certificates/SignatureStudioModal";
 
 const CertificatePreviewCanvas = dynamic(
   () => import("@/components/certificates/CertificatePreviewCanvas"),
@@ -49,9 +56,18 @@ const CertificatePreviewCanvas = dynamic(
 
 interface CertificateIssuerWorkspaceProps {
   isAdmin: boolean;
-  defaultTab?: "single" | "bulk" | "issued" | "corrections";
+  defaultTab?: "single" | "bulk" | "issued" | "corrections" | "signatures";
   basePath: "/admin/certificates" | "/organizer/certificates";
 }
+
+const SIGNATURE_ROLE_PRESETS = [
+  { label: "Founder & CEO", designation: "Founder & CEO", organization: "NIMBLUX" },
+  { label: "Head of Department", designation: "Head of Department", organization: "" },
+  { label: "Principal", designation: "Principal", organization: "" },
+  { label: "Head of Organising Committee", designation: "Head of Organising Committee", organization: "" },
+  { label: "Event Coordinator", designation: "Event Coordinator", organization: "" },
+  { label: "Authorized Signatory", designation: "Authorized Signatory", organization: "" },
+];
 
 interface ParsedBulkRow {
   recipientName: string;
@@ -70,7 +86,7 @@ export default function CertificateIssuerWorkspace({
   defaultTab = "issued",
   basePath,
 }: CertificateIssuerWorkspaceProps) {
-  const [tab, setTab] = useState<"single" | "bulk" | "issued" | "corrections">(defaultTab);
+  const [tab, setTab] = useState<"single" | "bulk" | "issued" | "corrections" | "signatures">(defaultTab);
   const [templates, setTemplates] = useState<any[]>([]);
   const [assets, setAssets] = useState<any[]>([]);
   const [certificates, setCertificates] = useState<any[]>([]);
@@ -80,6 +96,15 @@ export default function CertificateIssuerWorkspace({
   const [selectedCertIds, setSelectedCertIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+
+  // Signature Studio & Permissions Modals
+  const [showSigModal, setShowSigModal] = useState(false);
+  const [replacingSigAsset, setReplacingSigAsset] = useState<SavedSignatureAsset | null>(null);
+  const [assignToSlotIdx, setAssignToSlotIdx] = useState<number | null>(null);
+  const [permModalAsset, setPermModalAsset] = useState<any | null>(null);
+  const [organizersList, setOrganizersList] = useState<any[]>([]);
+  const [selectedOrganizerIds, setSelectedOrganizerIds] = useState<string[]>([]);
+  const [savingPerms, setSavingPerms] = useState(false);
 
   // Shared issuance fields
   const [templateId, setTemplateId] = useState(BUILT_IN_TEMPLATES[0].id);
@@ -94,9 +119,9 @@ export default function CertificateIssuerWorkspace({
   const [publicVisibility, setPublicVisibility] = useState(true);
   const [sendEmail, setSendEmail] = useState(true);
 
-  // Signatures (1 to 4 blocks)
+  // Signatures (1 to 6 blocks)
   const [signatures, setSignatures] = useState<SignatureBlockInput[]>([
-    { name: "", designation: "Program Organizer", imageUrl: "" },
+    { name: "", designation: "Program Organizer", organization: "", imageUrl: "", assetId: null, showLine: true, fontSize: 14, spacing: 6 },
   ]);
 
   // Single issue fields
@@ -184,30 +209,93 @@ export default function CertificateIssuerWorkspace({
     } catch {}
   }
 
-  // Merge multi-signature blocks into live preview dynamically
-  const previewLayout: CertificateLayoutConfig = (() => {
-    const validSigs = signatures.filter((s) => s.name?.trim());
-    if (validSigs.length <= 1 && !validSigs[0]?.imageUrl) return activeLayout;
-    const cloned: CertificateLayoutConfig = JSON.parse(JSON.stringify(activeLayout));
-    const titleColor =
-      cloned.elements.find((e) => e.id === "signatory-name")?.color || "#111827";
-    const mutedColor =
-      cloned.elements.find((e) => e.id === "signatory-role")?.color || "#4B5563";
-    cloned.elements = cloned.elements.filter(
-      (e) =>
-        !["signature-1-image", "signature-line", "signatory-name", "signatory-role"].includes(e.id)
+  // Merge multi-signature blocks (1 to 6) into live preview identically to PDF generation
+  const previewLayout: CertificateLayoutConfig = applySignaturesToLayout(
+    activeLayout,
+    signatures.filter((s) => s.name?.trim()),
+    selectedTemplateObj?.width || 1123,
+    selectedTemplateObj?.height || 794
+  );
+
+  const handleToggleSignatureActive = async (asset: any) => {
+    const res = await fetch(`/api/certificates/assets/${asset.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: !asset.isActive }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setErrorMsg(data.error || "Failed to update signature status");
+      return;
+    }
+    notify(
+      data.asset?.isActive
+        ? `Re-activated signature "${asset.name}".`
+        : `Revoked future usage of signature "${asset.name}". Previously issued certificates remain unchanged.`
     );
-    cloned.elements.push(
-      ...buildSignatureBlockElements(validSigs, {
-        canvasWidth: selectedTemplateObj?.width || 1123,
-        canvasHeight: selectedTemplateObj?.height || 794,
-        titleColor,
-        mutedColor,
-        accentColor: cloned.accentColor || "#9A6B21",
-      })
-    );
-    return cloned;
-  })();
+    await loadAll();
+  };
+
+  const handleDeleteSignature = async (asset: any) => {
+    if (
+      !confirm(
+        `Delete signature "${asset.name}" from the library? Previously issued certificates keep their immutable snapshots.`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/certificates/assets/${asset.id}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      notify(`Deleted signature "${asset.name}".`);
+      await loadAll();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setErrorMsg(data.error || "Failed to delete signature");
+    }
+  };
+
+  const openPermissionsModal = async (asset: any) => {
+    setPermModalAsset(asset);
+    const existingIds = String(asset.allowedOrganizerIds || "")
+      .split(",")
+      .map((s: string) => s.trim())
+      .filter(Boolean);
+    setSelectedOrganizerIds(existingIds);
+    if (organizersList.length === 0) {
+      const res = await fetch("/api/certificates/organizers");
+      if (res.ok) {
+        const d = await res.json();
+        setOrganizersList(d.organizers || []);
+      }
+    }
+  };
+
+  const saveOrganizerPermissions = async (visibilityMode: string) => {
+    if (!permModalAsset) return;
+    setSavingPerms(true);
+    try {
+      const res = await fetch(`/api/certificates/assets/${permModalAsset.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          visibility: visibilityMode,
+          allowedOrganizerIds: selectedOrganizerIds.join(","),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Failed to update signature permissions");
+        return;
+      }
+      notify(`Updated authorization permissions for "${permModalAsset.name}".`);
+      setPermModalAsset(null);
+      await loadAll();
+    } finally {
+      setSavingPerms(false);
+    }
+  };
 
   if (organizationLogo) {
     const logoEl = previewLayout.elements.find((e) => e.id === "brand-logo");
@@ -585,6 +673,7 @@ export default function CertificateIssuerWorkspace({
           { key: "issued", label: `Issued Certificates (${certificates.length})` },
           { key: "single", label: "Issue Individual" },
           { key: "bulk", label: "Bulk Issue (CSV / XLSX / Events)" },
+          { key: "signatures", label: `Signature Library (${signatureAssets.length})` },
           { key: "corrections", label: `Corrections (${corrections.length})` },
         ].map((t) => (
           <button
@@ -1123,34 +1212,99 @@ export default function CertificateIssuerWorkspace({
               </div>
             )}
 
-            {/* Multi-Signature Manager (1 to 4 Signatories) */}
-            <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-              <div className="flex items-center justify-between">
+            {/* Multi-Signature Manager (1 to 6 Signatories) */}
+            <div className="space-y-2.5 pt-2 border-t border-white/[0.06]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[#A9AAA5] font-medium">
-                  Signatory Blocks ({signatures.length}/4)
+                  Signatory Blocks ({signatures.length}/6)
                 </span>
-                {signatures.length < 4 && (
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      setSignatures((prev) => [
-                        ...prev,
-                        { name: "", designation: "Co-Organizer", imageUrl: "" },
-                      ])
-                    }
-                    className="inline-flex items-center space-x-1 text-[#D8B77A]"
+                    onClick={() => {
+                      setReplacingSigAsset(null);
+                      setAssignToSlotIdx(null);
+                      setShowSigModal(true);
+                    }}
+                    className="inline-flex items-center space-x-1 px-2 py-1 rounded-lg bg-[#151A18] border border-white/[0.1] text-[11px] text-[#F5F1E8] hover:border-[#D8B77A]/40"
                   >
-                    <Plus className="w-3 h-3" />
-                    <span>Add Signatory</span>
+                    <PenTool className="w-3 h-3 text-[#D8B77A]" />
+                    <span>Upload / Draw Signature</span>
                   </button>
-                )}
+                  {signatures.length < 6 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSignatures((prev) => [
+                          ...prev,
+                          {
+                            name: "",
+                            designation: "Co-Organizer",
+                            organization: "",
+                            imageUrl: "",
+                            assetId: null,
+                            showLine: true,
+                            fontSize: 13,
+                            spacing: 6,
+                          },
+                        ])
+                      }
+                      className="inline-flex items-center space-x-1 text-[#D8B77A] font-medium"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Signatory</span>
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {signatures.length < 6 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {SIGNATURE_ROLE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        if (signatures.length >= 6) return;
+                        setSignatures((prev) => {
+                          if (prev.length === 1 && !prev[0].name.trim()) {
+                            return [
+                              {
+                                ...prev[0],
+                                designation: preset.designation,
+                                organization: preset.organization || prev[0].organization || "",
+                              },
+                            ];
+                          }
+                          return [
+                            ...prev,
+                            {
+                              name: "",
+                              designation: preset.designation,
+                              organization: preset.organization,
+                              imageUrl: "",
+                              assetId: null,
+                              showLine: true,
+                              fontSize: 13,
+                              spacing: 6,
+                            },
+                          ];
+                        });
+                      }}
+                      className="px-2 py-0.5 rounded bg-[#090B0B] border border-white/[0.08] text-[10px] text-[#A9AAA5] hover:border-[#D8B77A]/40 hover:text-[#D8B77A]"
+                    >
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {signatures.map((sig, idx) => (
                 <div
                   key={idx}
-                  className="p-2.5 rounded-xl bg-[#090B0B] border border-white/[0.06] space-y-2"
+                  className="p-3 rounded-xl bg-[#090B0B] border border-white/[0.06] space-y-2"
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <input
                       type="text"
                       value={sig.name}
@@ -1175,24 +1329,73 @@ export default function CertificateIssuerWorkspace({
                       placeholder="Designation"
                       className="px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
                     />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={sig.imageUrl || ""}
+                    <input
+                      type="text"
+                      value={sig.organization || ""}
                       onChange={(e) =>
                         setSignatures((prev) =>
-                          prev.map((s, i) => (i === idx ? { ...s, imageUrl: e.target.value } : s))
+                          prev.map((s, i) =>
+                            i === idx ? { ...s, organization: e.target.value } : s
+                          )
                         )
                       }
-                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[11px]"
+                      placeholder="Organization (opt.)"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={sig.assetId || sig.imageUrl || ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const matched = signatureAssets.find(
+                          (a) => a.id === val || a.url === val
+                        );
+                        setSignatures((prev) =>
+                          prev.map((s, i) =>
+                            i === idx
+                              ? {
+                                  ...s,
+                                  assetId: matched?.id || null,
+                                  imageUrl: matched?.url || val || "",
+                                  name: s.name?.trim()
+                                    ? s.name
+                                    : matched?.signatoryName || s.name,
+                                  designation:
+                                    s.designation && s.designation !== "Program Organizer"
+                                      ? s.designation
+                                      : matched?.signatoryDesignation || s.designation,
+                                  organization:
+                                    s.organization || matched?.signatoryOrg || "",
+                                }
+                              : s
+                          )
+                        );
+                      }}
+                      className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[11px]"
                     >
                       <option value="">No graphical signature image (text only)</option>
-                      {signatureAssets.map((a) => (
-                        <option key={a.id} value={a.url}>
-                          Signature: {a.name}
-                        </option>
-                      ))}
+                      {signatureAssets
+                        .filter((a) => a.isActive !== false)
+                        .map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                            {a.signatoryName ? ` — ${a.signatoryName}` : ""} (v{a.version || 1})
+                          </option>
+                        ))}
                     </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplacingSigAsset(null);
+                        setAssignToSlotIdx(idx);
+                        setShowSigModal(true);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-[#D8B77A]/30 text-[11px] text-[#D8B77A] hover:bg-[#D8B77A]/10"
+                      title="Upload or draw signature for this slot"
+                    >
+                      + New / Draw
+                    </button>
                     {signatures.length > 1 && (
                       <button
                         type="button"
@@ -1205,6 +1408,75 @@ export default function CertificateIssuerWorkspace({
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 pt-1 text-[10px] text-[#A9AAA5]">
+                    <label className="inline-flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={sig.showLine !== false}
+                        onChange={(e) =>
+                          setSignatures((prev) =>
+                            prev.map((s, i) =>
+                              i === idx ? { ...s, showLine: e.target.checked } : s
+                            )
+                          )
+                        }
+                      />
+                      <span>Signature Line</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1">
+                      <span>Font</span>
+                      <input
+                        type="number"
+                        min={9}
+                        max={22}
+                        value={sig.fontSize || 13}
+                        onChange={(e) =>
+                          setSignatures((prev) =>
+                            prev.map((s, i) =>
+                              i === idx
+                                ? { ...s, fontSize: Number(e.target.value) || 13 }
+                                : s
+                            )
+                          )
+                        }
+                        className="w-12 px-1.5 py-0.5 rounded bg-[#111615] border border-white/[0.08]"
+                      />
+                    </label>
+                    <label className="inline-flex items-center gap-1">
+                      <span>Gap</span>
+                      <input
+                        type="number"
+                        min={2}
+                        max={24}
+                        value={sig.spacing ?? 6}
+                        onChange={(e) =>
+                          setSignatures((prev) =>
+                            prev.map((s, i) =>
+                              i === idx
+                                ? { ...s, spacing: Number(e.target.value) || 6 }
+                                : s
+                            )
+                          )
+                        }
+                        className="w-12 px-1.5 py-0.5 rounded bg-[#111615] border border-white/[0.08]"
+                      />
+                    </label>
+                    <label className="inline-flex items-center gap-1">
+                      <span>Ink</span>
+                      <input
+                        type="color"
+                        value={sig.color || "#0F172A"}
+                        onChange={(e) =>
+                          setSignatures((prev) =>
+                            prev.map((s, i) =>
+                              i === idx ? { ...s, color: e.target.value } : s
+                            )
+                          )
+                        }
+                        className="w-6 h-5 rounded bg-transparent border border-white/[0.08]"
+                      />
+                    </label>
                   </div>
                 </div>
               ))}
@@ -1302,6 +1574,149 @@ export default function CertificateIssuerWorkspace({
         </div>
       )}
 
+      {/* TAB: SIGNATURE LIBRARY */}
+      {tab === "signatures" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#111615] border border-white/[0.08] p-5">
+            <div>
+              <h2 className="text-base font-bold text-[#F5F1E8]">
+                Authorized Signature Library
+              </h2>
+              <p className="text-xs text-[#A9AAA5] mt-0.5">
+                Upload PNG/JPG/WebP/SVG signatures with automatic background removal, or draw directly with mouse, touch, or stylus.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setReplacingSigAsset(null);
+                setAssignToSlotIdx(null);
+                setShowSigModal(true);
+              }}
+              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#D8B77A] text-[#090B0B] text-xs font-semibold hover:bg-[#E7D5B2]"
+            >
+              <PenTool className="w-3.5 h-3.5" />
+              <span>Upload / Draw Signature</span>
+            </button>
+          </div>
+
+          {signatureAssets.length === 0 ? (
+            <div className="rounded-2xl bg-[#111615] border border-white/[0.08] p-12 text-center text-xs text-[#7E807B]">
+              No saved signatures yet. Upload or draw your first authorized signature to reuse across templates and issued certificates.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+              {signatureAssets.map((asset) => (
+                <div
+                  key={asset.id}
+                  className={`rounded-2xl bg-[#111615] border p-4 space-y-3 ${
+                    asset.isActive === false
+                      ? "border-rose-500/30 opacity-75"
+                      : "border-white/[0.08]"
+                  }`}
+                >
+                  <div
+                    className="h-24 rounded-xl border border-white/[0.08] flex items-center justify-center p-2 overflow-hidden"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(45deg, #f3f4f6 25%, transparent 25%), linear-gradient(-45deg, #f3f4f6 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f3f4f6 75%), linear-gradient(-45deg, transparent 75%, #f3f4f6 75%)",
+                      backgroundSize: "14px 14px",
+                      backgroundPosition: "0 0, 0 7px, 7px -7px, -7px 0px",
+                      backgroundColor: "#ffffff",
+                    }}
+                  >
+                    <img
+                      src={asset.url}
+                      alt={asset.name}
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#F5F1E8] truncate">
+                        {asset.name}
+                      </span>
+                      <div className="flex items-center gap-1.5 flex-shrink-0 font-mono text-[10px]">
+                        <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[#D8B77A]">
+                          v{asset.version || 1}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded ${
+                            asset.isActive === false
+                              ? "bg-rose-500/15 text-rose-400"
+                              : "bg-[#8FA58E]/15 text-[#8FA58E]"
+                          }`}
+                        >
+                          {asset.isActive === false ? "REVOKED" : "ACTIVE"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-[#A9AAA5]">
+                      {asset.signatoryName || "Signatory not set"}
+                      {asset.signatoryDesignation ? ` • ${asset.signatoryDesignation}` : ""}
+                      {asset.signatoryOrg ? ` (${asset.signatoryOrg})` : ""}
+                    </div>
+                    <div className="flex items-center justify-between text-[10.5px] font-mono text-[#7E807B] pt-1">
+                      <span>{asset.visibility}</span>
+                      <span>
+                        {asset.uploader?.name ? `By ${asset.uploader.name} • ` : ""}
+                        {formatDate(asset.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplacingSigAsset(asset);
+                        setAssignToSlotIdx(null);
+                        setShowSigModal(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] hover:border-[#D8B77A]/40"
+                    >
+                      <RefreshCw className="w-3 h-3 text-[#D8B77A]" />
+                      <span>Replace</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSignatureActive(asset)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border ${
+                        asset.isActive === false
+                          ? "bg-[#8FA58E]/15 border-[#8FA58E]/30 text-[#8FA58E]"
+                          : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                      }`}
+                    >
+                      <ShieldCheck className="w-3 h-3" />
+                      <span>{asset.isActive === false ? "Activate" : "Revoke Future Use"}</span>
+                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => openPermissionsModal(asset)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#D8B77A]"
+                      >
+                        <Users className="w-3 h-3" />
+                        <span>Permissions</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSignature(asset)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-400 ml-auto"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TAB: CORRECTION REQUESTS */}
       {tab === "corrections" && (
         <div className="space-y-3">
@@ -1367,6 +1782,139 @@ export default function CertificateIssuerWorkspace({
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Signature Upload & Draw Studio Modal */}
+      <SignatureStudioModal
+        open={showSigModal}
+        isAdmin={isAdmin}
+        replacingAsset={replacingSigAsset}
+        onClose={() => {
+          setShowSigModal(false);
+          setReplacingSigAsset(null);
+          setAssignToSlotIdx(null);
+        }}
+        onSaved={async (saved) => {
+          await loadAll();
+          if (assignToSlotIdx !== null) {
+            setSignatures((prev) =>
+              prev.map((s, idx) =>
+                idx === assignToSlotIdx
+                  ? {
+                      ...s,
+                      assetId: saved.id,
+                      imageUrl: saved.url,
+                      name: s.name?.trim() ? s.name : saved.signatoryName || s.name,
+                      designation:
+                        s.designation && s.designation !== "Program Organizer"
+                          ? s.designation
+                          : saved.signatoryDesignation || s.designation,
+                      organization: s.organization || saved.signatoryOrg || "",
+                    }
+                  : s
+              )
+            );
+          }
+          notify(
+            replacingSigAsset
+              ? `Updated signature "${saved.name}" (v${saved.version}).`
+              : `Saved authorized signature "${saved.name}" to library.`
+          );
+          setReplacingSigAsset(null);
+          setAssignToSlotIdx(null);
+        }}
+      />
+
+      {/* Admin Organizer Permissions Modal */}
+      {permModalAsset && isAdmin && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          onClick={() => setPermModalAsset(null)}
+        >
+          <div
+            className="max-w-lg w-full rounded-2xl bg-[#111615] border border-white/[0.12] p-6 space-y-4 text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-[#F5F1E8]">
+                  Organizer Authorization — {permModalAsset.name}
+                </h3>
+                <p className="text-[#A9AAA5] mt-0.5">
+                  Grant specific verified organizers access to use this signature across their event certificates.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPermModalAsset(null)}
+                className="text-[#A9AAA5]"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="max-h-64 overflow-y-auto space-y-1.5 rounded-xl bg-[#090B0B] border border-white/[0.06] p-3">
+              {organizersList.length === 0 ? (
+                <div className="text-center py-4 text-[#7E807B]">
+                  No organizer accounts found.
+                </div>
+              ) : (
+                organizersList.map((org) => {
+                  const checked = selectedOrganizerIds.includes(org.id);
+                  return (
+                    <label
+                      key={org.id}
+                      className="flex items-center justify-between p-2 rounded-lg hover:bg-white/[0.03] cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            setSelectedOrganizerIds((prev) =>
+                              e.target.checked
+                                ? [...prev, org.id]
+                                : prev.filter((id) => id !== org.id)
+                            );
+                          }}
+                        />
+                        <span>
+                          <span className="text-[#F5F1E8] font-medium">{org.name}</span>
+                          <span className="text-[#7E807B] block text-[10px]">
+                            {org.organizationName || org.email}
+                          </span>
+                        </span>
+                      </span>
+                      {org.isVerifiedOrganizer && (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#8FA58E]" />
+                      )}
+                    </label>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={savingPerms}
+                onClick={() => saveOrganizerPermissions("ADMIN_ONLY")}
+                className="px-3 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#A9AAA5]"
+              >
+                Restrict to Admin Only
+              </button>
+              <button
+                type="button"
+                disabled={savingPerms}
+                onClick={() => saveOrganizerPermissions("AUTHORIZED_ORGANIZERS")}
+                className="px-4 py-1.5 rounded-lg bg-[#D8B77A] text-[#090B0B] font-semibold"
+              >
+                {savingPerms
+                  ? "Saving..."
+                  : `Grant to ${selectedOrganizerIds.length} Organizer(s)`}
+              </button>
             </div>
           </div>
         </div>
