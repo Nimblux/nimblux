@@ -22,6 +22,7 @@ import {
   resolvePlaceholders,
 } from "./constants";
 import { computeDocumentHash, isSafeUrl } from "../security";
+import { getSignedSignatureUrl } from "../cloudinary";
 
 function hexToRgb(hex: string | undefined, fallback = { r: 0.09, g: 0.09, b: 0.11 }) {
   if (!hex || typeof hex !== "string") return rgb(fallback.r, fallback.g, fallback.b);
@@ -131,8 +132,16 @@ async function fetchBinaryAsset(src: string): Promise<{ bytes: Uint8Array; conte
   // 3. Remote HTTPS/HTTP asset
   if (!isSafeUrl(src) || !src.startsWith("http")) return null;
 
-  const isPdfLike = src.toLowerCase().endsWith(".pdf") || src.includes("/raw/upload/");
-  const targetUrl = isPdfLike ? src : normalizeImageUrlForPdf(src);
+  // Re-sign authenticated Cloudinary assets server-side so protected signatures always resolve even if old URL token expired
+  let effectiveSrc = src;
+  const authMatch = src.match(/res\.cloudinary\.com\/[^/]+\/image\/authenticated\/(?:s--[^/]+--\/)?(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?$/i);
+  if (authMatch && authMatch[1]) {
+    const freshSigned = getSignedSignatureUrl(authMatch[1], "png", 600);
+    if (freshSigned) effectiveSrc = freshSigned;
+  }
+
+  const isPdfLike = effectiveSrc.toLowerCase().endsWith(".pdf") || effectiveSrc.includes("/raw/upload/");
+  const targetUrl = isPdfLike ? effectiveSrc : normalizeImageUrlForPdf(effectiveSrc);
 
   try {
     const res = await fetch(targetUrl, { signal: AbortSignal.timeout(12000) });
@@ -507,6 +516,15 @@ export async function generateCertificatePdf(params: {
           drawH = img.height * fit;
           drawX = x + (w - drawW) / 2;
           drawY = pdfTopY - h + (h - drawH) / 2;
+        }
+
+        if (el.cropZoom && el.cropZoom > 1) {
+          const scaledW = drawW * el.cropZoom;
+          const scaledH = drawH * el.cropZoom;
+          drawX -= (scaledW - drawW) / 2;
+          drawY -= (scaledH - drawH) / 2;
+          drawW = scaledW;
+          drawH = scaledH;
         }
 
         page.drawImage(img, {

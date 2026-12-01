@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { SessionUser } from "@/lib/auth";
 import {
+  applySignaturesToLayout,
   BUILT_IN_TEMPLATES,
   buildCategoryBodyStatement,
-  buildSignatureBlockElements,
   CertificateLayoutConfig,
   formatIssuerHeader,
   formatTeamAndCollegeMetadata,
@@ -240,6 +240,115 @@ export async function verifyIssuerEventAuthorization(
   return { authorized: true };
 }
 
+function parseOrganizerIdList(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+  } catch {
+    return raw.split(",").map((s) => s.trim()).filter(Boolean);
+  }
+}
+
+export function evaluateSignatureAssetAccess(
+  user: Pick<SessionUser, "id" | "role">,
+  asset: {
+    name: string;
+    isActive: boolean;
+    uploadedBy: string;
+    visibility: string;
+    allowedOrganizerIds?: string | null;
+  }
+): { authorized: boolean; reason?: string } {
+  if (!asset.isActive) {
+    return {
+      authorized: false,
+      reason: `Signature asset "${asset.name}" has been deactivated/revoked by an administrator.`,
+    };
+  }
+  if (user.role === "ADMIN") {
+    return { authorized: true };
+  }
+  const isOwner = asset.uploadedBy === user.id;
+  const isPublic = asset.visibility === "PUBLIC";
+  const isExplicitlyAllowed =
+    asset.visibility === "AUTHORIZED_ORGANIZERS" &&
+    parseOrganizerIdList(asset.allowedOrganizerIds).includes(user.id);
+
+  if (!isOwner && !isPublic && !isExplicitlyAllowed) {
+    return {
+      authorized: false,
+      reason: `Forbidden: You do not have permission to use signature "${asset.name}".`,
+    };
+  }
+  return { authorized: true };
+}
+
+/**
+ * Enforces strict server-side authorization on signature assets so organizers
+ * cannot use revoked, inactive, or another organization's signature without permission.
+ */
+export async function verifySignatureAssetAuthorization(
+  user: SessionUser,
+  signatures?: SignatureBlockInput[] | null,
+  singleSigUrl?: string | null
+): Promise<{ authorized: boolean; reason?: string; resolvedSignatures?: SignatureBlockInput[] }> {
+  if (user.role === "ADMIN") {
+    if (!signatures || signatures.length === 0) {
+      return { authorized: true, resolvedSignatures: signatures || [] };
+    }
+    const assetIds = signatures.map((s) => s.assetId).filter(Boolean) as string[];
+    if (assetIds.length === 0) return { authorized: true, resolvedSignatures: signatures };
+    const assets = await prisma.certificateAsset.findMany({ where: { id: { in: assetIds } } });
+    const assetMap = new Map(assets.map((a) => [a.id, a]));
+    for (const a of assets) {
+      const decision = evaluateSignatureAssetAccess(user, a);
+      if (!decision.authorized) return decision;
+    }
+    const resolved = signatures.map((sig) => {
+      const a = sig.assetId ? assetMap.get(sig.assetId) : null;
+      return a ? { ...sig, imageUrl: sig.imageUrl || a.url } : sig;
+    });
+    return { authorized: true, resolvedSignatures: resolved };
+  }
+
+  const candidateIds = new Set<string>();
+  const candidateUrls = new Set<string>();
+
+  if (singleSigUrl?.trim()) candidateUrls.add(singleSigUrl.trim());
+  for (const s of signatures || []) {
+    if (s.assetId) candidateIds.add(s.assetId);
+    if (s.imageUrl?.trim()) candidateUrls.add(s.imageUrl.trim());
+  }
+
+  if (candidateIds.size === 0 && candidateUrls.size === 0) {
+    return { authorized: true, resolvedSignatures: signatures || [] };
+  }
+
+  const matchingAssets = await prisma.certificateAsset.findMany({
+    where: {
+      OR: [
+        ...(candidateIds.size > 0 ? [{ id: { in: Array.from(candidateIds) } }] : []),
+        ...(candidateUrls.size > 0 ? [{ url: { in: Array.from(candidateUrls) } }] : []),
+      ],
+    },
+  });
+
+  for (const asset of matchingAssets) {
+    const decision = evaluateSignatureAssetAccess(user, asset);
+    if (!decision.authorized) return decision;
+  }
+
+  // Verify any explicit assetId actually exists
+  for (const id of Array.from(candidateIds)) {
+    if (!matchingAssets.some((a) => a.id === id)) {
+      return { authorized: false, reason: "Referenced signature asset not found or inaccessible." };
+    }
+  }
+
+  return { authorized: true, resolvedSignatures: signatures || [] };
+}
+
 export async function issueSingleCertificate(params: {
   issuer: SessionUser;
   templateId?: string | null;
@@ -365,8 +474,18 @@ export async function issueSingleCertificate(params: {
     height: templateRecord?.height || builtinMatch?.height,
   });
 
+  // Enforce signature authorization (organizers cannot reuse revoked or other orgs' signatures)
+  const sigAuth = await verifySignatureAssetAuthorization(
+    params.issuer,
+    params.signatures,
+    params.signatorySignatureUrl
+  );
+  if (!sigAuth.authorized) {
+    throw new Error(`FORBIDDEN_SIGNATURE: ${sigAuth.reason || "Unauthorized signature asset."}`);
+  }
+
   // Deep-clone layout for immutable per-certificate snapshot
-  const snapshotLayout: CertificateLayoutConfig = JSON.parse(JSON.stringify(baseLayout));
+  let snapshotLayout: CertificateLayoutConfig = JSON.parse(JSON.stringify(baseLayout));
 
   // If custom organization logo was selected, override the primary brand-logo element in the snapshot
   if (params.organizationLogo) {
@@ -374,27 +493,22 @@ export async function issueSingleCertificate(params: {
     if (logoEl) logoEl.src = params.organizationLogo;
   }
 
-  // Support 1..4 signature blocks cleanly when passed explicitly
-  const activeSignatures = (params.signatures || []).filter((s) => s.name?.trim());
-  if (activeSignatures.length > 1 || (activeSignatures.length === 1 && activeSignatures[0].imageUrl)) {
-    const titleColor =
-      snapshotLayout.elements.find((e) => e.id === "signatory-name")?.color || "#111827";
-    const mutedColor =
-      snapshotLayout.elements.find((e) => e.id === "signatory-role")?.color || "#4B5563";
-    const accentColor = snapshotLayout.accentColor || "#9A6B21";
-
-    snapshotLayout.elements = snapshotLayout.elements.filter(
-      (e) =>
-        !["signature-1-image", "signature-line", "signatory-name", "signatory-role"].includes(e.id)
-    );
-    snapshotLayout.elements.push(
-      ...buildSignatureBlockElements(activeSignatures, {
-        canvasWidth: dims.canvasWidth,
-        canvasHeight: dims.canvasHeight,
-        titleColor,
-        mutedColor,
-        accentColor,
-      })
+  // Support 1..6 signature blocks cleanly when passed explicitly
+  const activeSignatures = (sigAuth.resolvedSignatures || params.signatures || []).filter((s) =>
+    s.name?.trim()
+  );
+  if (
+    activeSignatures.length > 1 ||
+    (activeSignatures.length === 1 &&
+      (activeSignatures[0].imageUrl ||
+        activeSignatures[0].organization ||
+        activeSignatures[0].showLine === false))
+  ) {
+    snapshotLayout = applySignaturesToLayout(
+      snapshotLayout,
+      activeSignatures,
+      dims.canvasWidth,
+      dims.canvasHeight
     );
   }
 

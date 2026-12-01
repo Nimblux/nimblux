@@ -2,6 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { certificateAssetCreateSchema } from "@/lib/certificates/validation";
+import { getSignedSignatureUrl } from "@/lib/cloudinary";
+import { logAdminAudit } from "@/lib/security";
+import { getClientIp } from "@/lib/otp";
+
+function parseOrganizerIds(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+  } catch {
+    return raw.split(",").map((s) => s.trim()).filter(Boolean);
+  }
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -12,23 +25,63 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const typeFilter = searchParams.get("type");
+    const includeInactive = searchParams.get("includeInactive") === "true" && user.role === "ADMIN";
 
-    const where: any =
-      user.role === "ADMIN"
-        ? {}
-        : {
-            OR: [{ visibility: "PUBLIC" }, { uploadedBy: user.id }],
-          };
+    const where: any = {};
+    if (!includeInactive) {
+      where.isActive = true;
+    }
+
+    if (user.role !== "ADMIN") {
+      where.OR = [
+        { uploadedBy: user.id },
+        { visibility: "PUBLIC", isActive: true },
+        {
+          visibility: "AUTHORIZED_ORGANIZERS",
+          isActive: true,
+          allowedOrganizerIds: { contains: user.id },
+        },
+      ];
+    }
 
     if (typeFilter && typeFilter !== "ALL") {
       where.type = typeFilter.toUpperCase();
     }
 
-    const assets = await prisma.certificateAsset.findMany({
+    const rows = await prisma.certificateAsset.findMany({
       where,
       orderBy: [{ createdAt: "desc" }],
-      take: 100,
+      take: 150,
+      include: {
+        uploader: { select: { id: true, name: true, organizationName: true } },
+      },
     });
+
+    // Strict post-filter on allowedOrganizerIds exact match & refresh signed URLs for authenticated Cloudinary assets
+    const assets = rows
+      .filter((a) => {
+        if (user.role === "ADMIN" || a.uploadedBy === user.id) return true;
+        if (!a.isActive) return false;
+        if (a.visibility === "PUBLIC") return true;
+        if (a.visibility === "AUTHORIZED_ORGANIZERS") {
+          return parseOrganizerIds(a.allowedOrganizerIds).includes(user.id);
+        }
+        return false;
+      })
+      .map((a) => {
+        const isAuthenticatedCloudinary =
+          Boolean(a.publicId) &&
+          (a.url.includes("/authenticated/") || a.publicId!.startsWith("nimblux/signatures"));
+        const refreshedUrl =
+          isAuthenticatedCloudinary && a.publicId
+            ? getSignedSignatureUrl(a.publicId, a.format || "png", 3600) || a.url
+            : a.url;
+        return {
+          ...a,
+          url: refreshedUrl,
+          allowedOrganizerIdsList: parseOrganizerIds(a.allowedOrganizerIds),
+        };
+      });
 
     return NextResponse.json({ assets });
   } catch (error: any) {
@@ -57,10 +110,14 @@ export async function POST(req: NextRequest) {
     const isAdmin = user.role === "ADMIN";
     const isSensitiveSignatureOrSeal = d.type === "SIGNATURE" || d.type === "SEAL";
 
-    // Only admins can publish global PUBLIC / ADMIN_ONLY assets; private signatures default protected
+    // Organizers can only create PRIVATE assets for their own organization
     const visibility = isAdmin ? d.visibility : "PRIVATE";
     const isProtected =
       d.isProtected !== undefined ? d.isProtected : isSensitiveSignatureOrSeal;
+    const allowedIds =
+      isAdmin && Array.isArray(d.allowedOrganizerIds)
+        ? JSON.stringify(d.allowedOrganizerIds)
+        : null;
 
     const asset = await prisma.certificateAsset.create({
       data: {
@@ -73,12 +130,25 @@ export async function POST(req: NextRequest) {
         format: d.format || null,
         signatoryName: d.signatoryName || null,
         signatoryDesignation: d.signatoryDesignation || null,
-        signatoryOrg: d.signatoryOrg || null,
+        signatoryOrg: d.signatoryOrg || user.organizationName || null,
         visibility,
         isProtected,
+        isActive: d.isActive !== false,
+        allowedOrganizerIds: allowedIds,
         uploadedBy: user.id,
       },
     });
+
+    if (isAdmin) {
+      await logAdminAudit({
+        adminId: user.id,
+        action: "CREATE_CERTIFICATE_ASSET",
+        targetType: "CERTIFICATE_ASSET",
+        targetId: asset.id,
+        details: { type: asset.type, name: asset.name, visibility: asset.visibility },
+        ipAddress: getClientIp(req.headers),
+      });
+    }
 
     return NextResponse.json({ success: true, asset });
   } catch (error: any) {

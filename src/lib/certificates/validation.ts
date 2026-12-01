@@ -19,10 +19,17 @@ export const templateCreateSchema = z.object({
 });
 
 export const signatureBlockSchema = z.object({
+  assetId: z.string().trim().optional().nullable(),
   imageUrl: z.string().trim().optional().nullable(),
   name: z.string().trim().min(1).max(120),
   designation: z.string().trim().min(1).max(120),
   organization: z.string().trim().max(120).optional().nullable(),
+  showLine: z.boolean().optional(),
+  fontSize: z.number().min(8).max(36).optional(),
+  color: z.string().trim().max(24).optional(),
+  spacing: z.number().min(0).max(40).optional(),
+  width: z.number().min(80).max(400).optional(),
+  height: z.number().min(24).max(160).optional(),
 });
 
 export const issueSingleCertificateSchema = z.object({
@@ -45,7 +52,7 @@ export const issueSingleCertificateSchema = z.object({
   signatoryName: z.string().trim().max(120).optional().nullable(),
   signatoryDesignation: z.string().trim().max(120).optional().nullable(),
   signatorySignatureUrl: z.string().trim().optional().nullable(),
-  signatures: z.array(signatureBlockSchema).max(4).optional().nullable(),
+  signatures: z.array(signatureBlockSchema).max(6).optional().nullable(),
   customMessage: z.string().trim().max(400).optional().nullable(),
   customFields: z.record(z.string(), z.string()).optional(),
   expiresAt: z.string().optional().nullable(),
@@ -85,6 +92,28 @@ export const certificateAssetCreateSchema = z.object({
   signatoryName: z.string().trim().max(120).optional().nullable(),
   signatoryDesignation: z.string().trim().max(120).optional().nullable(),
   signatoryOrg: z.string().trim().max(120).optional().nullable(),
-  visibility: z.enum(["PUBLIC", "ADMIN_ONLY", "PRIVATE"]).default("PRIVATE"),
+  visibility: z
+    .enum(["PUBLIC", "AUTHORIZED_ORGANIZERS", "ADMIN_ONLY", "PRIVATE"])
+    .default("PRIVATE"),
   isProtected: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+  allowedOrganizerIds: z.array(z.string().trim()).optional(),
+});
+
+export const certificateAssetUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  url: z.string().trim().min(1).optional(),
+  publicId: z.string().trim().optional().nullable(),
+  width: z.number().int().optional().nullable(),
+  height: z.number().int().optional().nullable(),
+  format: z.string().trim().optional().nullable(),
+  signatoryName: z.string().trim().max(120).optional().nullable(),
+  signatoryDesignation: z.string().trim().max(120).optional().nullable(),
+  signatoryOrg: z.string().trim().max(120).optional().nullable(),
+  visibility: z
+    .enum(["PUBLIC", "AUTHORIZED_ORGANIZERS", "ADMIN_ONLY", "PRIVATE"])
+    .optional(),
+  isActive: z.boolean().optional(),
+  allowedOrganizerIds: z.array(z.string().trim()).optional(),
+  replaceImage: z.boolean().optional(),
 });

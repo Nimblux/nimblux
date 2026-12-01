@@ -156,6 +156,7 @@ export interface CertificateElement {
   borderRadius?: number;
   objectFit?: "contain" | "cover";
   cropZoom?: number;
+  aspectLocked?: boolean;
   opacity?: number;
   zIndex?: number;
   href?: string;
@@ -185,10 +186,17 @@ export interface BuiltInTemplatePreset {
 }
 
 export interface SignatureBlockInput {
+  assetId?: string | null;
   imageUrl?: string | null;
   name: string;
   designation: string;
   organization?: string | null;
+  showLine?: boolean;
+  fontSize?: number;
+  color?: string;
+  spacing?: number;
+  width?: number;
+  height?: number;
 }
 
 /**
@@ -586,7 +594,8 @@ function createStandardElements(opts: {
 }
 
 /**
- * Generates horizontal signature elements for multi-signatory layouts (1 to 4 signatures).
+ * Generates balanced signature elements for 1 to 6 customizable signature blocks
+ * (1-3 on a single horizontal row; 4-6 arranged in two compact symmetric rows without overlapping body/QR).
  */
 export function buildSignatureBlockElements(
   signatures: SignatureBlockInput[],
@@ -600,58 +609,80 @@ export function buildSignatureBlockElements(
 ): CertificateElement[] {
   const valid = signatures.filter((s) => s.name?.trim());
   if (valid.length === 0) return [];
-  const count = Math.min(4, valid.length);
-  const marginX = 92;
-  const usableW = Math.min(680, opts.canvasWidth - marginX * 2 - 180);
-  const slotW = Math.floor(usableW / count);
-  const yBase = opts.canvasHeight - 208;
+  const count = Math.min(6, valid.length);
+  const cols = count <= 3 ? count : count === 4 ? 2 : 3;
+  const rows = Math.ceil(count / cols);
+
+  const marginX = 68;
+  const reservedRightW = rows === 1 ? 210 : 255;
+  const usableW = Math.max(420, opts.canvasWidth - marginX - reservedRightW);
+  const slotW = Math.floor(usableW / cols);
+  const rowHeight = rows === 1 ? 116 : 94;
+  const startY = rows === 1 ? opts.canvasHeight - 208 : opts.canvasHeight - 246;
+
   const elements: CertificateElement[] = [];
 
-  valid.slice(0, 4).forEach((sig, idx) => {
-    const slotX = marginX + idx * slotW;
-    const w = Math.max(130, slotW - 14);
+  valid.slice(0, 6).forEach((sig, idx) => {
+    const colIdx = idx % cols;
+    const rowIdx = Math.floor(idx / cols);
+    const slotX = marginX + colIdx * slotW;
+    const w = Math.max(120, slotW - 14);
+    const yLine = startY + rowIdx * rowHeight + (rows === 1 ? 46 : 36);
+    const imgW = Math.min(w - 14, sig.width || (rows === 1 ? 140 : 108));
+    const imgH = sig.height || (rows === 1 ? 46 : 34);
+    const spacing = sig.spacing ?? 6;
+    const textColor = sig.color || opts.titleColor;
+    const nameSize = sig.fontSize || (rows === 2 ? 12 : count >= 3 ? 13.5 : 16);
 
     if (sig.imageUrl) {
       elements.push({
         id: `sig-img-${idx + 1}`,
         type: "image",
-        label: `Signature ${idx + 1}`,
+        label: `Signature ${idx + 1}: ${sig.name.trim()}`,
         src: sig.imageUrl,
-        x: slotX + Math.round((w - 130) / 2),
-        y: yBase - 54,
-        width: 130,
-        height: 46,
+        x: slotX + Math.round((w - imgW) / 2),
+        y: yLine - imgH - Math.max(2, spacing - 2),
+        width: imgW,
+        height: imgH,
         objectFit: "contain",
+        aspectLocked: true,
         zIndex: 10,
       });
     }
 
-    elements.push(
-      {
+    if (sig.showLine !== false) {
+      elements.push({
         id: `sig-line-${idx + 1}`,
         type: "shape",
         label: `Signature Line ${idx + 1}`,
-        x: slotX + 8,
-        y: yBase,
-        width: w - 16,
+        x: slotX + 10,
+        y: yLine,
+        width: w - 20,
         height: 1.5,
         fillColor: opts.accentColor,
         opacity: 0.75,
         zIndex: 10,
-      },
+      });
+    }
+
+    const roleText = sig.organization?.trim()
+      ? `${sig.designation.trim()}, ${sig.organization.trim()}`
+      : sig.designation.trim();
+
+    elements.push(
       {
         id: `sig-name-${idx + 1}`,
         type: "text",
         label: `Signatory Name ${idx + 1}`,
         content: sig.name.trim(),
         x: slotX,
-        y: yBase + 8,
+        y: yLine + spacing,
         width: w,
-        height: 24,
+        height: 20,
         fontFamily: "Serif",
-        fontSize: count > 2 ? 14 : 16,
+        fontSize: nameSize,
         fontWeight: "bold",
-        color: opts.titleColor,
+        color: textColor,
         textAlign: "center",
         zIndex: 10,
       },
@@ -659,15 +690,13 @@ export function buildSignatureBlockElements(
         id: `sig-desig-${idx + 1}`,
         type: "text",
         label: `Signatory Role ${idx + 1}`,
-        content: sig.organization
-          ? `${sig.designation.trim()}, ${sig.organization.trim()}`
-          : sig.designation.trim(),
+        content: roleText,
         x: slotX,
-        y: yBase + 32,
+        y: yLine + spacing + Math.round(nameSize * 1.35),
         width: w,
-        height: 22,
+        height: 20,
         fontFamily: "Sans",
-        fontSize: count > 2 ? 10 : 11,
+        fontSize: Math.max(8.5, nameSize - 4),
         fontWeight: "normal",
         color: opts.mutedColor,
         textAlign: "center",
@@ -677,6 +706,76 @@ export function buildSignatureBlockElements(
   });
 
   return elements;
+}
+
+/**
+ * Applies 1-6 signature blocks cleanly onto a cloned CertificateLayoutConfig,
+ * shifting center date/credential metadata into the right footer panel when 2+ signatures
+ * occupy the main signature row so zero overlap occurs.
+ */
+export function applySignaturesToLayout(
+  baseLayout: CertificateLayoutConfig,
+  signatures: SignatureBlockInput[],
+  canvasWidth: number,
+  canvasHeight: number
+): CertificateLayoutConfig {
+  const valid = signatures.filter((s) => s.name?.trim());
+  if (valid.length === 0) return baseLayout;
+
+  const cloned: CertificateLayoutConfig = JSON.parse(JSON.stringify(baseLayout));
+  const titleColor =
+    cloned.elements.find((e) => e.id === "signatory-name")?.color ||
+    (cloned.isDarkTheme ? "#F5F1E8" : "#111827");
+  const mutedColor =
+    cloned.elements.find((e) => e.id === "signatory-role")?.color ||
+    (cloned.isDarkTheme ? "#B7B8B2" : "#4B5563");
+  const accentColor = cloned.accentColor || "#9A6B21";
+
+  cloned.elements = cloned.elements.filter(
+    (e) =>
+      ![
+        "signature-1-image",
+        "signature-line",
+        "signatory-name",
+        "signatory-role",
+      ].includes(e.id) && !e.id.startsWith("sig-")
+  );
+
+  // When 2+ signatures are placed, shift issue-date / credential-id / verification-link
+  // cleanly into the right metadata stack above the QR code so nothing collides.
+  if (valid.length >= 2) {
+    const qrX = canvasWidth - 220;
+    cloned.elements = cloned.elements.map((el) => {
+      if (el.id === "issue-date") {
+        return { ...el, x: qrX - 30, y: canvasHeight - 280, width: 220, textAlign: "center" as const, fontSize: 11 };
+      }
+      if (el.id === "credential-id") {
+        return { ...el, x: qrX - 35, y: canvasHeight - 258, width: 230, textAlign: "center" as const, fontSize: 9.5 };
+      }
+      if (el.id === "verification-link") {
+        return { ...el, x: qrX - 50, y: canvasHeight - 102, width: 240, textAlign: "center" as const, fontSize: 8 };
+      }
+      if (el.id === "qr-code") {
+        return { ...el, x: qrX + 24, y: canvasHeight - 228, width: 102, height: 102 };
+      }
+      if (el.id === "verify-caption") {
+        return { ...el, x: qrX + 5, y: canvasHeight - 122, width: 140 };
+      }
+      return el;
+    });
+  }
+
+  cloned.elements.push(
+    ...buildSignatureBlockElements(valid, {
+      canvasWidth,
+      canvasHeight,
+      titleColor,
+      mutedColor,
+      accentColor,
+    })
+  );
+
+  return cloned;
 }
 
 export const BUILT_IN_TEMPLATES: BuiltInTemplatePreset[] = [

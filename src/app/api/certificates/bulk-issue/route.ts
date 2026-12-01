@@ -5,6 +5,7 @@ import { bulkRecipientRowSchema } from "@/lib/certificates/validation";
 import {
   issueSingleCertificate,
   verifyIssuerEventAuthorization,
+  verifySignatureAssetAuthorization,
 } from "@/lib/certificates/service";
 
 const CHUNK_LIMIT = 15;
@@ -73,6 +74,11 @@ export async function POST(req: NextRequest) {
     const authCheck = await verifyIssuerEventAuthorization(user, hackathonId, opportunityId);
     if (!authCheck.authorized) {
       return NextResponse.json({ error: authCheck.reason || "Forbidden" }, { status: 403 });
+    }
+
+    const sigAuth = await verifySignatureAssetAuthorization(user, signatures, signatorySignatureUrl);
+    if (!sigAuth.authorized) {
+      return NextResponse.json({ error: sigAuth.reason || "Forbidden signature asset" }, { status: 403 });
     }
 
     let resolvedRecipients: Array<{

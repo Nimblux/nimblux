@@ -1,6 +1,5 @@
 import { v2 as cloudinary } from "cloudinary";
 
-// Initialize Cloudinary credentials
 const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
 const apiKey = process.env.CLOUDINARY_API_KEY;
 const apiSecret = process.env.CLOUDINARY_API_SECRET;
@@ -30,7 +29,8 @@ export type UploadFolder =
   | "events"
   | "hackathons"
   | "gallery"
-  | "certificates";
+  | "certificates"
+  | "signatures";
 
 export const FOLDER_MAP: Record<UploadFolder, string> = {
   users: "nimblux/users",
@@ -40,6 +40,7 @@ export const FOLDER_MAP: Record<UploadFolder, string> = {
   hackathons: "nimblux/hackathons",
   gallery: "nimblux/gallery",
   certificates: "nimblux/certificates",
+  signatures: "nimblux/signatures",
 };
 
 export interface UploadResult {
@@ -51,11 +52,6 @@ export interface UploadResult {
   format: string;
 }
 
-/**
- * Upload a file buffer directly to Cloudinary via memory stream.
- * Absolutely NO local filesystem runtime storage (no fs.mkdir / fs.writeFile)
- * to comply with Vercel serverless environment.
- */
 export async function uploadImage(
   buffer: Buffer,
   folderType: UploadFolder,
@@ -80,7 +76,6 @@ export async function uploadImage(
         folder: targetFolder,
         resource_type: "image",
         allowed_formats: allowedFormats,
-        // Strip EXIF & GPS metadata from gallery and user uploads
         image_metadata: false,
         exif: false,
         transformation:
@@ -90,7 +85,7 @@ export async function uploadImage(
             ? [{ width: 400, height: 400, crop: "fit", quality: "auto", fetch_format: "auto" }]
             : isGallery
             ? [{ width: 2400, crop: "limit", quality: "auto:good", fetch_format: "auto" }]
-            : [{ quality: "auto", fetch_format: "auto" }],
+            : [{ quality: "auto", fetch_format: "png" }],
       },
       (error, result) => {
         if (error || !result) {
@@ -126,8 +121,70 @@ export async function uploadImage(
 }
 
 /**
- * Upload raw asset (e.g., generated certificate PDF) to Cloudinary
+ * Generates a short-lived signed Cloudinary delivery URL for protected signature assets.
  */
+export function getSignedSignatureUrl(
+  publicId: string,
+  format = "png",
+  ttlSeconds = 3600
+): string {
+  if (!isCloudinaryConfigured || !publicId) return "";
+  const expiresAt = Math.floor(Date.now() / 1000) + ttlSeconds;
+  return cloudinary.url(publicId, {
+    resource_type: "image",
+    type: "authenticated",
+    sign_url: true,
+    secure: true,
+    format: format === "svg" ? "png" : format,
+    expires_at: expiresAt,
+  });
+}
+
+/**
+ * Uploads a signature graphic cleanly to Cloudinary `nimblux/signatures` with
+ * authenticated access control and preserved PNG transparency.
+ */
+export async function uploadSignatureImage(
+  buffer: Buffer,
+  isSvg = false
+): Promise<UploadResult> {
+  if (!isCloudinaryConfigured) {
+    throw new Error(
+      "Cloudinary is not configured. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: FOLDER_MAP.signatures,
+        resource_type: "image",
+        type: "authenticated",
+        format: isSvg ? "svg" : "png",
+        allowed_formats: ["png", "jpg", "jpeg", "webp", "svg"],
+        image_metadata: false,
+        exif: false,
+      },
+      (error, result) => {
+        if (error || !result) {
+          reject(error || new Error("Failed to upload signature asset to Cloudinary."));
+        } else {
+          const signedUrl = getSignedSignatureUrl(result.public_id, isSvg ? "png" : result.format || "png");
+          resolve({
+            url: signedUrl || result.secure_url || result.url,
+            publicId: result.public_id,
+            width: result.width,
+            height: result.height,
+            format: result.format || (isSvg ? "svg" : "png"),
+          });
+        }
+      }
+    );
+
+    uploadStream.end(buffer);
+  });
+}
+
 export async function uploadRawAsset(
   buffer: Buffer,
   folderType: UploadFolder,
@@ -163,10 +220,6 @@ export async function uploadRawAsset(
   });
 }
 
-/**
- * Generate a secure server-side signed upload signature
- * for direct browser-to-Cloudinary uploads without exposing CLOUDINARY_API_SECRET.
- */
 export function generateUploadSignature(folderType: UploadFolder) {
   if (!isCloudinaryConfigured) {
     throw new Error(
@@ -193,9 +246,6 @@ export function generateUploadSignature(folderType: UploadFolder) {
   };
 }
 
-/**
- * Delete an asset from Cloudinary
- */
 export async function deleteImage(publicId: string): Promise<boolean> {
   if (!isCloudinaryConfigured || !publicId || publicId.startsWith("local-")) {
     return true;
@@ -203,7 +253,9 @@ export async function deleteImage(publicId: string): Promise<boolean> {
 
   try {
     const res = await cloudinary.uploader.destroy(publicId);
-    return res.result === "ok";
+    if (res.result === "ok") return true;
+    const authRes = await cloudinary.uploader.destroy(publicId, { type: "authenticated" });
+    return authRes.result === "ok";
   } catch {
     return false;
   }
