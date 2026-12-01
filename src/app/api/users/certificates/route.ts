@@ -1,24 +1,37 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     const user = await requireAuth();
 
-    const [universalCerts, hackathonCerts] = await Promise.all([
+    const [issuedCerts, universalCerts, hackathonCerts] = await Promise.all([
+      prisma.issuedCertificate.findMany({
+        where: {
+          OR: [{ recipientId: user.id }, { recipientEmail: user.email.toLowerCase() }],
+        },
+        orderBy: { issueDate: "desc" },
+        include: {
+          template: {
+            select: {
+              id: true,
+              name: true,
+              layoutConfiguration: true,
+              width: true,
+              height: true,
+              orientation: true,
+              backgroundAsset: true,
+            },
+          },
+        },
+      }),
       prisma.certificate.findMany({
         where: { userId: user.id },
         orderBy: { issueDate: "desc" },
         include: {
           opportunity: {
-            select: {
-              id: true,
-              title: true,
-              slug: true,
-              organization: true,
-              logo: true,
-            },
+            select: { id: true, title: true, slug: true, organization: true, logo: true },
           },
         },
       }),
@@ -27,50 +40,77 @@ export async function GET(req: NextRequest) {
         orderBy: { issueDate: "desc" },
         include: {
           hackathon: {
-            select: {
-              id: true,
-              title: true,
-              slug: true,
-              organizerName: true,
-              logo: true,
-            },
+            select: { id: true, title: true, slug: true, organizerName: true, logo: true },
           },
         },
       }),
     ]);
 
-    // Format into standard certificate schema
+    const formattedIssued = issuedCerts.map((c) => ({
+      id: c.id,
+      source: "ISSUED_V2" as const,
+      certificateCode: c.credentialId,
+      credentialId: c.credentialId,
+      recipientName: c.recipientName,
+      opportunityTitle: c.eventName,
+      certificateTitle: c.certificateTitle,
+      opportunityType: c.category,
+      organizationName: c.organizationName,
+      role: c.category,
+      prizeTitle: c.achievement || c.rank,
+      issueDate: c.issueDate,
+      expiresAt: c.expiresAt,
+      verificationStatus: c.verificationStatus,
+      publicVisibility: c.publicVisibility,
+      verificationUrl: `/certificates/verify/${c.credentialId}`,
+      downloadUrl: `/api/certificates/download/${c.credentialId}`,
+      template: c.template,
+      customFields: c.customFields,
+    }));
+
     const formattedUniversal = universalCerts.map((c) => ({
       id: c.id,
+      source: "LEGACY_OPP" as const,
       certificateCode: c.certificateCode,
+      credentialId: c.certificateCode,
       recipientName: c.recipientName,
       opportunityTitle: c.opportunityTitle,
+      certificateTitle: `Certificate of ${c.role}`,
       opportunityType: c.opportunityType,
       organizationName: c.organizationName,
       role: c.role,
       prizeTitle: c.prizeTitle,
       issueDate: c.issueDate,
+      verificationStatus: "VALID",
+      publicVisibility: true,
       slug: c.opportunity?.slug,
-      verificationUrl: `/certificate/${c.certificateCode}`,
+      verificationUrl: `/certificates/verify/${c.certificateCode}`,
+      downloadUrl: null,
     }));
 
     const formattedHackathon = hackathonCerts.map((c) => ({
       id: c.id,
+      source: "LEGACY_HACK" as const,
       certificateCode: c.certificateCode,
+      credentialId: c.certificateCode,
       recipientName: c.recipientName,
       opportunityTitle: c.hackathon.title,
+      certificateTitle: `Hackathon ${c.role} Certificate`,
       opportunityType: "HACKATHON",
       organizationName: c.hackathon.organizerName,
       role: c.role,
       prizeTitle: c.prizeTitle,
       issueDate: c.issueDate,
+      verificationStatus: "VALID",
+      publicVisibility: true,
       slug: c.hackathon.slug,
-      verificationUrl: `/certificate/${c.certificateCode}`,
+      verificationUrl: `/certificates/verify/${c.certificateCode}`,
+      downloadUrl: null,
     }));
 
-    const allCertificates = [...formattedUniversal, ...formattedHackathon];
-
-    return NextResponse.json({ certificates: allCertificates });
+    return NextResponse.json({
+      certificates: [...formattedIssued, ...formattedUniversal, ...formattedHackathon],
+    });
   } catch (error: any) {
     if (error.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
