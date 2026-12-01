@@ -57,11 +57,13 @@ export async function POST(req: NextRequest) {
       signatoryDesignation: data.signatoryDesignation,
       signatorySignatureUrl: data.signatorySignatureUrl,
       signatures: data.signatures,
+      signaturePreset: data.signaturePreset,
       customMessage: data.customMessage,
       customFields: data.customFields,
       expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
       publicVisibility: data.publicVisibility,
       sendEmail: data.sendEmail,
+      attachPdf: data.attachPdf,
       allowDuplicate: data.allowDuplicate,
     });
 
@@ -73,6 +75,12 @@ export async function POST(req: NextRequest) {
     }
     if (error.message?.startsWith("FORBIDDEN")) {
       return NextResponse.json({ error: error.message }, { status: 403 });
+    }
+    if (
+      error.message?.startsWith("SIGNATURE_LOAD_ERROR") ||
+      error.message?.startsWith("LAYOUT_COLLISION_ERROR")
+    ) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
     return NextResponse.json({ error: error.message || "Failed to issue certificate" }, { status: 500 });
   }

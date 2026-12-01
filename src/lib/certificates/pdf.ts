@@ -20,6 +20,7 @@ import {
   PlaceholderValues,
   resolvePageDimensions,
   resolvePlaceholders,
+  SIGNATURE_HANDWRITTEN_FONTS,
 } from "./constants";
 import { computeDocumentHash, isSafeUrl } from "../security";
 import { getSignedSignatureUrl } from "../cloudinary";
@@ -41,23 +42,65 @@ function hexToRgb(hex: string | undefined, fallback = { r: 0.09, g: 0.09, b: 0.1
   return rgb(r, g, b);
 }
 
+const FONT_BYTES_CACHE = new Map<string, Uint8Array>();
+const PUBLIC_ASSET_CACHE = new Map<string, Uint8Array>();
+
 function loadFontBytesCached(fileName: string): Uint8Array | null {
+  const hit = FONT_BYTES_CACHE.get(fileName);
+  if (hit) return hit;
   try {
-    const fullPath = path.join(process.cwd(), "src", "assets", "fonts", fileName);
-    if (fs.existsSync(fullPath)) {
-      return new Uint8Array(fs.readFileSync(fullPath));
+    const pathsToTry = [
+      path.join(process.cwd(), "src", "assets", "fonts", fileName),
+      path.join(process.cwd(), "public", "fonts", "signatures", fileName),
+    ];
+    for (const fullPath of pathsToTry) {
+      if (fs.existsSync(fullPath)) {
+        const bytes = new Uint8Array(fs.readFileSync(fullPath));
+        FONT_BYTES_CACHE.set(fileName, bytes);
+        return bytes;
+      }
     }
   } catch {}
   return null;
 }
 
+function getCenterRotatedOrigin(
+  x: number,
+  yBottomLeft: number,
+  w: number,
+  h: number,
+  angleDeg?: number
+): { x: number; y: number } {
+  if (!angleDeg) return { x, y: yBottomLeft };
+  const theta = (-angleDeg * Math.PI) / 180;
+  const cx = x + w / 2;
+  const cy = yBottomLeft + h / 2;
+  const dx = -w / 2;
+  const dy = -h / 2;
+  return {
+    x: cx + dx * Math.cos(theta) - dy * Math.sin(theta),
+    y: cy + dx * Math.sin(theta) + dy * Math.cos(theta),
+  };
+}
+
+export async function validateSignatureImageLoadable(src: string): Promise<boolean> {
+  if (!src?.trim()) return false;
+  const asset = await fetchBinaryAsset(src.trim());
+  if (!asset) return false;
+  return isPngBytes(asset.bytes) || isJpgBytes(asset.bytes);
+}
+
 function loadPublicAssetBytes(relativePath: string): Uint8Array | null {
+  const hit = PUBLIC_ASSET_CACHE.get(relativePath);
+  if (hit) return hit;
   try {
     const clean = relativePath.replace(/^\/+/, "").split("?")[0];
     if (clean.includes("..")) return null;
     const fullPath = path.join(process.cwd(), "public", clean);
     if (fs.existsSync(fullPath)) {
-      return new Uint8Array(fs.readFileSync(fullPath));
+      const bytes = new Uint8Array(fs.readFileSync(fullPath));
+      PUBLIC_ASSET_CACHE.set(relativePath, bytes);
+      return bytes;
     }
   } catch {}
   return null;
@@ -239,11 +282,17 @@ function addClickableLinkAnnotation(
   } catch {}
 }
 
-export async function generateQrCodeDataUrl(url: string): Promise<string> {
+export async function generateQrCodeDataUrl(
+  url: string,
+  colors?: { dark?: string; light?: string }
+): Promise<string> {
   return QRCode.toDataURL(url, {
     width: 400,
     margin: 2,
-    color: { dark: "#090B0B", light: "#FFFFFF" },
+    color: {
+      dark: colors?.dark || "#090B0B",
+      light: colors?.light || "#FFFFFF",
+    },
     errorCorrectionLevel: "M",
   });
 }
@@ -256,6 +305,7 @@ export async function generateCertificatePdf(params: {
   pagePreset?: string | null;
   backgroundAsset?: string | null;
   category?: string | null;
+  isSample?: boolean;
   values: PlaceholderValues;
 }): Promise<{ pdfBytes: Uint8Array; buffer: Buffer; documentHash: string; dimensions: PageDimensionsSpec }> {
   const fallbackLayout = BUILT_IN_TEMPLATES[0].layout;
@@ -412,6 +462,22 @@ export async function generateCertificatePdf(params: {
     return null;
   };
 
+  const customSigFonts = new Map<string, PDFFont>();
+  const getHandwrittenFont = async (fontId: string): Promise<PDFFont | null> => {
+    if (customSigFonts.has(fontId)) return customSigFonts.get(fontId)!;
+    const spec = SIGNATURE_HANDWRITTEN_FONTS.find((f) => f.id === fontId);
+    if (!spec) return null;
+    const bytes = loadFontBytesCached(spec.ttfFile);
+    if (!bytes) return null;
+    try {
+      const embedded = await pdfDoc.embedFont(bytes, { subset: false });
+      customSigFonts.set(fontId, embedded);
+      return embedded;
+    } catch {
+      return null;
+    }
+  };
+
   const resolveFontForElement = async (
     el: CertificateElement,
     textValue: string
@@ -423,6 +489,10 @@ export async function generateCertificatePdf(params: {
     }
 
     const family = el.fontFamily || "Sans";
+    if (family.startsWith("Sig")) {
+      const sigFont = await getHandwrittenFont(family);
+      if (sigFont) return sigFont;
+    }
     const isBold = el.fontWeight === "bold";
     if (family === "Times" || family === "Serif") {
       return isBold ? fonts.SerifBold : fonts.Serif;
@@ -433,11 +503,13 @@ export async function generateCertificatePdf(params: {
     return isBold ? fonts.SansBold : fonts.Sans;
   };
 
-  const sortedElements = [...(layout.elements || [])].sort(
-    (a, b) => (a.zIndex || 0) - (b.zIndex || 0)
-  );
+  const sortedElements = [...(layout.elements || [])]
+    .filter((el) => !el.hidden)
+    .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
 
   for (const el of sortedElements) {
+    if (el.id === "verify-caption" && layout.showQrLabel === false) continue;
+
     const x = el.x * scaleX;
     const w = el.width * scaleX;
     const h = el.height * scaleY;
@@ -445,9 +517,10 @@ export async function generateCertificatePdf(params: {
     const rotateAngle = el.rotation ? degrees(-el.rotation) : undefined;
 
     if (el.type === "shape") {
+      const shapeOrigin = getCenterRotatedOrigin(x, pdfTopY - h, w, h, el.rotation);
       page.drawRectangle({
-        x,
-        y: pdfTopY - h,
+        x: shapeOrigin.x,
+        y: shapeOrigin.y,
         width: w,
         height: h,
         color: el.fillColor ? hexToRgb(el.fillColor) : undefined,
@@ -464,10 +537,12 @@ export async function generateCertificatePdf(params: {
         resolvePlaceholders(el.content || "{{verification_url}}", params.values).trim() ||
         params.values.verification_url ||
         "https://www.nimblux.xyz/certificates/verify";
+      const qrDark = el.color || "#090B0B";
+      const qrLight = el.bgColor || "#FFFFFF";
       const qrPng = await QRCode.toBuffer(verifyUrl, {
         width: 400,
         margin: 2,
-        color: { dark: "#090B0B", light: "#FFFFFF" },
+        color: { dark: qrDark, light: qrLight },
         errorCorrectionLevel: "M",
       });
       const embeddedQr = await pdfDoc.embedPng(qrPng);
@@ -479,7 +554,7 @@ export async function generateCertificatePdf(params: {
         y: qrY - 3,
         width: size + 6,
         height: size + 6,
-        color: rgb(1, 1, 1),
+        color: hexToRgb(qrLight, { r: 1, g: 1, b: 1 }),
       });
       page.drawImage(embeddedQr, {
         x: qrX,
@@ -527,9 +602,10 @@ export async function generateCertificatePdf(params: {
           drawH = scaledH;
         }
 
+        const imgOrigin = getCenterRotatedOrigin(drawX, drawY, drawW, drawH, el.rotation);
         page.drawImage(img, {
-          x: drawX,
-          y: drawY,
+          x: imgOrigin.x,
+          y: imgOrigin.y,
           width: drawW,
           height: drawH,
           opacity: el.opacity ?? 1,
@@ -569,6 +645,7 @@ export async function generateCertificatePdf(params: {
       }
 
       const lineStep = chosenFontSize * lineHeightFactor;
+      const topLeadingOffset = Math.max(0, (lineStep - chosenFontSize) / 2);
       const color = hexToRgb(el.color);
 
       lines.forEach((line, idx) => {
@@ -579,14 +656,22 @@ export async function generateCertificatePdf(params: {
         } else if (el.textAlign === "right") {
           drawX = x + w - textWidth;
         }
-        const drawY = pdfTopY - chosenFontSize - idx * lineStep;
+        const drawY = pdfTopY - chosenFontSize * 0.86 - topLeadingOffset - idx * lineStep;
         if (drawY > 8) {
+          const textOrigin = getCenterRotatedOrigin(
+            drawX,
+            drawY,
+            textWidth,
+            chosenFontSize * 0.78,
+            el.rotation
+          );
           if (letterSpacingPt > 0.2) {
-            let cursorX = drawX;
+            let cursorX = el.rotation ? textOrigin.x : drawX;
+            const cursorY = el.rotation ? textOrigin.y : drawY;
             for (const ch of Array.from(line)) {
               page.drawText(ch, {
                 x: cursorX,
-                y: drawY,
+                y: cursorY,
                 size: chosenFontSize,
                 font,
                 color,
@@ -597,8 +682,8 @@ export async function generateCertificatePdf(params: {
             }
           } else {
             page.drawText(line, {
-              x: drawX,
-              y: drawY,
+              x: textOrigin.x,
+              y: textOrigin.y,
               size: chosenFontSize,
               font,
               color,
@@ -622,6 +707,18 @@ export async function generateCertificatePdf(params: {
         }
       }
     }
+  }
+
+  if (params.isSample) {
+    page.drawText("SAMPLE PREVIEW — NOT AN OFFICIAL CREDENTIAL", {
+      x: pageW * 0.14,
+      y: pageH * 0.28,
+      size: Math.max(22, Math.round(pageW * 0.032)),
+      font: fonts.SansBold,
+      color: rgb(0.7, 0.55, 0.25),
+      opacity: 0.22,
+      rotate: degrees(28),
+    });
   }
 
   const pdfBytes = await pdfDoc.save();

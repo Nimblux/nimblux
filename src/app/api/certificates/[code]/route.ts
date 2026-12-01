@@ -133,9 +133,18 @@ export async function GET(
 
     if (universalCert) {
       const legacyRejected = universalCert.opportunity?.status === "REJECTED";
-      const legacyStatus = legacyRejected ? "REVOKED" : "VALID";
+      const legacyOppApproved =
+        !universalCert.opportunity ||
+        ["APPROVED", "PUBLISHED", "COMPLETED"].includes(universalCert.opportunity.status);
+      const legacyHasValidFields = Boolean(universalCert.recipientName?.trim() && universalCert.organizationName?.trim());
+      const isLegacyValid = !legacyRejected && legacyOppApproved && legacyHasValidFields;
+      const legacyStatus = legacyRejected
+        ? "REVOKED"
+        : isLegacyValid
+        ? "VALID"
+        : "UNVERIFIED_LEGACY";
       return NextResponse.json({
-        valid: !legacyRejected,
+        valid: isLegacyValid,
         status: legacyStatus,
         verifiedAt,
         certificate: {

@@ -25,10 +25,6 @@ const nextConfig = {
         protocol: "https",
         hostname: "nimblux.xyz",
       },
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-      },
     ],
   },
   async headers() {

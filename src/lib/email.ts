@@ -351,13 +351,18 @@ export interface SendRawEmailOptions {
   subject: string;
   html: string;
   text?: string;
+  attachments?: Array<{
+    filename: string;
+    content: Buffer;
+    contentType?: string;
+  }>;
 }
 
 /**
  * Send custom transactional or notification email via NIMBLUX SMTP
  */
 export async function sendRawEmail(options: SendRawEmailOptions): Promise<SendEmailResult> {
-  const { to, subject, html, text } = options;
+  const { to, subject, html, text, attachments } = options;
 
   if (!to || !subject) {
     return { success: false, error: "Recipient and subject are required." };
@@ -375,6 +380,7 @@ export async function sendRawEmail(options: SendRawEmailOptions): Promise<SendEm
       subject,
       html,
       text: text || html.replace(/<[^>]*>/g, ""),
+      ...(attachments && attachments.length > 0 ? { attachments } : {}),
       headers: {
         "X-Entity-Ref-ID": `nimblux-tx-${Date.now()}`,
       },
@@ -484,6 +490,7 @@ export async function sendCertificateIssuedEmail(params: {
   verifyUrl: string;
   downloadUrl: string;
   organizationName: string;
+  pdfBuffer?: Buffer;
 }): Promise<SendEmailResult> {
   const safeName = escapeHtml(params.recipientName);
   const safeEvent = escapeHtml(params.eventName);
@@ -536,6 +543,16 @@ export async function sendCertificateIssuedEmail(params: {
     subject,
     html,
     text: `Congratulations ${params.recipientName}!\n\nYou have been awarded "${params.certificateTitle}" for ${params.eventName} by ${params.organizationName}.\nCredential ID: ${params.credentialId}\nDownload PDF: ${params.downloadUrl}\nVerify online: ${params.verifyUrl}\n\nSupport: support@nimblux.xyz`,
+    attachments:
+      params.pdfBuffer && params.pdfBuffer.length > 0 && params.pdfBuffer.length <= 5 * 1024 * 1024
+        ? [
+            {
+              filename: `${params.credentialId}-${params.recipientName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`,
+              content: params.pdfBuffer,
+              contentType: "application/pdf",
+            },
+          ]
+        : undefined,
   });
 }
 

@@ -28,6 +28,13 @@ export async function POST(
       } catch {}
     }
 
+    let preservedSignatures: any = undefined;
+    if (existing.signaturesSnapshot) {
+      try {
+        preservedSignatures = JSON.parse(existing.signaturesSnapshot);
+      } catch {}
+    }
+
     // 1. Issue replacement certificate referencing previousCertificateId
     const replacement = await issueSingleCertificate({
       issuer: user,
@@ -38,12 +45,15 @@ export async function POST(
       hackathonId: existing.hackathonId,
       opportunityId: existing.opportunityId,
       organizationName: body.organizationName?.trim() || existing.organizationName,
+      organizationLogo: existing.organizationLogoSnapshot || existingCustomFields.organization_logo || null,
       certificateTitle: body.certificateTitle?.trim() || existing.certificateTitle,
       eventName: body.eventName?.trim() || existing.eventName,
       achievement: body.achievement !== undefined ? body.achievement : existing.achievement,
       rank: body.rank !== undefined ? body.rank : existing.rank,
       teamName: body.teamName !== undefined ? body.teamName : existing.teamName,
       collegeName: body.collegeName !== undefined ? body.collegeName : existing.collegeName,
+      participantRole: body.participantRole !== undefined ? body.participantRole : existing.participantRole,
+      signatures: body.signatures !== undefined ? body.signatures : preservedSignatures,
       customFields: existingCustomFields,
       publicVisibility: body.publicVisibility !== undefined ? Boolean(body.publicVisibility) : existing.publicVisibility,
       sendEmail: body.sendEmail !== false,

@@ -127,12 +127,41 @@ export function resolvePageDimensions(params: {
   };
 }
 
+export type SignatureFontId =
+  | "SigGreatVibes"
+  | "SigSacramento"
+  | "SigPacifico"
+  | "SigAllura"
+  | "SigAlexBrush"
+  | "SigSatisfy"
+  | "SigParisienne"
+  | "SigPinyonScript";
+
+export interface SignatureFontOption {
+  id: SignatureFontId;
+  label: string;
+  ttfFile: string;
+  license: string;
+}
+
+export const SIGNATURE_HANDWRITTEN_FONTS: SignatureFontOption[] = [
+  { id: "SigGreatVibes", label: "Great Vibes", ttfFile: "GreatVibes-Regular.ttf", license: "OFL-1.1" },
+  { id: "SigSacramento", label: "Sacramento", ttfFile: "Sacramento-Regular.ttf", license: "OFL-1.1" },
+  { id: "SigAllura", label: "Allura", ttfFile: "Allura-Regular.ttf", license: "OFL-1.1" },
+  { id: "SigAlexBrush", label: "Alex Brush", ttfFile: "AlexBrush-Regular.ttf", license: "OFL-1.1" },
+  { id: "SigParisienne", label: "Parisienne", ttfFile: "Parisienne-Regular.ttf", license: "OFL-1.1" },
+  { id: "SigPinyonScript", label: "Pinyon Script", ttfFile: "PinyonScript-Regular.ttf", license: "OFL-1.1" },
+  { id: "SigPacifico", label: "Pacifico", ttfFile: "Pacifico-Regular.ttf", license: "OFL-1.1" },
+  { id: "SigSatisfy", label: "Satisfy", ttfFile: "Satisfy-Regular.ttf", license: "Apache-2.0" },
+];
+
 export type CertificateElementType = "text" | "qr" | "image" | "shape";
 
 export interface CertificateElement {
   id: string;
   type: CertificateElementType;
   label?: string;
+  blockId?: string;
   content?: string; // supports {{placeholders}}
   src?: string; // supports URL or {{organization_logo}} / {{signature_1_image}} placeholders
   x: number; // 96 DPI canonical canvas top-left X
@@ -141,12 +170,15 @@ export interface CertificateElement {
   height: number;
   rotation?: number; // degrees clockwise
   locked?: boolean;
-  fontFamily?: "Helvetica" | "Times" | "Courier" | "Sans" | "Serif" | "Mono";
+  hidden?: boolean;
+  allowOverlap?: boolean;
+  fontFamily?: "Helvetica" | "Times" | "Courier" | "Sans" | "Serif" | "Mono" | SignatureFontId;
   fontSize?: number;
   minFontSize?: number;
   autoFit?: boolean;
   fontWeight?: "normal" | "bold";
   color?: string;
+  bgColor?: string;
   textAlign?: "left" | "center" | "right";
   lineHeight?: number;
   letterSpacing?: number;
@@ -170,6 +202,8 @@ export interface CertificateLayoutConfig {
   innerBorderColor?: string;
   accentColor: string;
   isDarkTheme?: boolean;
+  showQrLabel?: boolean;
+  signaturePreset?: SignatureLayoutPreset;
   elements: CertificateElement[];
 }
 
@@ -185,18 +219,52 @@ export interface BuiltInTemplatePreset {
   layout: CertificateLayoutConfig;
 }
 
+export type SignatureMode = "UPLOAD" | "DRAW" | "TYPE" | "TEXT_ONLY";
+export type SignatureLayoutPreset =
+  | "AUTO"
+  | "SINGLE_LEFT"
+  | "SINGLE_CENTER"
+  | "SINGLE_RIGHT"
+  | "CUSTOM";
+
 export interface SignatureBlockInput {
+  id?: string;
+  mode?: SignatureMode;
   assetId?: string | null;
   imageUrl?: string | null;
+  typedText?: string | null;
+  typedFont?: SignatureFontId | null;
+  typedFontSize?: number;
+  typedColor?: string;
+  typedLetterSpacing?: number;
+  typedRotation?: number;
+  typedOpacity?: number;
   name: string;
   designation: string;
   organization?: string | null;
-  showLine?: boolean;
-  fontSize?: number;
-  color?: string;
-  spacing?: number;
+  // Position & block sizing (preserved when additional signatories are added)
+  x?: number;
+  y?: number;
+  blockWidth?: number;
+  align?: "left" | "center" | "right";
+  customPosition?: boolean;
+  // Signature graphic / line / typography tuning
   width?: number;
   height?: number;
+  rotation?: number;
+  opacity?: number;
+  showLine?: boolean;
+  lineWidth?: number;
+  lineThickness?: number;
+  lineColor?: string;
+  fontSize?: number;
+  nameFontWeight?: "normal" | "bold";
+  designationFontSize?: number;
+  organizationFontSize?: number;
+  color?: string;
+  spacing?: number;
+  zIndex?: number;
+  visible?: boolean;
 }
 
 /**
@@ -594,8 +662,11 @@ function createStandardElements(opts: {
 }
 
 /**
- * Generates balanced signature elements for 1 to 6 customizable signature blocks
- * (1-3 on a single horizontal row; 4-6 arranged in two compact symmetric rows without overlapping body/QR).
+ * Generates bounded, collision-safe elements for 0 to 6 customizable signature blocks.
+ * Root cause fix for NMX-2026-C31F0EDD9705:
+ *  - Signature block width and signature rule width are ALWAYS bounded per block (never stretched across usableW).
+ *  - Supports independent modes: UPLOAD, DRAW, TYPE (8 bundled handwritten fonts), and TEXT_ONLY.
+ *  - Preserves explicit manual (x, y) coordinates so adding new signatories never overwrites custom placements.
  */
 export function buildSignatureBlockElements(
   signatures: SignatureBlockInput[],
@@ -605,132 +676,260 @@ export function buildSignatureBlockElements(
     titleColor: string;
     mutedColor: string;
     accentColor: string;
+    preset?: SignatureLayoutPreset;
   }
 ): CertificateElement[] {
-  const valid = signatures.filter((s) => s.name?.trim());
+  const valid = signatures.filter((s) => s.visible !== false && s.name?.trim());
   if (valid.length === 0) return [];
   const count = Math.min(6, valid.length);
+  const preset = opts.preset || "AUTO";
+
+  // 1-row for 1..3 signatures; 2-row compact grid for 4..6
   const cols = count <= 3 ? count : count === 4 ? 2 : 3;
   const rows = Math.ceil(count / cols);
 
   const marginX = 68;
-  const reservedRightW = rows === 1 ? 210 : 255;
+  const reservedRightW = count === 1 && preset === "SINGLE_CENTER" ? 260 : 255;
   const usableW = Math.max(420, opts.canvasWidth - marginX - reservedRightW);
-  const slotW = Math.floor(usableW / cols);
-  const rowHeight = rows === 1 ? 116 : 94;
-  const startY = rows === 1 ? opts.canvasHeight - 208 : opts.canvasHeight - 246;
+  const cellW = Math.floor(usableW / cols);
+  const rowHeight = rows === 1 ? 124 : 98;
+  const startY = rows === 1 ? opts.canvasHeight - 218 : opts.canvasHeight - 252;
 
   const elements: CertificateElement[] = [];
 
   valid.slice(0, 6).forEach((sig, idx) => {
-    const colIdx = idx % cols;
-    const rowIdx = Math.floor(idx / cols);
-    const slotX = marginX + colIdx * slotW;
-    const w = Math.max(120, slotW - 14);
-    const yLine = startY + rowIdx * rowHeight + (rows === 1 ? 46 : 36);
-    const imgW = Math.min(w - 14, sig.width || (rows === 1 ? 140 : 108));
-    const imgH = sig.height || (rows === 1 ? 46 : 34);
+    const blockId = sig.id || `sig-block-${idx}`;
+    const hasCustomPos =
+      Boolean(sig.customPosition) ||
+      (typeof sig.x === "number" && typeof sig.y === "number");
+
+    // Strictly clamp block width so 1 signature never stretches across the full certificate!
+    const defaultBlockW =
+      count === 1 ? 236 : Math.min(220, Math.max(150, cellW - 16));
+    const blockW = Math.max(
+      120,
+      Math.min(360, sig.blockWidth || defaultBlockW)
+    );
+
+    let blockX: number;
+    let yBase: number;
+
+    if (hasCustomPos) {
+      blockX = Math.max(
+        28,
+        Math.min(opts.canvasWidth - blockW - 28, Math.round(sig.x ?? marginX))
+      );
+      yBase = Math.max(
+        28,
+        Math.min(opts.canvasHeight - 95, Math.round(sig.y ?? opts.canvasHeight - 210))
+      );
+    } else if (count === 1) {
+      yBase = opts.canvasHeight - 214;
+      if (preset === "SINGLE_CENTER") {
+        blockX = Math.round((opts.canvasWidth - blockW) / 2);
+      } else if (preset === "SINGLE_RIGHT") {
+        blockX = Math.max(marginX, opts.canvasWidth - 260 - blockW - 24);
+      } else {
+        // Default crisp bottom-left slot (x: 72..308), zero overlap with center metadata (342..782) & right QR (890)
+        blockX = 72;
+      }
+    } else {
+      const colIdx = idx % cols;
+      const rowIdx = Math.floor(idx / cols);
+      const cellX = marginX + colIdx * cellW;
+      blockX = cellX + Math.round((cellW - blockW) / 2);
+      yBase = startY + rowIdx * rowHeight;
+    }
+
+    const mode: SignatureMode =
+      sig.mode ||
+      (sig.typedText && sig.typedFont
+        ? "TYPE"
+        : sig.imageUrl
+        ? "UPLOAD"
+        : "TEXT_ONLY");
+
+    const imgW = Math.min(
+      blockW - 12,
+      Math.max(48, sig.width || (rows === 1 ? 156 : 112))
+    );
+    const imgH = Math.max(20, Math.min(120, sig.height || (rows === 1 ? 48 : 34)));
+    const yLine = yBase + imgH + 6;
     const spacing = sig.spacing ?? 6;
     const textColor = sig.color || opts.titleColor;
-    const nameSize = sig.fontSize || (rows === 2 ? 12 : count >= 3 ? 13.5 : 16);
+    const nameSize = sig.fontSize || (rows === 2 ? 12 : count >= 3 ? 13 : 15);
+    const desigSize =
+      sig.designationFontSize || Math.max(8.5, Math.round((nameSize - 3.5) * 10) / 10);
+    const orgSize = sig.organizationFontSize || Math.max(8, desigSize - 0.5);
+    const align = sig.align || "center";
+    const zBase = sig.zIndex || 10;
+    const alignedGraphicX =
+      align === "left"
+        ? blockX + 4
+        : align === "right"
+        ? blockX + blockW - imgW - 4
+        : blockX + Math.round((blockW - imgW) / 2);
 
-    if (sig.imageUrl) {
+    if ((mode === "UPLOAD" || mode === "DRAW") && sig.imageUrl) {
       elements.push({
         id: `sig-img-${idx + 1}`,
+        blockId,
         type: "image",
         label: `Signature ${idx + 1}: ${sig.name.trim()}`,
         src: sig.imageUrl,
-        x: slotX + Math.round((w - imgW) / 2),
-        y: yLine - imgH - Math.max(2, spacing - 2),
+        x: alignedGraphicX,
+        y: yBase,
         width: imgW,
         height: imgH,
+        rotation: sig.rotation || 0,
+        opacity: sig.opacity ?? 1,
         objectFit: "contain",
         aspectLocked: true,
-        zIndex: 10,
+        zIndex: zBase,
+      });
+    } else if (mode === "TYPE") {
+      const displaySigText = (sig.typedText || sig.name).trim();
+      const typedFont: SignatureFontId = sig.typedFont || "SigGreatVibes";
+      const typedSize = sig.typedFontSize || (rows === 2 ? 26 : 32);
+      elements.push({
+        id: `sig-typed-${idx + 1}`,
+        blockId,
+        type: "text",
+        label: `Typed Signature ${idx + 1}: ${sig.name.trim()}`,
+        content: displaySigText,
+        x: alignedGraphicX,
+        y: yBase + Math.max(0, Math.round((imgH - typedSize * 1.15) / 2)),
+        width: imgW + 24 > blockW ? blockW : imgW + 24,
+        height: Math.max(26, imgH),
+        fontFamily: typedFont,
+        fontSize: typedSize,
+        minFontSize: 14,
+        autoFit: true,
+        fontWeight: "normal",
+        color: sig.typedColor || textColor,
+        letterSpacing: sig.typedLetterSpacing ?? 0.5,
+        rotation: sig.typedRotation ?? sig.rotation ?? 0,
+        opacity: sig.typedOpacity ?? sig.opacity ?? 1,
+        textAlign: align,
+        zIndex: zBase,
       });
     }
 
     if (sig.showLine !== false) {
+      const clampedLineW = Math.min(
+        blockW,
+        Math.max(70, sig.lineWidth ?? Math.round(blockW * 0.82))
+      );
+      const lineX =
+        align === "left"
+          ? blockX + 4
+          : align === "right"
+          ? blockX + blockW - clampedLineW - 4
+          : blockX + Math.round((blockW - clampedLineW) / 2);
+
       elements.push({
         id: `sig-line-${idx + 1}`,
+        blockId,
         type: "shape",
         label: `Signature Line ${idx + 1}`,
-        x: slotX + 10,
+        x: lineX,
         y: yLine,
-        width: w - 20,
-        height: 1.5,
-        fillColor: opts.accentColor,
-        opacity: 0.75,
-        zIndex: 10,
+        width: clampedLineW,
+        height: Math.max(0.5, Math.min(6, sig.lineThickness ?? 1.5)),
+        fillColor: sig.lineColor || opts.accentColor,
+        opacity: 0.78,
+        zIndex: zBase,
       });
     }
 
-    const roleText = sig.organization?.trim()
-      ? `${sig.designation.trim()}, ${sig.organization.trim()}`
-      : sig.designation.trim();
+    elements.push({
+      id: `sig-name-${idx + 1}`,
+      blockId,
+      type: "text",
+      label: `Signatory Name ${idx + 1}`,
+      content: sig.name.trim(),
+      x: blockX,
+      y: yLine + spacing,
+      width: blockW,
+      height: Math.round(nameSize * 1.45),
+      fontFamily: "Serif",
+      fontSize: nameSize,
+      minFontSize: 9,
+      autoFit: true,
+      fontWeight: sig.nameFontWeight || "bold",
+      color: textColor,
+      textAlign: align,
+      opacity: sig.opacity ?? 1,
+      zIndex: zBase,
+    });
 
-    elements.push(
-      {
-        id: `sig-name-${idx + 1}`,
-        type: "text",
-        label: `Signatory Name ${idx + 1}`,
-        content: sig.name.trim(),
-        x: slotX,
-        y: yLine + spacing,
-        width: w,
-        height: 20,
-        fontFamily: "Serif",
-        fontSize: nameSize,
-        fontWeight: "bold",
-        color: textColor,
-        textAlign: "center",
-        zIndex: 10,
-      },
-      {
+    if (sig.designation?.trim()) {
+      elements.push({
         id: `sig-desig-${idx + 1}`,
+        blockId,
         type: "text",
         label: `Signatory Role ${idx + 1}`,
-        content: roleText,
-        x: slotX,
-        y: yLine + spacing + Math.round(nameSize * 1.35),
-        width: w,
-        height: 20,
+        content: sig.designation.trim(),
+        x: blockX,
+        y: yLine + spacing + Math.round(nameSize * 1.4),
+        width: blockW,
+        height: Math.round(desigSize * 1.45),
         fontFamily: "Sans",
-        fontSize: Math.max(8.5, nameSize - 4),
+        fontSize: desigSize,
         fontWeight: "normal",
-        color: opts.mutedColor,
-        textAlign: "center",
-        zIndex: 10,
-      }
-    );
+        color: sig.color || opts.mutedColor,
+        textAlign: align,
+        opacity: sig.opacity ?? 1,
+        zIndex: zBase,
+      });
+    }
+
+    if (sig.organization?.trim()) {
+      elements.push({
+        id: `sig-org-${idx + 1}`,
+        blockId,
+        type: "text",
+        label: `Signatory Organization ${idx + 1}`,
+        content: sig.organization.trim(),
+        x: blockX,
+        y:
+          yLine +
+          spacing +
+          Math.round(nameSize * 1.4) +
+          (sig.designation?.trim() ? Math.round(desigSize * 1.35) : 0),
+        width: blockW,
+        height: Math.round(orgSize * 1.4),
+        fontFamily: "Sans",
+        fontSize: orgSize,
+        fontWeight: "normal",
+        color: sig.color || opts.mutedColor,
+        textAlign: align,
+        opacity: sig.opacity ?? 1,
+        zIndex: zBase,
+      });
+    }
   });
 
   return elements;
 }
 
 /**
- * Applies 1-6 signature blocks cleanly onto a cloned CertificateLayoutConfig,
- * shifting center date/credential metadata into the right footer panel when 2+ signatures
- * occupy the main signature row so zero overlap occurs.
+ * Applies 0-6 signature blocks cleanly onto a cloned CertificateLayoutConfig.
+ * Only shifts footer metadata (`issue-date`, `credential-id`, `verification-link`) to the right
+ * column when 2+ signatures or SINGLE_CENTER/SINGLE_RIGHT require the center bottom area.
  */
 export function applySignaturesToLayout(
   baseLayout: CertificateLayoutConfig,
   signatures: SignatureBlockInput[],
   canvasWidth: number,
-  canvasHeight: number
+  canvasHeight: number,
+  presetOverride?: SignatureLayoutPreset
 ): CertificateLayoutConfig {
-  const valid = signatures.filter((s) => s.name?.trim());
-  if (valid.length === 0) return baseLayout;
-
+  const valid = signatures.filter((s) => s.visible !== false && s.name?.trim());
   const cloned: CertificateLayoutConfig = JSON.parse(JSON.stringify(baseLayout));
-  const titleColor =
-    cloned.elements.find((e) => e.id === "signatory-name")?.color ||
-    (cloned.isDarkTheme ? "#F5F1E8" : "#111827");
-  const mutedColor =
-    cloned.elements.find((e) => e.id === "signatory-role")?.color ||
-    (cloned.isDarkTheme ? "#B7B8B2" : "#4B5563");
-  const accentColor = cloned.accentColor || "#9A6B21";
+  const preset = presetOverride || cloned.signaturePreset || "AUTO";
 
+  // Remove stale signature placeholders cleanly
   cloned.elements = cloned.elements.filter(
     (e) =>
       ![
@@ -741,25 +940,43 @@ export function applySignaturesToLayout(
       ].includes(e.id) && !e.id.startsWith("sig-")
   );
 
-  // When 2+ signatures are placed, shift issue-date / credential-id / verification-link
-  // cleanly into the right metadata stack above the QR code so nothing collides.
-  if (valid.length >= 2) {
+  if (valid.length === 0) return cloned;
+
+  const origNameEl = baseLayout.elements.find((e) => e.id === "signatory-name");
+  const origRoleEl = baseLayout.elements.find((e) => e.id === "signatory-role");
+  const titleColor = origNameEl?.color || (cloned.isDarkTheme ? "#F5F1E8" : "#111827");
+  const mutedColor = origRoleEl?.color || (cloned.isDarkTheme ? "#B7B8B2" : "#4B5563");
+  const accentColor = cloned.accentColor || "#9A6B21";
+
+  const hasRightCenterSig =
+    valid.length >= 2 ||
+    preset === "SINGLE_CENTER" ||
+    preset === "SINGLE_RIGHT" ||
+    valid.some((s) => (s.customPosition || s.x !== undefined) && (s.x ?? 0) > 250);
+
+  if (hasRightCenterSig) {
     const qrX = canvasWidth - 220;
     cloned.elements = cloned.elements.map((el) => {
+      if (preset === "SINGLE_RIGHT" && valid.length === 1) {
+        if (el.id === "issue-date") return { ...el, x: 72, y: canvasHeight - 170, width: 320, textAlign: "left" as const, fontSize: 12 };
+        if (el.id === "credential-id") return { ...el, x: 72, y: canvasHeight - 144, width: 340, textAlign: "left" as const, fontSize: 10.5 };
+        if (el.id === "verification-link") return { ...el, x: 72, y: canvasHeight - 118, width: 380, textAlign: "left" as const, fontSize: 9 };
+        return el;
+      }
       if (el.id === "issue-date") {
-        return { ...el, x: qrX - 30, y: canvasHeight - 280, width: 220, textAlign: "center" as const, fontSize: 11 };
+        return { ...el, x: qrX - 30, y: canvasHeight - 284, width: 220, textAlign: "center" as const, fontSize: 11 };
       }
       if (el.id === "credential-id") {
-        return { ...el, x: qrX - 35, y: canvasHeight - 258, width: 230, textAlign: "center" as const, fontSize: 9.5 };
+        return { ...el, x: qrX - 35, y: canvasHeight - 262, width: 230, textAlign: "center" as const, fontSize: 9.5 };
       }
       if (el.id === "verification-link") {
         return { ...el, x: qrX - 50, y: canvasHeight - 102, width: 240, textAlign: "center" as const, fontSize: 8 };
       }
       if (el.id === "qr-code") {
-        return { ...el, x: qrX + 24, y: canvasHeight - 228, width: 102, height: 102 };
+        return { ...el, x: qrX + 24, y: canvasHeight - 232, width: 102, height: 102 };
       }
       if (el.id === "verify-caption") {
-        return { ...el, x: qrX + 5, y: canvasHeight - 122, width: 140 };
+        return { ...el, x: qrX + 5, y: canvasHeight - 124, width: 140 };
       }
       return el;
     });
@@ -772,10 +989,133 @@ export function applySignaturesToLayout(
       titleColor,
       mutedColor,
       accentColor,
+      preset,
     })
   );
 
   return cloned;
+}
+
+export interface LayoutCollisionIssue {
+  id: string;
+  severity: "critical" | "warning";
+  elementA: string;
+  elementB?: string;
+  message: string;
+}
+
+const REQUIRED_VERIFY_IDS = new Set(["qr-code", "credential-id", "verification-link"]);
+const DECORATIVE_ELEMENT_IDS = new Set(["top-accent-band", "divider-line"]);
+
+export function detectLayoutCollisions(
+  layout: CertificateLayoutConfig,
+  canvasWidth: number,
+  canvasHeight: number
+): LayoutCollisionIssue[] {
+  const issues: LayoutCollisionIssue[] = [];
+  const safeMargin = 20;
+  const visible = (layout.elements || []).filter((el) => !el.hidden);
+
+  // 1. Printable safe margin & boundary checks
+  for (const el of visible) {
+    if (DECORATIVE_ELEMENT_IDS.has(el.id) || el.allowOverlap) continue;
+    const isCritical = REQUIRED_VERIFY_IDS.has(el.id) || el.id === "recipient-name";
+    if (
+      el.x < safeMargin ||
+      el.y < safeMargin ||
+      el.x + el.width > canvasWidth - safeMargin ||
+      el.y + el.height > canvasHeight - safeMargin
+    ) {
+      issues.push({
+        id: `oob-${el.id}`,
+        severity: isCritical ? "critical" : "warning",
+        elementA: el.label || el.id,
+        message: `${el.label || el.id} extends outside the printable safe zone (${safeMargin}px inset).`,
+      });
+    }
+  }
+
+  // 2. Pairwise bounding-box intersection checks (thin lines get zero pad so 1.5px rules never slip past checks)
+  for (let i = 0; i < visible.length; i++) {
+    const a = visible[i];
+    if (a.allowOverlap || DECORATIVE_ELEMENT_IDS.has(a.id)) continue;
+    for (let j = i + 1; j < visible.length; j++) {
+      const b = visible[j];
+      if (b.allowOverlap || DECORATIVE_ELEMENT_IDS.has(b.id)) continue;
+      if (a.blockId && b.blockId && a.blockId === b.blockId) continue;
+
+      const padX = Math.min(2, Math.floor(Math.min(a.width, b.width) / 4));
+      const padY = Math.min(2, Math.floor(Math.min(a.height, b.height) / 4));
+      const overlapX = a.x + padX < b.x + b.width - padX && a.x + a.width - padX > b.x + padX;
+      const overlapY = a.y + padY < b.y + b.height - padY && a.y + a.height - padY > b.y + padY;
+      if (overlapX && overlapY) {
+        const isCritical =
+          REQUIRED_VERIFY_IDS.has(a.id) || REQUIRED_VERIFY_IDS.has(b.id);
+        issues.push({
+          id: `overlap-${a.id}-${b.id}`,
+          severity: isCritical ? "critical" : "warning",
+          elementA: a.label || a.id,
+          elementB: b.label || b.id,
+          message: `"${a.label || a.id}" overlaps with "${b.label || b.id}".`,
+        });
+      }
+    }
+  }
+
+  return issues;
+}
+
+export function autoFixLayoutOverlaps(
+  layout: CertificateLayoutConfig,
+  canvasWidth: number,
+  canvasHeight: number
+): CertificateLayoutConfig {
+  const safeMargin = 28;
+  const fixed: CertificateLayoutConfig = JSON.parse(JSON.stringify(layout));
+
+  fixed.elements = fixed.elements.map((el) => {
+    if (DECORATIVE_ELEMENT_IDS.has(el.id)) return el;
+    const clampedW = Math.min(el.width, canvasWidth - safeMargin * 2);
+    const clampedH = Math.min(el.height, canvasHeight - safeMargin * 2);
+    let nextX = Math.max(safeMargin, Math.min(canvasWidth - clampedW - safeMargin, el.x));
+    let nextY = Math.max(safeMargin, Math.min(canvasHeight - clampedH - safeMargin, el.y));
+
+    // Guard full-width signature lines if found in legacy templates
+    if (el.id.startsWith("sig-line-") || el.id === "signature-line") {
+      return {
+        ...el,
+        width: Math.min(clampedW, 220),
+        x: Math.min(nextX, Math.max(safeMargin, 280)),
+        y: nextY,
+      };
+    }
+
+    return { ...el, width: clampedW, height: clampedH, x: nextX, y: nextY };
+  });
+
+  // Shift metadata right cleanly if any left/center signature overlaps verification-link/credential-id
+  const qrX = canvasWidth - 220;
+  const hasFooterOverlap = detectLayoutCollisions(fixed, canvasWidth, canvasHeight).some(
+    (issue) =>
+      issue.severity === "critical" &&
+      (issue.elementA.includes("Credential") ||
+        issue.elementA.includes("Verification") ||
+        issue.elementB?.includes("Verification") ||
+        issue.elementB?.includes("Credential"))
+  );
+
+  if (hasFooterOverlap) {
+    fixed.elements = fixed.elements.map((el) => {
+      if (el.id === "issue-date") return { ...el, x: qrX - 30, y: canvasHeight - 284, width: 220, textAlign: "center" as const, fontSize: 11 };
+      if (el.id === "credential-id") return { ...el, x: qrX - 35, y: canvasHeight - 262, width: 230, textAlign: "center" as const, fontSize: 9.5 };
+      if (el.id === "verification-link") return { ...el, x: qrX - 50, y: canvasHeight - 102, width: 240, textAlign: "center" as const, fontSize: 8 };
+      if (el.id === "qr-code") return { ...el, x: qrX + 24, y: canvasHeight - 232, width: 102, height: 102 };
+      if (el.id === "verify-caption") return { ...el, x: qrX + 5, y: canvasHeight - 124, width: 140 };
+      return el;
+    });
+  }
+
+  return fixed;
 }
 
 export const BUILT_IN_TEMPLATES: BuiltInTemplatePreset[] = [
@@ -1101,6 +1441,86 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplatePreset[] = [
         mutedColor: "#52525B",
         surfaceTint: "#D8B77A",
         isDarkTheme: false,
+      }),
+    },
+  },
+  {
+    id: "tpl-coordinator-recognition",
+    name: "Coordinator Recognition",
+    description: "Structured organizing committee & student coordinator leadership credential.",
+    category: "Coordinator Certificate",
+    orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
+    width: 1123,
+    height: 794,
+    layout: {
+      backgroundColor: "#FAFBF9",
+      borderColor: "#3F6212",
+      borderWidth: 6,
+      innerBorderColor: "#D8B77A",
+      accentColor: "#4D7C0F",
+      isDarkTheme: false,
+      elements: createStandardElements({
+        titleColor: "#1A2E05",
+        bodyColor: "#365314",
+        nameColor: "#3F6212",
+        accentColor: "#4D7C0F",
+        mutedColor: "#4B5563",
+        surfaceTint: "#4D7C0F",
+        isDarkTheme: false,
+      }),
+    },
+  },
+  {
+    id: "tpl-mentor-recognition",
+    name: "Mentor Recognition",
+    description: "Refined slate-and-amber recognition sheet honoring hackathon mentors and technical guides.",
+    category: "Mentor Certificate",
+    orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
+    width: 1123,
+    height: 794,
+    layout: {
+      backgroundColor: "#FFFFFF",
+      borderColor: "#1E293B",
+      borderWidth: 6,
+      innerBorderColor: "#F59E0B",
+      accentColor: "#B45309",
+      isDarkTheme: false,
+      elements: createStandardElements({
+        titleColor: "#0F172A",
+        bodyColor: "#334155",
+        nameColor: "#78350F",
+        accentColor: "#B45309",
+        mutedColor: "#475569",
+        surfaceTint: "#1E293B",
+        isDarkTheme: false,
+      }),
+    },
+  },
+  {
+    id: "tpl-judge-recognition",
+    name: "Judge Panel Honor",
+    description: "Executive dark obsidian & brushed champagne appreciation design for jury panelists.",
+    category: "Judge Certificate",
+    orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
+    width: 1123,
+    height: 794,
+    layout: {
+      backgroundColor: "#0C1010",
+      borderColor: "#D8B77A",
+      borderWidth: 7,
+      innerBorderColor: "#334155",
+      accentColor: "#D8B77A",
+      isDarkTheme: true,
+      elements: createStandardElements({
+        titleColor: "#F5F1E8",
+        bodyColor: "#E2E8F0",
+        nameColor: "#D8B77A",
+        accentColor: "#D8B77A",
+        mutedColor: "#A9AAA5",
+        isDarkTheme: true,
       }),
     },
   },

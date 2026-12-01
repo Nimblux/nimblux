@@ -83,6 +83,10 @@ export async function GET(req: NextRequest) {
       where.deadline = { gte: now, lte: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000) };
     } else if (deadline === "open") {
       where.deadline = { gte: now };
+    } else if (deadline === "closed") {
+      where.deadline = { lt: now };
+    } else if (deadline !== "all" && searchParams.get("includeExpired") !== "true" && !searchParams.get("ids")) {
+      where.deadline = { gte: now };
     }
 
     if (featured === "true") {

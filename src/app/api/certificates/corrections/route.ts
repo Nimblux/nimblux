@@ -96,3 +96,57 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Failed to submit correction request" }, { status: 500 });
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await requireAuth();
+    const { requestId, status, reviewNote } = await req.json().catch(() => ({}));
+
+    if (!requestId || !["APPROVED", "REJECTED"].includes(status)) {
+      return NextResponse.json(
+        { error: "requestId and status ('APPROVED' or 'REJECTED') are required." },
+        { status: 400 }
+      );
+    }
+
+    const reqRow = await prisma.certificateCorrectionRequest.findUnique({
+      where: { id: requestId },
+      include: {
+        certificate: { select: { id: true, credentialId: true, issuedBy: true } },
+      },
+    });
+
+    if (!reqRow) {
+      return NextResponse.json({ error: "Correction request not found." }, { status: 404 });
+    }
+
+    if (user.role !== "ADMIN" && reqRow.certificate.issuedBy !== user.id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const updated = await prisma.certificateCorrectionRequest.update({
+      where: { id: reqRow.id },
+      data: {
+        status,
+        reviewedBy: user.id,
+      },
+    });
+
+    await prisma.notification
+      .create({
+        data: {
+          userId: reqRow.requestedBy,
+          title: `Correction Request ${status}`,
+          message: `Your correction request for credential ${reqRow.certificate.credentialId} was ${status.toLowerCase()}.${reviewNote ? ` Note: ${reviewNote}` : ""}`,
+          type: "SYSTEM",
+          link: `/certificates/verify/${reqRow.certificate.credentialId}`,
+        },
+      })
+      .catch(() => {});
+
+    return NextResponse.json({ success: true, request: updated });
+  } catch (error: any) {
+    if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Failed to review correction request" }, { status: 500 });
+  }
+}

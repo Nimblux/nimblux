@@ -140,9 +140,19 @@ export default async function CertificateVerifyDetailPage({ params }: PageProps)
 
       if (legacyOpp) {
         const legacyRejected = legacyOpp.opportunity?.status === "REJECTED";
+        const legacyOppApproved =
+          !legacyOpp.opportunity ||
+          ["APPROVED", "PUBLISHED", "COMPLETED"].includes(legacyOpp.opportunity.status);
+        const isLegacyValid =
+          !legacyRejected && legacyOppApproved && Boolean(legacyOpp.recipientName?.trim());
+        const legacyStatus = legacyRejected
+          ? "REVOKED"
+          : isLegacyValid
+          ? "VALID"
+          : "UNVERIFIED_LEGACY";
         initialResult = {
-          valid: !legacyRejected,
-          status: legacyRejected ? "REVOKED" : "VALID",
+          valid: isLegacyValid,
+          status: legacyStatus,
           verifiedAt,
           certificate: {
             credentialId: legacyOpp.certificateCode,

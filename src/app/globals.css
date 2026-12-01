@@ -108,6 +108,64 @@ body {
   display: none;
 }
 
+/* Handwritten Signature Fonts (self-hosted OFL/Apache TTFs shared with pdf-lib for 1:1 parity) */
+@font-face {
+  font-family: "SigGreatVibes";
+  src: url("/fonts/signatures/GreatVibes-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SigSacramento";
+  src: url("/fonts/signatures/Sacramento-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SigPacifico";
+  src: url("/fonts/signatures/Pacifico-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SigAllura";
+  src: url("/fonts/signatures/Allura-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SigAlexBrush";
+  src: url("/fonts/signatures/AlexBrush-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SigSatisfy";
+  src: url("/fonts/signatures/Satisfy-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SigParisienne";
+  src: url("/fonts/signatures/Parisienne-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SigPinyonScript";
+  src: url("/fonts/signatures/PinyonScript-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {

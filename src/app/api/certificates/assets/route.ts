@@ -26,10 +26,15 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const typeFilter = searchParams.get("type");
     const includeInactive = searchParams.get("includeInactive") === "true" && user.role === "ADMIN";
+    const includeArchived = searchParams.get("includeArchived") === "true";
+    const searchQ = searchParams.get("search")?.trim().toLowerCase() || "";
 
     const where: any = {};
     if (!includeInactive) {
       where.isActive = true;
+    }
+    if (!includeArchived) {
+      where.isArchived = false;
     }
 
     if (user.role !== "ADMIN") {
@@ -60,8 +65,15 @@ export async function GET(req: NextRequest) {
     // Strict post-filter on allowedOrganizerIds exact match & refresh signed URLs for authenticated Cloudinary assets
     const assets = rows
       .filter((a) => {
+        if (searchQ) {
+          const hay = [a.name, a.signatoryName, a.signatoryDesignation, a.signatoryOrg, a.id]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
         if (user.role === "ADMIN" || a.uploadedBy === user.id) return true;
-        if (!a.isActive) return false;
+        if (!a.isActive || a.isArchived) return false;
         if (a.visibility === "PUBLIC") return true;
         if (a.visibility === "AUTHORIZED_ORGANIZERS") {
           return parseOrganizerIds(a.allowedOrganizerIds).includes(user.id);
@@ -123,17 +135,20 @@ export async function POST(req: NextRequest) {
       data: {
         name: d.name,
         type: d.type,
-        url: d.url,
+        url: d.url || "",
         publicId: d.publicId || null,
         width: d.width || null,
         height: d.height || null,
         format: d.format || null,
+        signatureMode: d.signatureMode || "UPLOAD",
+        typedConfig: d.typedConfig || null,
         signatoryName: d.signatoryName || null,
         signatoryDesignation: d.signatoryDesignation || null,
         signatoryOrg: d.signatoryOrg || user.organizationName || null,
         visibility,
         isProtected,
         isActive: d.isActive !== false,
+        isArchived: Boolean(d.isArchived),
         allowedOrganizerIds: allowedIds,
         uploadedBy: user.id,
       },

@@ -56,9 +56,11 @@ export async function POST(req: NextRequest) {
       signatoryDesignation,
       signatorySignatureUrl,
       signatures,
+      signaturePreset = null,
       customMessage,
       publicVisibility = true,
       sendEmail = true,
+      attachPdf = false,
       sourceMode = "MANUAL",
       recipients: rawRecipients = [],
       chunked = true,
@@ -202,9 +204,11 @@ export async function POST(req: NextRequest) {
       signatoryDesignation,
       signatorySignatureUrl,
       signatures,
+      signaturePreset,
       customMessage,
       publicVisibility,
       sendEmail,
+      attachPdf,
       recipients: resolvedRecipients,
     };
 
@@ -264,10 +268,12 @@ export async function POST(req: NextRequest) {
           signatoryDesignation,
           signatorySignatureUrl,
           signatures,
+          signaturePreset,
           customMessage,
           customFields: validRow.data.customFields,
           publicVisibility,
           sendEmail,
+          attachPdf,
           batchId: batch.id,
         });
         issued.push(cert);

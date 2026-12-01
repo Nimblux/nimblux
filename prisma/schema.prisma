@@ -1071,12 +1071,16 @@ model CertificateAsset {
   width                Int?
   height               Int?
   format               String?
+  signatureMode        String   @default("UPLOAD") // "UPLOAD" | "DRAW" | "TYPE" | "TEXT_ONLY"
+  typedConfig          String?  @db.Text // JSON configuration for handwritten typed signatures
   signatoryName        String?
   signatoryDesignation String?
   signatoryOrg         String?
   visibility           String   @default("PRIVATE") // "PUBLIC" | "AUTHORIZED_ORGANIZERS" | "ADMIN_ONLY" | "PRIVATE"
   isProtected          Boolean  @default(false) // Protect handwritten signatures & official seals
   isActive             Boolean  @default(true)
+  isArchived           Boolean  @default(false)
+  duplicatedFromId     String?
   version              Int      @default(1)
   allowedOrganizerIds  String?  @db.Text // JSON array of user IDs authorized to use this asset
   uploadedBy           String

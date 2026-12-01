@@ -91,10 +91,12 @@ export async function POST(
             signatoryDesignation: config.signatoryDesignation,
             signatorySignatureUrl: config.signatorySignatureUrl,
             signatures: config.signatures,
+            signaturePreset: config.signaturePreset,
             customMessage: config.customMessage,
             customFields: validRow.data.customFields,
             publicVisibility: config.publicVisibility,
             sendEmail: config.sendEmail,
+            attachPdf: config.attachPdf,
             batchId: batch.id,
           });
           retriedSuccess++;
@@ -176,10 +178,12 @@ export async function POST(
           signatoryDesignation: config.signatoryDesignation,
           signatorySignatureUrl: config.signatorySignatureUrl,
           signatures: config.signatures,
+          signaturePreset: config.signaturePreset,
           customMessage: config.customMessage,
           customFields: validRow.data.customFields,
           publicVisibility: config.publicVisibility,
           sendEmail: config.sendEmail,
+          attachPdf: config.attachPdf,
           batchId: batch.id,
         });
         chunkSuccess++;

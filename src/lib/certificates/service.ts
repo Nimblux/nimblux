@@ -5,13 +5,15 @@ import {
   BUILT_IN_TEMPLATES,
   buildCategoryBodyStatement,
   CertificateLayoutConfig,
+  detectLayoutCollisions,
   formatIssuerHeader,
   formatTeamAndCollegeMetadata,
   PlaceholderValues,
   resolvePageDimensions,
   SignatureBlockInput,
+  SignatureLayoutPreset,
 } from "./constants";
-import { generateCertificatePdf } from "./pdf";
+import { generateCertificatePdf, validateSignatureImageLoadable } from "./pdf";
 import { generateCredentialId } from "@/lib/security";
 import { sendCertificateIssuedEmail } from "@/lib/email";
 import { isCloudinaryConfigured, uploadRawAsset } from "@/lib/cloudinary";
@@ -371,11 +373,13 @@ export async function issueSingleCertificate(params: {
   signatoryDesignation?: string | null;
   signatorySignatureUrl?: string | null;
   signatures?: SignatureBlockInput[] | null;
+  signaturePreset?: SignatureLayoutPreset | null;
   customMessage?: string | null;
   customFields?: Record<string, string>;
   expiresAt?: Date | null;
   publicVisibility?: boolean;
   sendEmail?: boolean;
+  attachPdf?: boolean;
   allowDuplicate?: boolean;
   batchId?: string | null;
   previousCertificateId?: string | null;
@@ -493,23 +497,67 @@ export async function issueSingleCertificate(params: {
     if (logoEl) logoEl.src = params.organizationLogo;
   }
 
-  // Support 1..6 signature blocks cleanly when passed explicitly
-  const activeSignatures = (sigAuth.resolvedSignatures || params.signatures || []).filter((s) =>
-    s.name?.trim()
+  // Support 0..6 signature blocks cleanly when passed explicitly
+  const activeSignatures = (sigAuth.resolvedSignatures || params.signatures || []).filter(
+    (s) => s.visible !== false && s.name?.trim()
   );
-  if (
-    activeSignatures.length > 1 ||
-    (activeSignatures.length === 1 &&
-      (activeSignatures[0].imageUrl ||
-        activeSignatures[0].organization ||
-        activeSignatures[0].showLine === false))
-  ) {
+
+  // Pre-validate every required uploaded/drawn signature image so missing assets fail fast before DB write
+  for (const sig of activeSignatures) {
+    if ((sig.mode === "UPLOAD" || sig.mode === "DRAW" || (!sig.mode && sig.imageUrl)) && sig.imageUrl) {
+      const ok = await validateSignatureImageLoadable(sig.imageUrl);
+      if (!ok) {
+        throw new Error(
+          `SIGNATURE_LOAD_ERROR: Failed to load signature asset for "${sig.name}". Please re-upload or select a valid signature.`
+        );
+      }
+    }
+  }
+
+  if (Array.isArray(params.signatures)) {
     snapshotLayout = applySignaturesToLayout(
       snapshotLayout,
       activeSignatures,
       dims.canvasWidth,
-      dims.canvasHeight
+      dims.canvasHeight,
+      params.signaturePreset || undefined
     );
+  } else if (
+    activeSignatures.length > 0 ||
+    params.signatorySignatureUrl
+  ) {
+    const fallbackSig: SignatureBlockInput[] =
+      activeSignatures.length > 0
+        ? activeSignatures
+        : params.signatoryName
+        ? [
+            {
+              name: params.signatoryName,
+              designation: params.signatoryDesignation || "Authorized Signatory",
+              imageUrl: params.signatorySignatureUrl || "",
+              mode: params.signatorySignatureUrl ? "UPLOAD" : "TEXT_ONLY",
+            },
+          ]
+        : [];
+    if (fallbackSig.length > 0) {
+      snapshotLayout = applySignaturesToLayout(
+        snapshotLayout,
+        fallbackSig,
+        dims.canvasWidth,
+        dims.canvasHeight,
+        params.signaturePreset || undefined
+      );
+    }
+  }
+
+  // Enforce layout collision guard on critical verification elements (QR code, Credential ID, Verify URL)
+  const criticalCollisions = detectLayoutCollisions(
+    snapshotLayout,
+    dims.canvasWidth,
+    dims.canvasHeight
+  ).filter((issue) => issue.severity === "critical");
+  if (criticalCollisions.length > 0) {
+    throw new Error(`LAYOUT_COLLISION_ERROR: ${criticalCollisions[0].message}`);
   }
 
   const snapshotBackground =
@@ -633,6 +681,7 @@ export async function issueSingleCertificate(params: {
       verifyUrl,
       downloadUrl: fallbackDownloadUrl,
       organizationName: created.organizationName,
+      pdfBuffer: params.attachPdf ? buffer : undefined,
     });
 
     await prisma.issuedCertificate.update({
