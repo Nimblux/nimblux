@@ -6,55 +6,63 @@ import {
   resolvePlaceholders,
 } from "@/lib/certificates/constants";
 import { generateCertificatePdf, generateQrCodeDataUrl } from "@/lib/certificates/pdf";
+import { buildPlaceholderValues } from "@/lib/certificates/service";
 import {
   albumCreateSchema,
   isValidGalleryImageSignature,
 } from "@/lib/gallery/validation";
 
 describe("Certificates Engine & Gallery Validation", () => {
-  it("provides all 8 built-in templates and 15 certificate categories", () => {
-    expect(BUILT_IN_TEMPLATES.length).toBe(8);
+  it("provides 12 built-in templates, 15 categories, and all placeholders", () => {
+    expect(BUILT_IN_TEMPLATES.length).toBe(12);
+    expect(BUILT_IN_TEMPLATES[0].layout.isDarkTheme).toBe(false);
     expect(CERTIFICATE_CATEGORIES.length).toBe(15);
     expect(CERTIFICATE_PLACEHOLDERS).toContain("{{recipient_name}}");
+    expect(CERTIFICATE_PLACEHOLDERS).toContain("{{body_statement}}");
+    expect(CERTIFICATE_PLACEHOLDERS).toContain("{{metadata_line}}");
     expect(CERTIFICATE_PLACEHOLDERS).toContain("{{credential_id}}");
     expect(CERTIFICATE_PLACEHOLDERS).toContain("{{qr_code}}");
   });
 
-  it("resolves dynamic placeholders cleanly", () => {
-    const text = "Awarded to {{recipient_name}} for {{event_name}} (ID: {{credential_id}})";
+  it("resolves dynamic placeholders cleanly without undefined or null leakage", () => {
+    const text = "Awarded to {{recipient_name}} for {{event_name}} (ID: {{credential_id}}) {{missing}}";
     const resolved = resolvePlaceholders(text, {
       recipient_name: "Ananya Rao",
       event_name: "ORVIX 2026",
       credential_id: "NMX-2026-ABCDEF123456",
     });
-    expect(resolved).toBe("Awarded to Ananya Rao for ORVIX 2026 (ID: NMX-2026-ABCDEF123456)");
+    expect(resolved).toBe("Awarded to Ananya Rao for ORVIX 2026 (ID: NMX-2026-ABCDEF123456) ");
   });
 
-  it("generates a valid PDF with embedded QR code and SHA-256 hash", async () => {
+  it("generates a valid PDF with embedded QR code, fonts, logo, and SHA-256 hash", async () => {
     const qrDataUrl = await generateQrCodeDataUrl("https://www.nimblux.xyz/certificates/verify/NMX-2026-TEST0001");
     expect(qrDataUrl.startsWith("data:image/png;base64,")).toBe(true);
+
+    const values = buildPlaceholderValues({
+      credentialId: "NMX-2026-TEST0001",
+      recipientName: "Dev Kumar",
+      eventName: "Innovathon 2026",
+      certificateTitle: "Certificate of Participation",
+      category: "Certificate of Participation",
+      organizationName: "NIMBLUX",
+      achievement: "Participant",
+      teamName: "Dominator",
+      collegeName: "FET Agra College",
+      issueDate: new Date("2026-12-01T00:00:00.000Z"),
+      signatoryName: "NIMBLUX Director",
+      signatoryDesignation: "Program Organizer",
+    });
 
     const { buffer, documentHash } = await generateCertificatePdf({
       layout: BUILT_IN_TEMPLATES[0].layout,
       canvasWidth: 1123,
       canvasHeight: 794,
       orientation: "LANDSCAPE",
-      values: {
-        recipient_name: "Test Recipient",
-        event_name: "Innovathon 2026",
-        certificate_title: "Winner Certificate",
-        achievement: "1st Place",
-        organization_name: "NIMBLUX",
-        issue_date: "Dec 1, 2026",
-        credential_id: "NMX-2026-TEST0001",
-        verification_url: "https://www.nimblux.xyz/certificates/verify/NMX-2026-TEST0001",
-        signatory_name: "Director",
-        signatory_designation: "NIMBLUX",
-      },
+      values,
     });
 
     expect(buffer.subarray(0, 5).toString("ascii")).toBe("%PDF-");
-    expect(buffer.length).toBeGreaterThan(2000);
+    expect(buffer.length).toBeGreaterThan(5000);
     expect(documentHash).toHaveLength(64);
   });
 

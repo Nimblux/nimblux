@@ -71,10 +71,10 @@ describe("SEO & Structured Data", () => {
 });
 
 describe("Certificate Ecosystem Constants & Placeholder Builder", () => {
-  it("provides 15 categories, 17 placeholders, and 8 built-in templates", () => {
+  it("provides 15 categories, 20 placeholders, and 12 built-in templates", () => {
     expect(CERTIFICATE_CATEGORIES).toHaveLength(15);
-    expect(CERTIFICATE_PLACEHOLDERS).toHaveLength(17);
-    expect(BUILT_IN_TEMPLATES).toHaveLength(8);
+    expect(CERTIFICATE_PLACEHOLDERS).toHaveLength(20);
+    expect(BUILT_IN_TEMPLATES).toHaveLength(12);
   });
 
   it("builds complete placeholder maps including verification URL and signatory fallbacks", () => {
