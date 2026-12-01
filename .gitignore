@@ -18,3 +18,6 @@ student_cookie.txt
 Thumbs.db
 node_modules
 tsconfig.tsbuildinfo
+
+.vercel
+.env*
