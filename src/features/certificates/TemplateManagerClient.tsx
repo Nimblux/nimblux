@@ -2,19 +2,35 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   Plus,
   Copy,
   Edit3,
   CheckCircle2,
   XCircle,
-  Sparkles,
   ArrowLeft,
   Archive,
 } from "lucide-react";
-import { BUILT_IN_TEMPLATES, CertificateLayoutConfig } from "@/lib/certificates/constants";
+import {
+  BUILT_IN_TEMPLATES,
+  CERTIFICATE_CATEGORIES,
+  CertificateLayoutConfig,
+  PagePresetKey,
+} from "@/lib/certificates/constants";
 import CertificatePreviewCanvas from "@/components/certificates/CertificatePreviewCanvas";
-import CertificateEditor from "@/components/certificates/CertificateEditor";
+
+const CertificateEditor = dynamic(
+  () => import("@/components/certificates/CertificateEditor"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="p-12 text-center text-xs font-mono text-[#A9AAA5]">
+        Loading Canva-style Certificate Studio...
+      </div>
+    ),
+  }
+);
 
 interface TemplateRow {
   id: string;
@@ -27,6 +43,7 @@ interface TemplateRow {
   width: number;
   height: number;
   orientation: "LANDSCAPE" | "PORTRAIT";
+  pagePreset?: PagePresetKey;
   visibility: "PUBLIC" | "APPROVED_ORGANIZERS" | "PRIVATE";
   approvalStatus: string;
   version: number;
@@ -39,12 +56,16 @@ const PREVIEW_SAMPLE = {
   recipient_name: "Priya Verma",
   event_name: "NIMBLUX Hackfest 2026",
   certificate_title: "Certificate of Excellence",
+  body_statement:
+    "This certificate is awarded to Priya Verma in recognition of Top Finalist in Cloud & AI in NIMBLUX Hackfest 2026.",
   achievement: "Top Finalist in Cloud & AI",
   team_name: "Team Nova",
   rank: "Rank #1",
   college_name: "NIT Trichy",
+  metadata_line: "Rank #1   •   Team Nova   •   Institution: NIT Trichy",
   organization_name: "NIMBLUX",
   organizer_name: "NIMBLUX",
+  issuer_header: "NIMBLUX  •  OFFICIAL VERIFIED CREDENTIAL",
   event_date: "Dec 1, 2026",
   issue_date: "Dec 2, 2026",
   credential_id: "NMX-2026-SAMPLE123456",
@@ -64,6 +85,8 @@ export default function TemplateManagerClient({
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingTemplate, setEditingTemplate] = useState<any | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -153,6 +176,12 @@ export default function TemplateManagerClient({
     );
   }
 
+  const filteredTemplates = templates.filter((t) => {
+    if (categoryFilter !== "ALL" && t.category !== categoryFilter) return false;
+    if (statusFilter !== "ALL" && t.approvalStatus !== statusFilter) return false;
+    return true;
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -166,7 +195,7 @@ export default function TemplateManagerClient({
           </Link>
           <h1 className="text-2xl font-bold text-[#F5F1E8]">Certificate Template Library & Editor</h1>
           <p className="text-xs text-[#A9AAA5] mt-1">
-            Customize built-in designs or upload your own PNG, JPG, PDF, or sanitized SVG certificate layout.
+            Customize 12+ print-ready designs or upload your own PNG, JPG, PDF, or sanitized SVG certificate layout.
           </p>
         </div>
 
@@ -178,6 +207,33 @@ export default function TemplateManagerClient({
           <Plus className="w-4 h-4" />
           <span>Create Custom Template</span>
         </button>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          className="px-3 py-1.5 rounded-xl bg-[#111615] border border-white/[0.08] text-xs text-[#F5F1E8]"
+        >
+          <option value="ALL">All Categories ({templates.length})</option>
+          {CERTIFICATE_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="px-3 py-1.5 rounded-xl bg-[#111615] border border-white/[0.08] text-xs text-[#F5F1E8]"
+        >
+          <option value="ALL">All Statuses</option>
+          <option value="APPROVED">Approved</option>
+          <option value="PENDING">Pending Approval</option>
+          <option value="DRAFT">Draft</option>
+        </select>
       </div>
 
       {message && (
@@ -195,7 +251,7 @@ export default function TemplateManagerClient({
         <div className="py-16 text-center text-xs text-[#A9AAA5]">Loading template library...</div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {templates.map((tpl) => {
+          {filteredTemplates.map((tpl) => {
             let parsedLayout: CertificateLayoutConfig = BUILT_IN_TEMPLATES[0].layout;
             try {
               parsedLayout = JSON.parse(tpl.layoutConfiguration);
@@ -227,7 +283,9 @@ export default function TemplateManagerClient({
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-[#7E807B] mt-0.5">{tpl.category}</p>
+                      <p className="text-[11px] text-[#7E807B] mt-0.5">
+                        {tpl.category} • v{tpl.version}
+                      </p>
                     </div>
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-mono ${
@@ -266,6 +324,7 @@ export default function TemplateManagerClient({
                               description: tpl.description,
                               category: tpl.category,
                               orientation: tpl.orientation,
+                              pagePreset: tpl.pagePreset,
                               width: tpl.width,
                               height: tpl.height,
                               backgroundAsset: tpl.backgroundAsset,

@@ -4,8 +4,10 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import CertificatePreviewCanvas from "@/components/certificates/CertificatePreviewCanvas";
-import { BUILT_IN_TEMPLATES, CertificateLayoutConfig } from "@/lib/certificates/constants";
-import { buildPlaceholderValues } from "@/lib/certificates/service";
+import {
+  buildPlaceholderValues,
+  resolveIssuedCertificateLayout,
+} from "@/lib/certificates/service";
 import { ArrowLeft, Download, ExternalLink, ShieldCheck } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 
@@ -26,19 +28,18 @@ export default async function StudentCertificateDetailPage({
 
   if (!cert) notFound();
 
+  const isVerifiedRecipientEmail =
+    Boolean(user.emailVerified) &&
+    cert.recipientEmail.toLowerCase() === user.email.toLowerCase();
+
   const isOwner =
     user.role === "ADMIN" ||
     cert.recipientId === user.id ||
-    cert.recipientEmail.toLowerCase() === user.email.toLowerCase();
+    isVerifiedRecipientEmail;
 
   if (!isOwner) notFound();
 
-  let layout: CertificateLayoutConfig = BUILT_IN_TEMPLATES[0].layout;
-  if (cert.template?.layoutConfiguration) {
-    try {
-      layout = JSON.parse(cert.template.layoutConfiguration);
-    } catch {}
-  }
+  const renderSpec = resolveIssuedCertificateLayout(cert);
 
   let customFields: Record<string, string> = {};
   if (cert.customFields) {
@@ -52,11 +53,14 @@ export default async function StudentCertificateDetailPage({
     recipientName: cert.recipientName,
     eventName: cert.eventName,
     certificateTitle: cert.certificateTitle,
+    category: cert.category,
     organizationName: cert.organizationName,
+    organizationLogo: cert.organizationLogoSnapshot || customFields.organization_logo || null,
     achievement: cert.achievement,
     teamName: cert.teamName,
     rank: cert.rank,
     collegeName: cert.collegeName,
+    participantRole: cert.participantRole,
     issueDate: cert.issueDate,
     customFields,
   });
@@ -103,10 +107,10 @@ export default async function StudentCertificateDetailPage({
         </div>
 
         <CertificatePreviewCanvas
-          layout={layout}
-          width={cert.template?.width || 1123}
-          height={cert.template?.height || 794}
-          backgroundAsset={cert.template?.backgroundAsset}
+          layout={renderSpec.layout}
+          width={renderSpec.width}
+          height={renderSpec.height}
+          backgroundAsset={renderSpec.backgroundAsset}
           values={values}
         />
       </div>

@@ -28,7 +28,6 @@ export async function GET(req: NextRequest) {
         where.approvalStatus = statusFilter.toUpperCase();
       }
     } else {
-      // Organizers only see approved public/organizer templates + their own templates
       where.OR = [
         {
           approvalStatus: "APPROVED",
@@ -100,6 +99,7 @@ export async function POST(req: NextRequest) {
         width: data.width,
         height: data.height,
         orientation: data.orientation,
+        pagePreset: data.pagePreset,
         createdBy: user.id,
         organizationId: user.id,
         visibility,

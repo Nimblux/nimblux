@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Undo2,
   Redo2,
@@ -19,6 +19,14 @@ import {
   ArrowUp,
   ArrowDown,
   Upload,
+  Copy,
+  Lock,
+  Unlock,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  RotateCw,
+  FolderOpen,
 } from "lucide-react";
 import {
   BUILT_IN_TEMPLATES,
@@ -26,6 +34,9 @@ import {
   CERTIFICATE_PLACEHOLDERS,
   CertificateElement,
   CertificateLayoutConfig,
+  PAGE_PRESETS,
+  PagePresetKey,
+  resolvePageDimensions,
 } from "@/lib/certificates/constants";
 import CertificatePreviewCanvas from "./CertificatePreviewCanvas";
 
@@ -35,6 +46,7 @@ interface EditableTemplate {
   description?: string | null;
   category: string;
   orientation: "LANDSCAPE" | "PORTRAIT";
+  pagePreset?: PagePresetKey;
   width: number;
   height: number;
   backgroundAsset?: string | null;
@@ -52,6 +64,7 @@ interface CertificateEditorProps {
     description?: string;
     category: string;
     orientation: "LANDSCAPE" | "PORTRAIT";
+    pagePreset: PagePresetKey;
     width: number;
     height: number;
     backgroundAsset?: string | null;
@@ -66,19 +79,23 @@ const SAMPLE_PREVIEW_VALUES = {
   recipient_name: "Aarav Sharma",
   event_name: "NIMBLUX Innovathon 2026",
   certificate_title: "Certificate of Excellence",
+  body_statement:
+    "This certificate is awarded to Aarav Sharma in recognition of securing 1st Place Winner in AI & Developer Tools in NIMBLUX Innovathon 2026.",
   achievement: "1st Place Winner in AI & Developer Tools",
   team_name: "Team Quantum",
   rank: "Rank #1",
   college_name: "IIT Delhi",
+  metadata_line: "Rank #1   •   Team Quantum   •   Institution: IIT Delhi",
   organization_name: "NIMBLUX",
   organizer_name: "NIMBLUX",
+  issuer_header: "NIMBLUX  •  OFFICIAL VERIFIED CREDENTIAL",
   event_date: "Dec 1, 2026",
   issue_date: "Dec 2, 2026",
   credential_id: "NMX-2026-A8F29C1D4E7B",
   verification_url: "https://www.nimblux.xyz/certificates/verify/NMX-2026-A8F29C1D4E7B",
   qr_code: "https://www.nimblux.xyz/certificates/verify/NMX-2026-A8F29C1D4E7B",
-  signatory_name: "NIMBLUX Program Lead",
-  signatory_designation: "Director of Engineering",
+  signatory_name: "Dr. R. Krishnan",
+  signatory_designation: "Program Director",
   custom_message: "Recognized for exceptional engineering execution.",
 };
 
@@ -93,6 +110,9 @@ export default function CertificateEditor({
   const [name, setName] = useState(initialTemplate?.name || "Custom Certificate Template");
   const [description, setDescription] = useState(initialTemplate?.description || "");
   const [category, setCategory] = useState(initialTemplate?.category || CERTIFICATE_CATEGORIES[0]);
+  const [pagePreset, setPagePreset] = useState<PagePresetKey>(
+    initialTemplate?.pagePreset || "A4_LANDSCAPE"
+  );
   const [orientation, setOrientation] = useState<"LANDSCAPE" | "PORTRAIT">(
     initialTemplate?.orientation || "LANDSCAPE"
   );
@@ -113,11 +133,16 @@ export default function CertificateEditor({
   ]);
   const [historyIdx, setHistoryIdx] = useState(0);
 
-  const [selectedId, setSelectedId] = useState<string | null>(
-    layout.elements[0]?.id || null
+  const [selectedIds, setSelectedIds] = useState<string[]>(
+    layout.elements[0]?.id ? [layout.elements[0].id] : []
   );
-  const [zoom, setZoom] = useState(0.75);
+  const [leftTab, setLeftTab] = useState<"elements" | "assets">("elements");
+  const [assets, setAssets] = useState<any[]>([]);
+  const [assetFilter, setAssetFilter] = useState("ALL");
+  const [customFieldName, setCustomFieldName] = useState("");
+  const [zoom, setZoom] = useState(0.72);
   const [showGrid, setShowGrid] = useState(true);
+  const [snapGuides, setSnapGuides] = useState<{ xCenter?: boolean; yCenter?: boolean }>({});
   const [previewMode, setPreviewMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingAsset, setUploadingAsset] = useState(false);
@@ -133,31 +158,131 @@ export default function CertificateEditor({
     origH: number;
   } | null>(null);
 
-  const commitLayout = (next: CertificateLayoutConfig) => {
-    const trimmed = history.slice(0, historyIdx + 1);
-    const nextHistory = [...trimmed, next].slice(-30);
-    setLayout(next);
-    setHistory(nextHistory);
-    setHistoryIdx(nextHistory.length - 1);
-  };
+  const primaryId = selectedIds[0] || null;
+  const selectedElement = layout.elements.find((el) => el.id === primaryId) || null;
 
-  const handleUndo = () => {
+  const commitLayout = useCallback(
+    (next: CertificateLayoutConfig) => {
+      setHistory((prevHistory) => {
+        const trimmed = prevHistory.slice(0, historyIdx + 1);
+        const nextHistory = [...trimmed, next].slice(-35);
+        setHistoryIdx(nextHistory.length - 1);
+        return nextHistory;
+      });
+      setLayout(next);
+    },
+    [historyIdx]
+  );
+
+  const handleUndo = useCallback(() => {
     if (historyIdx > 0) {
       const nextIdx = historyIdx - 1;
       setHistoryIdx(nextIdx);
       setLayout(history[nextIdx]);
     }
-  };
+  }, [history, historyIdx]);
 
-  const handleRedo = () => {
+  const handleRedo = useCallback(() => {
     if (historyIdx < history.length - 1) {
       const nextIdx = historyIdx + 1;
       setHistoryIdx(nextIdx);
       setLayout(history[nextIdx]);
     }
-  };
+  }, [history, historyIdx]);
 
-  const selectedElement = layout.elements.find((el) => el.id === selectedId) || null;
+  const duplicateSelected = useCallback(() => {
+    if (!selectedElement) return;
+    const copy: CertificateElement = {
+      ...JSON.parse(JSON.stringify(selectedElement)),
+      id: `el-${Date.now()}`,
+      label: `${selectedElement.label || selectedElement.type} (Copy)`,
+      x: Math.min(width - 40, selectedElement.x + 24),
+      y: Math.min(height - 30, selectedElement.y + 24),
+      locked: false,
+      zIndex: layout.elements.reduce((m, e) => Math.max(m, e.zIndex || 1), 1) + 1,
+    };
+    commitLayout({ ...layout, elements: [...layout.elements, copy] });
+    setSelectedIds([copy.id]);
+  }, [selectedElement, width, height, layout, commitLayout]);
+
+  const deleteSelected = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    const removable = new Set(
+      layout.elements
+        .filter((el) => selectedIds.includes(el.id) && !el.locked)
+        .map((el) => el.id)
+    );
+    if (removable.size === 0) return;
+    commitLayout({
+      ...layout,
+      elements: layout.elements.filter((el) => !removable.has(el.id)),
+    });
+    setSelectedIds([]);
+  }, [selectedIds, layout, commitLayout]);
+
+  // Keyboard shortcuts (Undo, Redo, Duplicate, Delete, Arrow nudge)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        handleRedo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        duplicateSelected();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        deleteSelected();
+      } else if (
+        primaryId &&
+        !selectedElement?.locked &&
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 8 : 1;
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        commitLayout({
+          ...layout,
+          elements: layout.elements.map((el) =>
+            selectedIds.includes(el.id) && !el.locked
+              ? { ...el, x: Math.max(0, el.x + dx), y: Math.max(0, el.y + dy) }
+              : el
+          ),
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    handleUndo,
+    handleRedo,
+    duplicateSelected,
+    deleteSelected,
+    primaryId,
+    selectedElement,
+    selectedIds,
+    layout,
+    commitLayout,
+  ]);
+
+  const loadAssets = useCallback(async () => {
+    const res = await fetch("/api/certificates/assets");
+    if (res.ok) {
+      const d = await res.json();
+      setAssets(d.assets || []);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAssets();
+  }, [loadAssets]);
 
   const updateElement = (id: string, patch: Partial<CertificateElement>, recordHistory = true) => {
     const next: CertificateLayoutConfig = {
@@ -168,6 +293,22 @@ export default function CertificateEditor({
     else setLayout(next);
   };
 
+  const alignSelected = (mode: "left" | "centerX" | "right" | "top" | "centerY" | "bottom") => {
+    if (selectedIds.length === 0) return;
+    commitLayout({
+      ...layout,
+      elements: layout.elements.map((el) => {
+        if (!selectedIds.includes(el.id) || el.locked) return el;
+        if (mode === "left") return { ...el, x: 48 };
+        if (mode === "centerX") return { ...el, x: Math.round((width - el.width) / 2) };
+        if (mode === "right") return { ...el, x: Math.max(0, width - el.width - 48) };
+        if (mode === "top") return { ...el, y: 48 };
+        if (mode === "centerY") return { ...el, y: Math.round((height - el.height) / 2) };
+        return { ...el, y: Math.max(0, height - el.height - 48) };
+      }),
+    });
+  };
+
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!dragRef.current) return;
     const { id, mode, startX, startY, origX, origY, origW, origH } = dragRef.current;
@@ -175,9 +316,19 @@ export default function CertificateEditor({
     const dy = Math.round((e.clientY - startY) / zoom);
 
     if (mode === "move") {
-      const snapX = showGrid ? Math.round((origX + dx) / 8) * 8 : origX + dx;
-      const snapY = showGrid ? Math.round((origY + dy) / 8) * 8 : origY + dy;
-      updateElement(id, { x: Math.max(0, snapX), y: Math.max(0, snapY) }, false);
+      let nextX = showGrid ? Math.round((origX + dx) / 8) * 8 : origX + dx;
+      let nextY = showGrid ? Math.round((origY + dy) / 8) * 8 : origY + dy;
+
+      // Smart center snap guides (within 8px of canvas centerline)
+      const centerXPos = Math.round((width - origW) / 2);
+      const centerYPos = Math.round((height - origH) / 2);
+      const xSnapped = Math.abs(nextX - centerXPos) <= 8;
+      const ySnapped = Math.abs(nextY - centerYPos) <= 8;
+      if (xSnapped) nextX = centerXPos;
+      if (ySnapped) nextY = centerYPos;
+      setSnapGuides({ xCenter: xSnapped, yCenter: ySnapped });
+
+      updateElement(id, { x: Math.max(0, nextX), y: Math.max(0, nextY) }, false);
     } else {
       updateElement(
         id,
@@ -193,11 +344,12 @@ export default function CertificateEditor({
   const handlePointerUp = () => {
     if (dragRef.current) {
       dragRef.current = null;
+      setSnapGuides({});
       commitLayout(layout);
     }
   };
 
-  const addElement = (type: CertificateElement["type"], presetContent?: string) => {
+  const addElement = (type: CertificateElement["type"], presetContent?: string, labelOverride?: string) => {
     const id = `el-${Date.now()}`;
     const maxZ = layout.elements.reduce((m, e) => Math.max(m, e.zIndex || 1), 1);
     const newEl: CertificateElement =
@@ -207,6 +359,7 @@ export default function CertificateEditor({
             type: "qr",
             label: "QR Code",
             content: "{{verification_url}}",
+            href: "{{verification_url}}",
             x: Math.round(width / 2 - 55),
             y: Math.round(height - 170),
             width: 110,
@@ -217,39 +370,64 @@ export default function CertificateEditor({
         ? {
             id,
             type: "shape",
-            label: "Decorative Bar",
+            label: labelOverride || "Decorative Bar",
             x: Math.round(width / 2 - 150),
             y: Math.round(height / 2),
             width: 300,
             height: 4,
             fillColor: layout.accentColor || "#D8B77A",
+            borderRadius: 0,
             zIndex: maxZ + 1,
           }
         : {
             id,
             type: "text",
-            label: presetContent ? "Placeholder" : "Text Block",
+            label: labelOverride || (presetContent ? "Dynamic Field" : "Text Block"),
             content: presetContent || "Editable Certificate Text",
             x: Math.round(width / 2 - 220),
             y: Math.round(height / 2 - 24),
             width: 440,
-            height: 40,
-            fontFamily: "Helvetica",
+            height: 44,
+            fontFamily: "Sans",
             fontSize: 20,
             fontWeight: "bold",
-            color: "#F5F1E8",
+            color: layout.isDarkTheme ? "#F5F1E8" : "#111827",
             textAlign: "center",
             lineHeight: 1.35,
             zIndex: maxZ + 1,
           };
 
     commitLayout({ ...layout, elements: [...layout.elements, newEl] });
-    setSelectedId(id);
+    setSelectedIds([id]);
+  };
+
+  const addImageToCanvas = (url: string, label: string, widthPx = 140, heightPx = 72) => {
+    const id = `img-${Date.now()}`;
+    const maxZ = layout.elements.reduce((m, el) => Math.max(m, el.zIndex || 1), 1);
+    commitLayout({
+      ...layout,
+      elements: [
+        ...layout.elements,
+        {
+          id,
+          type: "image",
+          label,
+          src: url,
+          x: Math.round(width / 2 - widthPx / 2),
+          y: 72,
+          width: widthPx,
+          height: heightPx,
+          objectFit: "contain",
+          zIndex: maxZ + 1,
+        },
+      ],
+    });
+    setSelectedIds([id]);
   };
 
   const handleUploadAsset = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    target: "background" | "image-element"
+    target: "background" | "image-element" | "signature"
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -266,30 +444,63 @@ export default function CertificateEditor({
         alert(data.error || "Upload failed");
         return;
       }
+
       if (target === "background") {
         setBackgroundAsset(data.url);
-        commitLayout({ ...layout, backgroundImage: data.url });
-      } else {
-        const id = `img-${Date.now()}`;
-        const maxZ = layout.elements.reduce((m, el) => Math.max(m, el.zIndex || 1), 1);
+        // Detect uploaded image dimensions & recommend canvas dimensions if portrait/landscape differs
+        let nextW = width;
+        let nextH = height;
+        if (data.width && data.height) {
+          const isUpPortrait = data.height > data.width;
+          const nextOrient = isUpPortrait ? "PORTRAIT" : "LANDSCAPE";
+          setOrientation(nextOrient);
+          if (isUpPortrait && width > height) {
+            nextW = 794;
+            nextH = 1123;
+            setPagePreset("A4_PORTRAIT");
+            setWidth(nextW);
+            setHeight(nextH);
+          } else if (!isUpPortrait && height > width) {
+            nextW = 1123;
+            nextH = 794;
+            setPagePreset("A4_LANDSCAPE");
+            setWidth(nextW);
+            setHeight(nextH);
+          }
+        }
+        // Clear dark background tint and heavy default procedural borders when custom design uploaded
         commitLayout({
           ...layout,
-          elements: [
-            ...layout.elements,
-            {
-              id,
-              type: "image",
-              label: "Logo / Signature",
-              src: data.url,
-              x: 90,
-              y: 64,
-              width: 120,
-              height: 70,
-              zIndex: maxZ + 1,
-            },
-          ],
+          backgroundColor: "#FFFFFF",
+          backgroundImage: data.url,
+          borderWidth: 0,
+          innerBorderColor: undefined,
         });
-        setSelectedId(id);
+      } else {
+        const assetType = target === "signature" ? "SIGNATURE" : "ORG_LOGO";
+        // Save into reusable CertificateAsset library as well
+        await fetch("/api/certificates/assets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: file.name.replace(/\.[^.]+$/, ""),
+            type: assetType,
+            url: data.url,
+            publicId: data.publicId,
+            width: data.width,
+            height: data.height,
+            format: data.format,
+            visibility: "PRIVATE",
+            isProtected: assetType === "SIGNATURE",
+          }),
+        }).catch(() => {});
+        await loadAssets();
+        addImageToCanvas(
+          data.url,
+          assetType === "SIGNATURE" ? "Authorized Signature" : "Logo / Graphic",
+          160,
+          assetType === "SIGNATURE" ? 64 : 80
+        );
       }
     } finally {
       setUploadingAsset(false);
@@ -297,28 +508,29 @@ export default function CertificateEditor({
     }
   };
 
-  const handleOrientationChange = (nextOrient: "LANDSCAPE" | "PORTRAIT") => {
-    setOrientation(nextOrient);
-    if (nextOrient === "LANDSCAPE") {
-      setWidth(1123);
-      setHeight(794);
-    } else {
-      setWidth(794);
-      setHeight(1123);
+  const handlePresetChange = (nextPreset: PagePresetKey) => {
+    setPagePreset(nextPreset);
+    if (nextPreset !== "CUSTOM") {
+      const spec = PAGE_PRESETS[nextPreset];
+      setOrientation(spec.orientation);
+      setWidth(spec.canvasWidth);
+      setHeight(spec.canvasHeight);
     }
   };
 
   const handleSave = async (approvalStatus: "DRAFT" | "PENDING" | "APPROVED") => {
     setSaving(true);
     try {
+      const dims = resolvePageDimensions({ pagePreset, orientation, width, height });
       await onSave({
         id: initialTemplate?.id,
         name,
         description,
         category,
-        orientation,
-        width,
-        height,
+        orientation: dims.orientation,
+        pagePreset: dims.preset,
+        width: dims.canvasWidth,
+        height: dims.canvasHeight,
         backgroundAsset,
         layoutConfiguration: layout,
         visibility,
@@ -339,11 +551,13 @@ export default function CertificateEditor({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Template name"
-            className="px-3 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs font-semibold text-[#F5F1E8] w-56"
+            aria-label="Template name"
+            className="px-3 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs font-semibold text-[#F5F1E8] w-52"
           />
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
+            aria-label="Certificate category"
             className="px-2.5 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
           >
             {CERTIFICATE_CATEGORIES.map((c) => (
@@ -353,12 +567,16 @@ export default function CertificateEditor({
             ))}
           </select>
           <select
-            value={orientation}
-            onChange={(e) => handleOrientationChange(e.target.value as "LANDSCAPE" | "PORTRAIT")}
+            value={pagePreset}
+            onChange={(e) => handlePresetChange(e.target.value as PagePresetKey)}
+            aria-label="Page dimensions preset"
             className="px-2.5 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
           >
-            <option value="LANDSCAPE">A4 Landscape (1123×794)</option>
-            <option value="PORTRAIT">A4 Portrait (794×1123)</option>
+            <option value="A4_LANDSCAPE">A4 Landscape (1123×794)</option>
+            <option value="A4_PORTRAIT">A4 Portrait (794×1123)</option>
+            <option value="LETTER_LANDSCAPE">US Letter Landscape (1056×816)</option>
+            <option value="LETTER_PORTRAIT">US Letter Portrait (816×1056)</option>
+            <option value="CUSTOM">Custom Dimensions</option>
           </select>
         </div>
 
@@ -368,7 +586,7 @@ export default function CertificateEditor({
             onClick={handleUndo}
             disabled={historyIdx <= 0}
             className="p-1.5 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#A9AAA5] disabled:opacity-30"
-            title="Undo"
+            title="Undo (Ctrl+Z)"
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -377,13 +595,13 @@ export default function CertificateEditor({
             onClick={handleRedo}
             disabled={historyIdx >= history.length - 1}
             className="p-1.5 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#A9AAA5] disabled:opacity-30"
-            title="Redo"
+            title="Redo (Ctrl+Y)"
           >
             <Redo2 className="w-4 h-4" />
           </button>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.4, Number((z - 0.1).toFixed(2))))}
+            onClick={() => setZoom((z) => Math.max(0.35, Number((z - 0.1).toFixed(2))))}
             className="p-1.5 rounded-lg bg-[#090B0B] border border-white/[0.08] text-[#A9AAA5]"
             title="Zoom Out"
           >
@@ -408,7 +626,7 @@ export default function CertificateEditor({
                 ? "bg-[#D8B77A]/15 border-[#D8B77A]/40 text-[#D8B77A]"
                 : "bg-[#090B0B] border-white/[0.08] text-[#A9AAA5]"
             }`}
-            title="Toggle alignment grid"
+            title="Snap-to-Grid & Alignment Guides"
           >
             <Grid className="w-4 h-4" />
           </button>
@@ -422,7 +640,7 @@ export default function CertificateEditor({
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>{previewMode ? "Back to Edit" : "Live Preview"}</span>
+            <span>{previewMode ? "Edit Canvas" : "Live Preview"}</span>
           </button>
         </div>
 
@@ -455,96 +673,230 @@ export default function CertificateEditor({
         </div>
       </div>
 
-      {/* Main Editor Workspace */}
+      {/* Main 3-Column Studio Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* Left Elements & Placeholders Toolbox */}
+        {/* Left Sidebar: Elements, Placeholders, Logos/Signatures Library, Canvas/Background */}
         <div className="xl:col-span-3 rounded-2xl bg-[#111615] border border-white/[0.08] p-4 space-y-4">
-          <div>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#A9AAA5] mb-2">
-              Add Elements
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => addElement("text")}
-                className="flex items-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] hover:border-[#D8B77A]/40"
-              >
-                <Type className="w-3.5 h-3.5 text-[#D8B77A]" />
-                <span>Add Text</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => addElement("qr")}
-                className="flex items-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] hover:border-[#D8B77A]/40"
-              >
-                <QrCode className="w-3.5 h-3.5 text-[#D8B77A]" />
-                <span>QR Code</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => addElement("shape")}
-                className="flex items-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] hover:border-[#D8B77A]/40"
-              >
-                <Square className="w-3.5 h-3.5 text-[#D8B77A]" />
-                <span>Divider / Shape</span>
-              </button>
-              <label className="cursor-pointer flex items-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] hover:border-[#D8B77A]/40">
-                <ImageIcon className="w-3.5 h-3.5 text-[#D8B77A]" />
-                <span>{uploadingAsset ? "..." : "Logo / Sign"}</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                  onChange={(e) => handleUploadAsset(e, "image-element")}
-                  className="hidden"
-                />
-              </label>
-            </div>
+          <div className="grid grid-cols-2 gap-1 bg-[#090B0B] p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setLeftTab("elements")}
+              className={`py-1.5 rounded-lg text-[11px] font-medium ${
+                leftTab === "elements" ? "bg-[#D8B77A] text-[#090B0B] font-semibold" : "text-[#A9AAA5]"
+              }`}
+            >
+              Elements & Fields
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeftTab("assets")}
+              className={`py-1.5 rounded-lg text-[11px] font-medium ${
+                leftTab === "assets" ? "bg-[#D8B77A] text-[#090B0B] font-semibold" : "text-[#A9AAA5]"
+              }`}
+            >
+              Logos & Signatures
+            </button>
           </div>
 
-          {/* Dynamic Placeholders */}
-          <div className="pt-3 border-t border-white/[0.06]">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#A9AAA5] mb-2">
-              Dynamic Placeholders
-            </div>
-            <div className="flex flex-wrap gap-1 max-h-48 overflow-y-auto pr-1">
-              {CERTIFICATE_PLACEHOLDERS.map((ph) => (
+          {leftTab === "elements" ? (
+            <>
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[#A9AAA5] mb-2">
+                  Add Elements
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => addElement("text")}
+                    className="flex items-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] hover:border-[#D8B77A]/40"
+                  >
+                    <Type className="w-3.5 h-3.5 text-[#D8B77A]" />
+                    <span>Add Text</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addElement("qr")}
+                    className="flex items-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] hover:border-[#D8B77A]/40"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-[#D8B77A]" />
+                    <span>QR Code</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addElement("shape")}
+                    className="flex items-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] hover:border-[#D8B77A]/40"
+                  >
+                    <Square className="w-3.5 h-3.5 text-[#D8B77A]" />
+                    <span>Shape / Line</span>
+                  </button>
+                  <label className="cursor-pointer flex items-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] hover:border-[#D8B77A]/40">
+                    <ImageIcon className="w-3.5 h-3.5 text-[#D8B77A]" />
+                    <span>{uploadingAsset ? "..." : "Upload Img"}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      onChange={(e) => handleUploadAsset(e, "image-element")}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Dynamic Placeholders */}
+              <div className="pt-3 border-t border-white/[0.06] space-y-2">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[#A9AAA5]">
+                  Dynamic Fields
+                </div>
+                <div className="flex flex-wrap gap-1 max-h-40 overflow-y-auto pr-1">
+                  {CERTIFICATE_PLACEHOLDERS.map((ph) => (
+                    <button
+                      key={ph}
+                      type="button"
+                      onClick={() => {
+                        if (selectedElement?.type === "text" && !selectedElement.locked) {
+                          updateElement(selectedElement.id, {
+                            content: `${selectedElement.content || ""} ${ph}`.trim(),
+                          });
+                        } else {
+                          addElement("text", ph);
+                        }
+                      }}
+                      className="px-2 py-0.5 rounded bg-[#090B0B] border border-white/[0.08] text-[10px] font-mono text-[#D8B77A] hover:border-[#D8B77A]/50"
+                    >
+                      {ph}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-1.5 pt-1">
+                  <input
+                    type="text"
+                    value={customFieldName}
+                    onChange={(e) => setCustomFieldName(e.target.value)}
+                    placeholder="custom_field key"
+                    className="flex-1 px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08] text-[11px] font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = customFieldName.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+                      if (!clean) return;
+                      addElement("text", `{{${clean}}}`, `Field: ${clean}`);
+                      setCustomFieldName("");
+                    }}
+                    className="px-2.5 py-1 rounded bg-[#151A18] border border-white/[0.1] text-[11px] text-[#D8B77A]"
+                  >
+                    + Add
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
-                  key={ph}
                   type="button"
-                  onClick={() => {
-                    if (selectedElement?.type === "text") {
-                      updateElement(selectedElement.id, {
-                        content: `${selectedElement.content || ""} ${ph}`.trim(),
-                      });
-                    } else {
-                      addElement("text", ph);
-                    }
-                  }}
-                  className="px-2 py-0.5 rounded bg-[#090B0B] border border-white/[0.08] text-[10.5px] font-mono text-[#D8B77A] hover:border-[#D8B77A]/50"
+                  onClick={() => addImageToCanvas("/nimblux-logo-dark.png", "NIMBLUX Dark Logo", 130, 40)}
+                  className="p-2 rounded-lg bg-white text-black text-[10px] font-semibold flex flex-col items-center gap-1"
                 >
-                  {ph}
+                  <img src="/nimblux-logo-dark.png" alt="Dark Logo" className="h-6 object-contain" />
+                  <span>NIMBLUX Dark</span>
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => addImageToCanvas("/nimblux-logo-white.png", "NIMBLUX Light Logo", 130, 40)}
+                  className="p-2 rounded-lg bg-[#090B0B] border border-white/15 text-[#F5F1E8] text-[10px] font-semibold flex flex-col items-center gap-1"
+                >
+                  <img src="/nimblux-logo-white.png" alt="Light Logo" className="h-6 object-contain" />
+                  <span>NIMBLUX Light</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <label className="cursor-pointer flex items-center justify-center space-x-1 px-2 py-2 rounded-lg bg-[#090B0B] border border-dashed border-white/[0.15] text-[11px] text-[#F5F1E8]">
+                  <Upload className="w-3.5 h-3.5 text-[#D8B77A]" />
+                  <span>Upload Logo</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={(e) => handleUploadAsset(e, "image-element")}
+                    className="hidden"
+                  />
+                </label>
+                <label className="cursor-pointer flex items-center justify-center space-x-1 px-2 py-2 rounded-lg bg-[#090B0B] border border-dashed border-[#D8B77A]/40 text-[11px] text-[#D8B77A]">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Upload Sign</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => handleUploadAsset(e, "signature")}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              <select
+                value={assetFilter}
+                onChange={(e) => setAssetFilter(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded bg-[#090B0B] border border-white/[0.08] text-xs"
+              >
+                <option value="ALL">All Saved Assets</option>
+                <option value="SIGNATURE">Signatures</option>
+                <option value="ORG_LOGO">Organization Logos</option>
+                <option value="COLLEGE_LOGO">College Logos</option>
+                <option value="SPONSOR_LOGO">Sponsor / Partner Logos</option>
+                <option value="SEAL">Official Seals</option>
+              </select>
+
+              <div className="max-h-56 overflow-y-auto grid grid-cols-2 gap-2">
+                {assets
+                  .filter((a) => assetFilter === "ALL" || a.type === assetFilter)
+                  .map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() =>
+                        addImageToCanvas(
+                          a.url,
+                          a.name,
+                          140,
+                          a.type === "SIGNATURE" ? 56 : 70
+                        )
+                      }
+                      className="p-2 rounded-lg bg-[#090B0B] border border-white/[0.08] hover:border-[#D8B77A]/50 text-left space-y-1"
+                    >
+                      <div className="h-10 flex items-center justify-center bg-white/95 rounded p-1">
+                        <img src={a.url} alt={a.name} className="max-h-full object-contain" />
+                      </div>
+                      <div className="text-[10px] text-[#F5F1E8] truncate">{a.name}</div>
+                    </button>
+                  ))}
+                {assets.length === 0 && (
+                  <div className="col-span-2 text-center py-6 text-[11px] text-[#7E807B]">
+                    <FolderOpen className="w-5 h-5 mx-auto mb-1 opacity-60" />
+                    Upload transparent PNG logos or signatures to reuse them across certificates.
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Background & Canvas Settings */}
           <div className="pt-3 border-t border-white/[0.06] space-y-2.5 text-xs">
             <div className="text-[11px] font-mono uppercase tracking-wider text-[#A9AAA5]">
-              Canvas & Borders
+              Canvas & Custom Design
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <label className="space-y-1">
-                <span className="text-[10.5px] text-[#7E807B]">Background</span>
+                <span className="text-[10px] text-[#7E807B]">Paper Fill</span>
                 <input
                   type="color"
-                  value={layout.backgroundColor || "#0B0E0D"}
+                  value={layout.backgroundColor || "#FFFFFF"}
                   onChange={(e) => commitLayout({ ...layout, backgroundColor: e.target.value })}
                   className="w-full h-8 rounded bg-[#090B0B] border border-white/[0.08]"
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10.5px] text-[#7E807B]">Border Color</span>
+                <span className="text-[10px] text-[#7E807B]">Border</span>
                 <input
                   type="color"
                   value={layout.borderColor || "#D8B77A"}
@@ -552,28 +904,47 @@ export default function CertificateEditor({
                   className="w-full h-8 rounded bg-[#090B0B] border border-white/[0.08]"
                 />
               </label>
+              <label className="space-y-1">
+                <span className="text-[10px] text-[#7E807B]">Border px</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={24}
+                  value={layout.borderWidth || 0}
+                  onChange={(e) =>
+                    commitLayout({ ...layout, borderWidth: Number(e.target.value) || 0 })
+                  }
+                  className="w-full h-8 px-2 rounded bg-[#090B0B] border border-white/[0.08] text-xs"
+                />
+              </label>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1">
-                <span className="text-[10.5px] text-[#7E807B]">Width (px)</span>
+                <span className="text-[10px] text-[#7E807B]">Width (px)</span>
                 <input
                   type="number"
                   value={width}
                   min={400}
                   max={3000}
-                  onChange={(e) => setWidth(Number(e.target.value) || 1123)}
+                  onChange={(e) => {
+                    setPagePreset("CUSTOM");
+                    setWidth(Number(e.target.value) || 1123);
+                  }}
                   className="w-full px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08] text-xs"
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10.5px] text-[#7E807B]">Height (px)</span>
+                <span className="text-[10px] text-[#7E807B]">Height (px)</span>
                 <input
                   type="number"
                   value={height}
                   min={400}
                   max={3000}
-                  onChange={(e) => setHeight(Number(e.target.value) || 794)}
+                  onChange={(e) => {
+                    setPagePreset("CUSTOM");
+                    setHeight(Number(e.target.value) || 794);
+                  }}
                   className="w-full px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08] text-xs"
                 />
               </label>
@@ -581,7 +952,7 @@ export default function CertificateEditor({
 
             <label className="cursor-pointer flex items-center justify-center space-x-1.5 px-3 py-2 rounded-lg bg-[#090B0B] border border-dashed border-white/[0.15] text-xs text-[#A9AAA5] hover:text-[#F5F1E8]">
               <Upload className="w-3.5 h-3.5 text-[#D8B77A]" />
-              <span>Upload Custom Background (PNG/JPG/PDF/SVG)</span>
+              <span>Upload Blank Design (PNG/JPG/PDF/SVG)</span>
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf"
@@ -589,10 +960,22 @@ export default function CertificateEditor({
                 className="hidden"
               />
             </label>
+            {backgroundAsset && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBackgroundAsset(null);
+                  commitLayout({ ...layout, backgroundImage: undefined });
+                }}
+                className="w-full py-1 text-[11px] text-rose-400 hover:underline"
+              >
+                Remove uploaded background
+              </button>
+            )}
 
             {isAdmin && (
               <div className="space-y-1">
-                <span className="text-[10.5px] text-[#7E807B]">Visibility</span>
+                <span className="text-[10px] text-[#7E807B]">Template Visibility</span>
                 <select
                   value={visibility}
                   onChange={(e) => setVisibility(e.target.value)}
@@ -608,7 +991,7 @@ export default function CertificateEditor({
         </div>
 
         {/* Center Interactive Canvas */}
-        <div className="xl:col-span-6 rounded-2xl bg-[#090B0B] border border-white/[0.08] p-4 overflow-auto flex items-center justify-center min-h-[520px]">
+        <div className="xl:col-span-6 rounded-2xl bg-[#090B0B] border border-white/[0.08] p-4 overflow-auto flex items-center justify-center min-h-[540px]">
           {previewMode ? (
             <div className="w-full max-w-4xl">
               <CertificatePreviewCanvas
@@ -624,24 +1007,32 @@ export default function CertificateEditor({
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerLeave={handlePointerUp}
+              onClick={() => setSelectedIds([])}
               style={{
                 width: width * zoom,
                 height: height * zoom,
-                backgroundColor: layout.backgroundColor,
+                backgroundColor: layout.backgroundColor || "#FFFFFF",
                 backgroundImage: showGrid
-                  ? "radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px)"
+                  ? "radial-gradient(rgba(128,128,128,0.18) 1px, transparent 1px)"
                   : undefined,
                 backgroundSize: showGrid ? `${16 * zoom}px ${16 * zoom}px` : undefined,
               }}
-              className="relative shadow-2xl border border-white/10 overflow-hidden flex-shrink-0 select-none"
+              className="relative shadow-2xl border border-white/15 overflow-hidden flex-shrink-0 select-none"
             >
               {(backgroundAsset || layout.backgroundImage) &&
                 !(backgroundAsset || layout.backgroundImage || "").toLowerCase().endsWith(".pdf") && (
                   <img
                     src={backgroundAsset || layout.backgroundImage}
                     alt="Background"
-                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                    className="absolute inset-0 w-full h-full object-contain pointer-events-none"
                   />
+                )}
+
+              {(backgroundAsset || layout.backgroundImage) &&
+                (backgroundAsset || layout.backgroundImage || "").toLowerCase().endsWith(".pdf") && (
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-zinc-200/40 text-zinc-700 font-mono text-xs">
+                    PDF Vector Background Attached
+                  </div>
                 )}
 
               {(layout.borderWidth || 0) > 0 && (
@@ -653,15 +1044,40 @@ export default function CertificateEditor({
                   }}
                 />
               )}
+              {layout.innerBorderColor && (
+                <div
+                  className="absolute pointer-events-none"
+                  style={{
+                    inset: `${28 * zoom}px`,
+                    border: `1px solid ${layout.innerBorderColor}`,
+                  }}
+                />
+              )}
+
+              {/* Smart Center Snap Guides */}
+              {snapGuides.xCenter && (
+                <div className="absolute inset-y-0 left-1/2 w-[1px] bg-[#D8B77A] pointer-events-none z-50" />
+              )}
+              {snapGuides.yCenter && (
+                <div className="absolute inset-x-0 top-1/2 h-[1px] bg-[#D8B77A] pointer-events-none z-50" />
+              )}
 
               {layout.elements.map((el) => {
-                const isSelected = el.id === selectedId;
+                const isSelected = selectedIds.includes(el.id);
                 return (
                   <div
                     key={el.id}
+                    onClick={(e) => e.stopPropagation()}
                     onPointerDown={(e) => {
                       e.stopPropagation();
-                      setSelectedId(el.id);
+                      if (e.shiftKey) {
+                        setSelectedIds((prev) =>
+                          prev.includes(el.id) ? prev.filter((x) => x !== el.id) : [...prev, el.id]
+                        );
+                        return;
+                      }
+                      setSelectedIds([el.id]);
+                      if (el.locked) return;
                       dragRef.current = {
                         id: el.id,
                         mode: "move",
@@ -679,11 +1095,12 @@ export default function CertificateEditor({
                       top: el.y * zoom,
                       width: el.width * zoom,
                       height: el.height * zoom,
+                      transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
                       zIndex: el.zIndex || 1,
-                      cursor: "move",
+                      cursor: el.locked ? "not-allowed" : "move",
                     }}
                     className={`group ${
-                      isSelected ? "ring-2 ring-[#D8B77A]" : "hover:ring-1 hover:ring-white/30"
+                      isSelected ? "ring-2 ring-[#D8B77A]" : "hover:ring-1 hover:ring-[#D8B77A]/50"
                     }`}
                   >
                     {el.type === "shape" && (
@@ -691,33 +1108,49 @@ export default function CertificateEditor({
                         className="w-full h-full"
                         style={{
                           backgroundColor: el.fillColor || "#D8B77A",
+                          border: el.borderWidth
+                            ? `${Math.max(1, el.borderWidth * zoom)}px solid ${el.borderColor || "#D8B77A"}`
+                            : undefined,
+                          borderRadius: el.borderRadius ? `${el.borderRadius * zoom}px` : undefined,
                           opacity: el.opacity ?? 1,
                         }}
                       />
                     )}
                     {el.type === "qr" && (
-                      <div className="w-full h-full bg-white text-black flex items-center justify-center font-mono text-[10px] font-bold">
+                      <div className="w-full h-full bg-white text-black border border-zinc-300 flex items-center justify-center font-mono text-[10px] font-bold">
                         QR CODE
                       </div>
                     )}
                     {el.type === "image" && el.src && (
-                      <img src={el.src} alt={el.label || "Asset"} className="w-full h-full object-contain pointer-events-none" />
+                      <img
+                        src={el.src}
+                        alt={el.label || "Asset"}
+                        className={`w-full h-full pointer-events-none ${
+                          el.objectFit === "cover" ? "object-cover" : "object-contain"
+                        }`}
+                        style={
+                          el.cropZoom && el.cropZoom > 1
+                            ? { transform: `scale(${el.cropZoom})` }
+                            : undefined
+                        }
+                      />
                     )}
                     {el.type === "text" && (
                       <div
                         style={{
                           fontFamily:
-                            el.fontFamily === "Times"
+                            el.fontFamily === "Times" || el.fontFamily === "Serif"
                               ? "Georgia, serif"
-                              : el.fontFamily === "Courier"
+                              : el.fontFamily === "Courier" || el.fontFamily === "Mono"
                               ? "monospace"
                               : "Inter, sans-serif",
                           fontSize: (el.fontSize || 16) * zoom,
                           fontWeight: el.fontWeight === "bold" ? 700 : 400,
-                          color: el.color || "#F5F1E8",
+                          color: el.color || "#111827",
                           textAlign: el.textAlign || "left",
                           lineHeight: el.lineHeight || 1.35,
                           letterSpacing: el.letterSpacing ? `${el.letterSpacing * zoom}px` : undefined,
+                          opacity: el.opacity ?? 1,
                           whiteSpace: "pre-wrap",
                         }}
                         className="w-full h-full overflow-hidden"
@@ -727,7 +1160,7 @@ export default function CertificateEditor({
                     )}
 
                     {/* Resize Handle */}
-                    {isSelected && (
+                    {isSelected && !el.locked && (
                       <div
                         onPointerDown={(e) => {
                           e.stopPropagation();
@@ -742,7 +1175,7 @@ export default function CertificateEditor({
                             origH: el.height,
                           };
                         }}
-                        className="absolute -right-1.5 -bottom-1.5 w-3 h-3 rounded-full bg-[#D8B77A] cursor-nwse-resize"
+                        className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-full bg-[#D8B77A] border border-black cursor-nwse-resize"
                       />
                     )}
                   </div>
@@ -752,15 +1185,53 @@ export default function CertificateEditor({
           )}
         </div>
 
-        {/* Right Element Inspector & Layers */}
+        {/* Right Sidebar: Alignment, Element Inspector & Layers */}
         <div className="xl:col-span-3 rounded-2xl bg-[#111615] border border-white/[0.08] p-4 space-y-4 text-xs">
+          {selectedIds.length > 0 && (
+            <div className="flex items-center justify-between gap-1 pb-2 border-b border-white/[0.06]">
+              <span className="text-[10px] font-mono text-[#7E807B]">
+                Align ({selectedIds.length})
+              </span>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={() => alignSelected("left")} className="p-1 rounded bg-[#090B0B]" title="Align Left">
+                  <AlignLeft className="w-3.5 h-3.5" />
+                </button>
+                <button type="button" onClick={() => alignSelected("centerX")} className="p-1 rounded bg-[#090B0B]" title="Center Horizontally">
+                  <AlignCenter className="w-3.5 h-3.5 text-[#D8B77A]" />
+                </button>
+                <button type="button" onClick={() => alignSelected("right")} className="p-1 rounded bg-[#090B0B]" title="Align Right">
+                  <AlignRight className="w-3.5 h-3.5" />
+                </button>
+                <button type="button" onClick={() => alignSelected("centerY")} className="px-1.5 py-0.5 rounded bg-[#090B0B] text-[10px] font-mono" title="Center Vertically">
+                  Mid
+                </button>
+              </div>
+            </div>
+          )}
+
           {selectedElement ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
-                <span className="font-mono uppercase text-[11px] text-[#D8B77A] font-semibold">
+                <span className="font-mono uppercase text-[11px] text-[#D8B77A] font-semibold truncate">
                   {selectedElement.label || selectedElement.type}
                 </span>
                 <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => updateElement(selectedElement.id, { locked: !selectedElement.locked })}
+                    className={`p-1 rounded bg-[#090B0B] ${selectedElement.locked ? "text-[#D8B77A]" : "text-[#A9AAA5]"}`}
+                    title={selectedElement.locked ? "Unlock" : "Lock"}
+                  >
+                    {selectedElement.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={duplicateSelected}
+                    className="p-1 rounded bg-[#090B0B] text-[#A9AAA5]"
+                    title="Duplicate (Ctrl+D)"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() =>
@@ -785,15 +1256,10 @@ export default function CertificateEditor({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      commitLayout({
-                        ...layout,
-                        elements: layout.elements.filter((e) => e.id !== selectedElement.id),
-                      });
-                      setSelectedId(null);
-                    }}
-                    className="p-1 rounded bg-rose-500/10 text-rose-400"
-                    title="Remove element"
+                    onClick={deleteSelected}
+                    disabled={selectedElement.locked}
+                    className="p-1 rounded bg-rose-500/10 text-rose-400 disabled:opacity-30"
+                    title="Delete"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -805,23 +1271,22 @@ export default function CertificateEditor({
                   <textarea
                     rows={3}
                     value={selectedElement.content || ""}
+                    disabled={selectedElement.locked}
                     onChange={(e) => updateElement(selectedElement.id, { content: e.target.value })}
                     className="w-full px-2.5 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8]"
                   />
 
                   <div className="grid grid-cols-2 gap-2">
                     <select
-                      value={selectedElement.fontFamily || "Helvetica"}
+                      value={selectedElement.fontFamily || "Sans"}
                       onChange={(e) =>
-                        updateElement(selectedElement.id, {
-                          fontFamily: e.target.value as any,
-                        })
+                        updateElement(selectedElement.id, { fontFamily: e.target.value as any })
                       }
                       className="px-2 py-1.5 rounded bg-[#090B0B] border border-white/[0.08]"
                     >
-                      <option value="Helvetica">Sans (Helvetica)</option>
-                      <option value="Times">Serif (Times)</option>
-                      <option value="Courier">Mono (Courier)</option>
+                      <option value="Sans">Sans (Noto Sans)</option>
+                      <option value="Serif">Serif (Noto Serif)</option>
+                      <option value="Mono">Mono (JetBrains)</option>
                     </select>
                     <input
                       type="number"
@@ -829,9 +1294,7 @@ export default function CertificateEditor({
                       min={8}
                       max={96}
                       onChange={(e) =>
-                        updateElement(selectedElement.id, {
-                          fontSize: Number(e.target.value) || 16,
-                        })
+                        updateElement(selectedElement.id, { fontSize: Number(e.target.value) || 16 })
                       }
                       className="px-2 py-1.5 rounded bg-[#090B0B] border border-white/[0.08]"
                     />
@@ -840,16 +1303,14 @@ export default function CertificateEditor({
                   <div className="grid grid-cols-3 gap-2">
                     <input
                       type="color"
-                      value={selectedElement.color || "#F5F1E8"}
+                      value={selectedElement.color || "#111827"}
                       onChange={(e) => updateElement(selectedElement.id, { color: e.target.value })}
                       className="w-full h-8 rounded bg-[#090B0B] border border-white/[0.08]"
                     />
                     <select
                       value={selectedElement.fontWeight || "normal"}
                       onChange={(e) =>
-                        updateElement(selectedElement.id, {
-                          fontWeight: e.target.value as any,
-                        })
+                        updateElement(selectedElement.id, { fontWeight: e.target.value as any })
                       }
                       className="px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
                     >
@@ -859,9 +1320,7 @@ export default function CertificateEditor({
                     <select
                       value={selectedElement.textAlign || "left"}
                       onChange={(e) =>
-                        updateElement(selectedElement.id, {
-                          textAlign: e.target.value as any,
-                        })
+                        updateElement(selectedElement.id, { textAlign: e.target.value as any })
                       }
                       className="px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
                     >
@@ -873,7 +1332,7 @@ export default function CertificateEditor({
 
                   <div className="grid grid-cols-2 gap-2">
                     <label className="space-y-1">
-                      <span className="text-[10.5px] text-[#7E807B]">Line Height</span>
+                      <span className="text-[10px] text-[#7E807B]">Line Spacing</span>
                       <input
                         type="number"
                         step={0.1}
@@ -889,11 +1348,12 @@ export default function CertificateEditor({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-[10.5px] text-[#7E807B]">Letter Spacing</span>
+                      <span className="text-[10px] text-[#7E807B]">Letter Spacing</span>
                       <input
                         type="number"
                         min={0}
                         max={12}
+                        step={0.5}
                         value={selectedElement.letterSpacing || 0}
                         onChange={(e) =>
                           updateElement(selectedElement.id, {
@@ -904,22 +1364,110 @@ export default function CertificateEditor({
                       />
                     </label>
                   </div>
+
+                  <label className="flex items-center space-x-2 text-[11px] text-[#A9AAA5]">
+                    <input
+                      type="checkbox"
+                      checked={selectedElement.autoFit !== false}
+                      onChange={(e) => updateElement(selectedElement.id, { autoFit: e.target.checked })}
+                    />
+                    <span>Auto-fit long names / text</span>
+                  </label>
                 </>
               )}
 
-              {selectedElement.type === "shape" && (
-                <label className="block space-y-1">
-                  <span className="text-[10.5px] text-[#7E807B]">Fill Color</span>
-                  <input
-                    type="color"
-                    value={selectedElement.fillColor || "#D8B77A"}
-                    onChange={(e) => updateElement(selectedElement.id, { fillColor: e.target.value })}
-                    className="w-full h-8 rounded bg-[#090B0B] border border-white/[0.08]"
-                  />
-                </label>
+              {selectedElement.type === "image" && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1">
+                      <span className="text-[10px] text-[#7E807B]">Fit Mode</span>
+                      <select
+                        value={selectedElement.objectFit || "contain"}
+                        onChange={(e) =>
+                          updateElement(selectedElement.id, { objectFit: e.target.value as any })
+                        }
+                        className="w-full px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                      >
+                        <option value="contain">Contain (No Crop)</option>
+                        <option value="cover">Cover (Fill Box)</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-[10px] text-[#7E807B]">Crop Zoom</span>
+                      <input
+                        type="number"
+                        step={0.1}
+                        min={1}
+                        max={2.5}
+                        value={selectedElement.cropZoom || 1}
+                        onChange={(e) =>
+                          updateElement(selectedElement.id, { cropZoom: Number(e.target.value) || 1 })
+                        }
+                        className="w-full px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                      />
+                    </label>
+                  </div>
+                </div>
               )}
 
+              {selectedElement.type === "shape" && (
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-[#7E807B]">Fill Color</span>
+                    <input
+                      type="color"
+                      value={selectedElement.fillColor || "#D8B77A"}
+                      onChange={(e) => updateElement(selectedElement.id, { fillColor: e.target.value })}
+                      className="w-full h-8 rounded bg-[#090B0B] border border-white/[0.08]"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-[#7E807B]">Corner Radius</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={selectedElement.borderRadius || 0}
+                      onChange={(e) =>
+                        updateElement(selectedElement.id, { borderRadius: Number(e.target.value) || 0 })
+                      }
+                      className="w-full h-8 px-2 rounded bg-[#090B0B] border border-white/[0.08]"
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* Common Geometry: Opacity, Rotation, X, Y, W, H */}
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/[0.06]">
+                <label className="space-y-1">
+                  <span className="text-[10px] text-[#7E807B] inline-flex items-center gap-1">
+                    <RotateCw className="w-3 h-3" /> Rotate (deg)
+                  </span>
+                  <input
+                    type="number"
+                    min={-180}
+                    max={180}
+                    value={selectedElement.rotation || 0}
+                    onChange={(e) =>
+                      updateElement(selectedElement.id, { rotation: Number(e.target.value) || 0 })
+                    }
+                    className="w-full px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[10px] text-[#7E807B]">Opacity</span>
+                  <input
+                    type="number"
+                    min={0.1}
+                    max={1}
+                    step={0.05}
+                    value={selectedElement.opacity ?? 1}
+                    onChange={(e) =>
+                      updateElement(selectedElement.id, { opacity: Number(e.target.value) || 1 })
+                    }
+                    className="w-full px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
+                  />
+                </label>
                 <label className="space-y-1">
                   <span className="text-[10px] text-[#7E807B]">X</span>
                   <input
@@ -943,7 +1491,9 @@ export default function CertificateEditor({
                   <input
                     type="number"
                     value={selectedElement.width}
-                    onChange={(e) => updateElement(selectedElement.id, { width: Number(e.target.value) || 40 })}
+                    onChange={(e) =>
+                      updateElement(selectedElement.id, { width: Number(e.target.value) || 40 })
+                    }
                     className="w-full px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
                   />
                 </label>
@@ -952,7 +1502,9 @@ export default function CertificateEditor({
                   <input
                     type="number"
                     value={selectedElement.height}
-                    onChange={(e) => updateElement(selectedElement.id, { height: Number(e.target.value) || 20 })}
+                    onChange={(e) =>
+                      updateElement(selectedElement.id, { height: Number(e.target.value) || 20 })
+                    }
                     className="w-full px-2 py-1 rounded bg-[#090B0B] border border-white/[0.08]"
                   />
                 </label>
@@ -960,7 +1512,7 @@ export default function CertificateEditor({
             </div>
           ) : (
             <div className="text-center py-6 text-[#7E807B]">
-              Click any element on the canvas to edit its properties.
+              Click any element to inspect properties. Shift+Click to multi-select.
             </div>
           )}
 
@@ -968,21 +1520,22 @@ export default function CertificateEditor({
           <div className="pt-3 border-t border-white/[0.06] space-y-1.5">
             <div className="flex items-center space-x-1.5 text-[11px] font-mono uppercase text-[#A9AAA5]">
               <Layers className="w-3.5 h-3.5 text-[#D8B77A]" />
-              <span>Layers</span>
+              <span>Layers ({layout.elements.length})</span>
             </div>
             <div className="max-h-40 overflow-y-auto space-y-1">
               {layout.elements.map((el) => (
                 <button
                   key={el.id}
                   type="button"
-                  onClick={() => setSelectedId(el.id)}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] truncate ${
-                    selectedId === el.id
+                  onClick={() => setSelectedIds([el.id])}
+                  className={`w-full flex items-center justify-between text-left px-2.5 py-1.5 rounded-lg text-[11px] ${
+                    selectedIds.includes(el.id)
                       ? "bg-[#D8B77A]/15 text-[#D8B77A]"
                       : "bg-[#090B0B] text-[#A9AAA5] hover:text-[#F5F1E8]"
                   }`}
                 >
-                  {el.label || el.content || el.type}
+                  <span className="truncate">{el.label || el.content || el.type}</span>
+                  {el.locked && <Lock className="w-3 h-3 flex-shrink-0 opacity-70" />}
                 </button>
               ))}
             </div>

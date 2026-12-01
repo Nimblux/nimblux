@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import JSZip from "jszip";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { BUILT_IN_TEMPLATES, CertificateLayoutConfig } from "@/lib/certificates/constants";
-import { buildPlaceholderValues } from "@/lib/certificates/service";
+import {
+  buildPlaceholderValues,
+  resolveIssuedCertificateLayout,
+} from "@/lib/certificates/service";
 import { generateCertificatePdf } from "@/lib/certificates/pdf";
 
 export async function POST(req: NextRequest) {
@@ -33,12 +35,7 @@ export async function POST(req: NextRequest) {
     const zip = new JSZip();
 
     for (const cert of certs) {
-      let layout: CertificateLayoutConfig = BUILT_IN_TEMPLATES[0].layout;
-      if (cert.template?.layoutConfiguration) {
-        try {
-          layout = JSON.parse(cert.template.layoutConfiguration);
-        } catch {}
-      }
+      const renderSpec = resolveIssuedCertificateLayout(cert);
 
       let customFields: Record<string, string> = {};
       if (cert.customFields) {
@@ -52,21 +49,26 @@ export async function POST(req: NextRequest) {
         recipientName: cert.recipientName,
         eventName: cert.eventName,
         certificateTitle: cert.certificateTitle,
+        category: cert.category,
         organizationName: cert.organizationName,
+        organizationLogo: cert.organizationLogoSnapshot || customFields.organization_logo || null,
         achievement: cert.achievement,
         teamName: cert.teamName,
         rank: cert.rank,
         collegeName: cert.collegeName,
+        participantRole: cert.participantRole,
         issueDate: cert.issueDate,
         customFields,
       });
 
       const { buffer } = await generateCertificatePdf({
-        layout,
-        canvasWidth: cert.template?.width || 1123,
-        canvasHeight: cert.template?.height || 794,
-        orientation: cert.template?.orientation || "LANDSCAPE",
-        backgroundAsset: cert.template?.backgroundAsset,
+        layout: renderSpec.layout,
+        canvasWidth: renderSpec.width,
+        canvasHeight: renderSpec.height,
+        orientation: renderSpec.orientation,
+        pagePreset: renderSpec.pagePreset,
+        backgroundAsset: renderSpec.backgroundAsset,
+        category: cert.category,
         values,
       });
 

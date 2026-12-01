@@ -1,14 +1,29 @@
-import { PDFDocument, rgb, StandardFonts, PDFFont } from "pdf-lib";
+import "regenerator-runtime/runtime";
+import fs from "fs";
+import path from "path";
+import {
+  PDFDocument,
+  rgb,
+  StandardFonts,
+  PDFFont,
+  degrees,
+  PDFName,
+  PDFString,
+} from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
 import QRCode from "qrcode";
 import {
   BUILT_IN_TEMPLATES,
+  CertificateElement,
   CertificateLayoutConfig,
+  PageDimensionsSpec,
   PlaceholderValues,
+  resolvePageDimensions,
   resolvePlaceholders,
 } from "./constants";
 import { computeDocumentHash, isSafeUrl } from "../security";
 
-function hexToRgb(hex: string | undefined, fallback = { r: 0.96, g: 0.95, b: 0.91 }) {
+function hexToRgb(hex: string | undefined, fallback = { r: 0.09, g: 0.09, b: 0.11 }) {
   if (!hex || typeof hex !== "string") return rgb(fallback.r, fallback.g, fallback.b);
   const cleaned = hex.replace("#", "").trim();
   if (cleaned.length === 3) {
@@ -25,7 +40,129 @@ function hexToRgb(hex: string | undefined, fallback = { r: 0.96, g: 0.95, b: 0.9
   return rgb(r, g, b);
 }
 
-function wrapText(text: string, font: PDFFont, fontSize: number, maxWidth: number): string[] {
+function loadFontBytesCached(fileName: string): Uint8Array | null {
+  try {
+    const fullPath = path.join(process.cwd(), "src", "assets", "fonts", fileName);
+    if (fs.existsSync(fullPath)) {
+      return new Uint8Array(fs.readFileSync(fullPath));
+    }
+  } catch {}
+  return null;
+}
+
+function loadPublicAssetBytes(relativePath: string): Uint8Array | null {
+  try {
+    const clean = relativePath.replace(/^\/+/, "").split("?")[0];
+    if (clean.includes("..")) return null;
+    const fullPath = path.join(process.cwd(), "public", clean);
+    if (fs.existsSync(fullPath)) {
+      return new Uint8Array(fs.readFileSync(fullPath));
+    }
+  } catch {}
+  return null;
+}
+
+/**
+ * Ensures Cloudinary image URLs return PNG bytes compatible with pdf-lib
+ * even if uploaded originally as WebP, SVG, or AVIF.
+ */
+function normalizeImageUrlForPdf(url: string): string {
+  if (
+    url.includes("res.cloudinary.com") &&
+    url.includes("/image/upload/") &&
+    !/\/image\/upload\/[^/]*f_png/.test(url)
+  ) {
+    return url.replace("/image/upload/", "/image/upload/f_png,q_100/");
+  }
+  return url;
+}
+
+function isPngBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length > 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  );
+}
+
+function isJpgBytes(bytes: Uint8Array): boolean {
+  return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
+function isPdfBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length > 5 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  );
+}
+
+async function fetchBinaryAsset(src: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  if (!src) return null;
+
+  // 1. Local public asset path (e.g. /nimblux-logo-dark.png)
+  if (src.startsWith("/") && !src.startsWith("//")) {
+    const localBytes = loadPublicAssetBytes(src);
+    if (localBytes) {
+      return {
+        bytes: localBytes,
+        contentType: src.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/png",
+      };
+    }
+    return null;
+  }
+
+  // 2. Data URI (base64 PNG/JPEG/PDF)
+  const dataMatch = src.match(/^data:([^;]+);base64,(.+)$/);
+  if (dataMatch) {
+    try {
+      const bytes = new Uint8Array(Buffer.from(dataMatch[2], "base64"));
+      return { bytes, contentType: dataMatch[1].toLowerCase() };
+    } catch {
+      return null;
+    }
+  }
+
+  // 3. Remote HTTPS/HTTP asset
+  if (!isSafeUrl(src) || !src.startsWith("http")) return null;
+
+  const isPdfLike = src.toLowerCase().endsWith(".pdf") || src.includes("/raw/upload/");
+  const targetUrl = isPdfLike ? src : normalizeImageUrlForPdf(src);
+
+  try {
+    const res = await fetch(targetUrl, { signal: AbortSignal.timeout(12000) });
+    if (!res.ok) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const contentType = (res.headers.get("content-type") || "").toLowerCase();
+    return { bytes, contentType };
+  } catch {
+    return null;
+  }
+}
+
+function measureLineWidth(
+  text: string,
+  font: PDFFont,
+  fontSize: number,
+  letterSpacingPt: number
+): number {
+  const baseWidth = font.widthOfTextAtSize(text, fontSize);
+  if (!letterSpacingPt || text.length <= 1) return baseWidth;
+  return baseWidth + letterSpacingPt * (text.length - 1);
+}
+
+function wrapText(
+  text: string,
+  font: PDFFont,
+  fontSize: number,
+  maxWidth: number,
+  letterSpacingPt = 0
+): string[] {
   const paragraphs = text.split(/\r?\n/);
   const lines: string[] = [];
   for (const para of paragraphs) {
@@ -34,7 +171,7 @@ function wrapText(text: string, font: PDFFont, fontSize: number, maxWidth: numbe
     let current = words[0];
     for (let i = 1; i < words.length; i++) {
       const test = `${current} ${words[i]}`;
-      if (font.widthOfTextAtSize(test, fontSize) <= maxWidth) {
+      if (measureLineWidth(test, font, fontSize, letterSpacingPt) <= maxWidth) {
         current = test;
       } else {
         lines.push(current);
@@ -46,10 +183,57 @@ function wrapText(text: string, font: PDFFont, fontSize: number, maxWidth: numbe
   return lines;
 }
 
+function safeEncodeString(text: string, font: PDFFont): string {
+  try {
+    font.encodeText(text);
+    return text;
+  } catch {
+    let out = "";
+    for (const ch of Array.from(text)) {
+      try {
+        font.encodeText(ch);
+        out += ch;
+      } catch {
+        out += "?";
+      }
+    }
+    return out;
+  }
+}
+
+function addClickableLinkAnnotation(
+  pdfDoc: PDFDocument,
+  page: ReturnType<PDFDocument["addPage"]>,
+  rect: [number, number, number, number],
+  url: string
+) {
+  if (!url || !isSafeUrl(url)) return;
+  try {
+    const linkAnnot = pdfDoc.context.obj({
+      Type: "Annot",
+      Subtype: "Link",
+      Rect: rect,
+      Border: [0, 0, 0],
+      A: {
+        Type: "Action",
+        S: "URI",
+        URI: PDFString.of(url),
+      },
+    });
+    const ref = pdfDoc.context.register(linkAnnot);
+    const annots = page.node.Annots();
+    if (annots) {
+      annots.push(ref);
+    } else {
+      page.node.set(PDFName.of("Annots"), pdfDoc.context.obj([ref]));
+    }
+  } catch {}
+}
+
 export async function generateQrCodeDataUrl(url: string): Promise<string> {
   return QRCode.toDataURL(url, {
-    width: 300,
-    margin: 1,
+    width: 400,
+    margin: 2,
     color: { dark: "#090B0B", light: "#FFFFFF" },
     errorCorrectionLevel: "M",
   });
@@ -60,57 +244,107 @@ export async function generateCertificatePdf(params: {
   canvasWidth?: number;
   canvasHeight?: number;
   orientation?: "LANDSCAPE" | "PORTRAIT" | string;
+  pagePreset?: string | null;
   backgroundAsset?: string | null;
+  category?: string | null;
   values: PlaceholderValues;
-}): Promise<{ pdfBytes: Uint8Array; buffer: Buffer; documentHash: string }> {
+}): Promise<{ pdfBytes: Uint8Array; buffer: Buffer; documentHash: string; dimensions: PageDimensionsSpec }> {
   const fallbackLayout = BUILT_IN_TEMPLATES[0].layout;
   const layout = params.layout || fallbackLayout;
-  const canvasW = params.canvasWidth || 1123;
-  const canvasH = params.canvasHeight || 794;
+  const dimensions = resolvePageDimensions({
+    pagePreset: params.pagePreset,
+    orientation: params.orientation,
+    width: params.canvasWidth,
+    height: params.canvasHeight,
+  });
 
-  // Standard printable A4 dimensions in PDF points (72 dpi)
-  const isPortrait = params.orientation === "PORTRAIT" || canvasH > canvasW;
-  const pageW = isPortrait ? 595.28 : 841.89;
-  const pageH = isPortrait ? 841.89 : 595.28;
+  const canvasW = dimensions.canvasWidth;
+  const canvasH = dimensions.canvasHeight;
+  const pageW = dimensions.pdfWidth;
+  const pageH = dimensions.pdfHeight;
 
   const scaleX = pageW / canvasW;
   const scaleY = pageH / canvasH;
   const scale = Math.min(scaleX, scaleY);
 
   const pdfDoc = await PDFDocument.create();
+  pdfDoc.registerFontkit(fontkit);
+
+  // Set clean public-safe PDF metadata (never leak private recipient emails/phones)
   pdfDoc.setTitle(params.values.certificate_title || "NIMBLUX Certificate");
+  pdfDoc.setSubject(
+    [params.category, params.values.event_name].filter(Boolean).join(" — ") || "Official Credential"
+  );
   pdfDoc.setAuthor(params.values.organization_name || "NIMBLUX");
-  pdfDoc.setCreator("NIMBLUX Credential Engine");
+  pdfDoc.setCreator("NIMBLUX Unified Credential Engine");
+  pdfDoc.setProducer("NIMBLUX Verification Platform");
+  pdfDoc.setCreationDate(new Date());
 
   const page = pdfDoc.addPage([pageW, pageH]);
 
-  // Background fill
+  // 1. Background fill
   page.drawRectangle({
     x: 0,
     y: 0,
     width: pageW,
     height: pageH,
-    color: hexToRgb(layout.backgroundColor, { r: 0.04, g: 0.05, b: 0.05 }),
+    color: hexToRgb(layout.backgroundColor, { r: 1, g: 1, b: 1 }),
   });
 
-  // Optional background image (PNG/JPEG)
-  const bgUrl = params.backgroundAsset || layout.backgroundImage;
-  if (bgUrl && isSafeUrl(bgUrl) && bgUrl.startsWith("http")) {
-    try {
-      const imgRes = await fetch(bgUrl);
-      if (imgRes.ok) {
-        const bytes = new Uint8Array(await imgRes.arrayBuffer());
-        const contentType = imgRes.headers.get("content-type") || "";
-        const embedded = contentType.includes("png")
-          ? await pdfDoc.embedPng(bytes)
-          : await pdfDoc.embedJpg(bytes);
-        page.drawImage(embedded, { x: 0, y: 0, width: pageW, height: pageH });
+  // 2. Optional custom background asset (PDF vector OR PNG/JPEG/Cloudinary)
+  const rawBg = params.backgroundAsset || layout.backgroundImage || "";
+  const resolvedBg = resolvePlaceholders(rawBg, params.values).trim();
+  let renderedPdfBg = false;
+  if (resolvedBg) {
+    const bgAsset = await fetchBinaryAsset(resolvedBg);
+    if (bgAsset) {
+      if (isPdfBytes(bgAsset.bytes) || bgAsset.contentType.includes("pdf")) {
+        try {
+          const [embeddedPage] = await pdfDoc.embedPdf(bgAsset.bytes, [0]);
+          const ebSize = embeddedPage.size();
+          const fitScale = Math.min(pageW / ebSize.width, pageH / ebSize.height);
+          const drawW = ebSize.width * fitScale;
+          const drawH = ebSize.height * fitScale;
+          page.drawPage(embeddedPage, {
+            x: (pageW - drawW) / 2,
+            y: (pageH - drawH) / 2,
+            width: drawW,
+            height: drawH,
+          });
+          renderedPdfBg = true;
+        } catch {}
+      } else {
+        try {
+          const embedded = isPngBytes(bgAsset.bytes)
+            ? await pdfDoc.embedPng(bgAsset.bytes)
+            : isJpgBytes(bgAsset.bytes)
+            ? await pdfDoc.embedJpg(bgAsset.bytes)
+            : null;
+          if (embedded) {
+            // Preserve aspect ratio cleanly while filling page without distortion
+            const imgRatio = embedded.width / embedded.height;
+            const pageRatio = pageW / pageH;
+            let drawW = pageW;
+            let drawH = pageH;
+            if (Math.abs(imgRatio - pageRatio) > 0.02) {
+              const fitScale = Math.min(pageW / embedded.width, pageH / embedded.height);
+              drawW = embedded.width * fitScale;
+              drawH = embedded.height * fitScale;
+            }
+            page.drawImage(embedded, {
+              x: (pageW - drawW) / 2,
+              y: (pageH - drawH) / 2,
+              width: drawW,
+              height: drawH,
+            });
+          }
+        } catch {}
       }
-    } catch {}
+    }
   }
 
-  // Outer & inner decorative borders
-  if ((layout.borderWidth || 0) > 0) {
+  // Only draw procedural outer/inner border when borderWidth > 0 (custom backgrounds typically set borderWidth = 0)
+  if (!renderedPdfBg && (layout.borderWidth || 0) > 0) {
     const bw = layout.borderWidth * scale;
     page.drawRectangle({
       x: 16 * scale,
@@ -122,7 +356,7 @@ export async function generateCertificatePdf(params: {
     });
   }
 
-  if (layout.innerBorderColor) {
+  if (!renderedPdfBg && layout.innerBorderColor) {
     page.drawRectangle({
       x: 28 * scale,
       y: 28 * scale,
@@ -133,14 +367,61 @@ export async function generateCertificatePdf(params: {
     });
   }
 
-  // Embed standard PDF fonts
+  // 3. Embed bundled OFL Unicode TTF fonts via fontkit, falling back cleanly if unavailable
+  const embedWithFallback = async (
+    ttfFile: string,
+    stdFont: StandardFonts
+  ): Promise<PDFFont> => {
+    const bytes = loadFontBytesCached(ttfFile);
+    if (bytes) {
+      try {
+        return await pdfDoc.embedFont(bytes, { subset: false });
+      } catch {}
+    }
+    return pdfDoc.embedFont(stdFont);
+  };
+
   const fonts = {
-    Helvetica: await pdfDoc.embedFont(StandardFonts.Helvetica),
-    HelveticaBold: await pdfDoc.embedFont(StandardFonts.HelveticaBold),
-    Times: await pdfDoc.embedFont(StandardFonts.TimesRoman),
-    TimesBold: await pdfDoc.embedFont(StandardFonts.TimesRomanBold),
-    Courier: await pdfDoc.embedFont(StandardFonts.Courier),
-    CourierBold: await pdfDoc.embedFont(StandardFonts.CourierBold),
+    Sans: await embedWithFallback("NotoSans-Regular.ttf", StandardFonts.Helvetica),
+    SansBold: await embedWithFallback("NotoSans-Bold.ttf", StandardFonts.HelveticaBold),
+    Serif: await embedWithFallback("NotoSerif-Regular.ttf", StandardFonts.TimesRoman),
+    SerifBold: await embedWithFallback("NotoSerif-Bold.ttf", StandardFonts.TimesRomanBold),
+    Mono: await embedWithFallback("JetBrainsMono-Regular.ttf", StandardFonts.Courier),
+    MonoBold: await embedWithFallback("JetBrainsMono-Bold.ttf", StandardFonts.CourierBold),
+  };
+
+  let devanagariFont: PDFFont | null = null;
+  const getDevanagariFont = async () => {
+    if (devanagariFont) return devanagariFont;
+    const bytes = loadFontBytesCached("NotoSansDevanagari-Regular.ttf");
+    if (bytes) {
+      try {
+        devanagariFont = await pdfDoc.embedFont(bytes, { subset: false });
+        return devanagariFont;
+      } catch {}
+    }
+    return null;
+  };
+
+  const resolveFontForElement = async (
+    el: CertificateElement,
+    textValue: string
+  ): Promise<PDFFont> => {
+    // Multilingual Devanagari auto-routing so Hindi/Sanskrit recipient names render crisply
+    if (/[\u0900-\u097F]/.test(textValue)) {
+      const dev = await getDevanagariFont();
+      if (dev) return dev;
+    }
+
+    const family = el.fontFamily || "Sans";
+    const isBold = el.fontWeight === "bold";
+    if (family === "Times" || family === "Serif") {
+      return isBold ? fonts.SerifBold : fonts.Serif;
+    }
+    if (family === "Courier" || family === "Mono") {
+      return isBold ? fonts.MonoBold : fonts.Mono;
+    }
+    return isBold ? fonts.SansBold : fonts.Sans;
   };
 
   const sortedElements = [...(layout.elements || [])].sort(
@@ -151,8 +432,8 @@ export async function generateCertificatePdf(params: {
     const x = el.x * scaleX;
     const w = el.width * scaleX;
     const h = el.height * scaleY;
-    // PDF y-axis originates at bottom-left
     const pdfTopY = pageH - el.y * scaleY;
+    const rotateAngle = el.rotation ? degrees(-el.rotation) : undefined;
 
     if (el.type === "shape") {
       page.drawRectangle({
@@ -164,48 +445,78 @@ export async function generateCertificatePdf(params: {
         borderColor: el.borderColor ? hexToRgb(el.borderColor) : undefined,
         borderWidth: el.borderWidth ? el.borderWidth * scale : undefined,
         opacity: el.opacity ?? 1,
+        rotate: rotateAngle,
       });
       continue;
     }
 
     if (el.type === "qr") {
       const verifyUrl =
-        resolvePlaceholders(el.content || "{{verification_url}}", params.values) ||
+        resolvePlaceholders(el.content || "{{verification_url}}", params.values).trim() ||
         params.values.verification_url ||
         "https://www.nimblux.xyz/certificates/verify";
       const qrPng = await QRCode.toBuffer(verifyUrl, {
-        width: 280,
-        margin: 1,
+        width: 400,
+        margin: 2,
         color: { dark: "#090B0B", light: "#FFFFFF" },
         errorCorrectionLevel: "M",
       });
       const embeddedQr = await pdfDoc.embedPng(qrPng);
       const size = Math.min(w, h);
+      const qrX = x + (w - size) / 2;
+      const qrY = pdfTopY - size;
       page.drawRectangle({
-        x: x - 3,
-        y: pdfTopY - size - 3,
+        x: qrX - 3,
+        y: qrY - 3,
         width: size + 6,
         height: size + 6,
         color: rgb(1, 1, 1),
       });
       page.drawImage(embeddedQr, {
-        x,
-        y: pdfTopY - size,
+        x: qrX,
+        y: qrY,
         width: size,
         height: size,
       });
+      // Clickable PDF hyperlink annotation over the QR block
+      addClickableLinkAnnotation(pdfDoc, page, [qrX, qrY, qrX + size, qrY + size], verifyUrl);
       continue;
     }
 
-    if (el.type === "image" && el.src && isSafeUrl(el.src) && el.src.startsWith("http")) {
+    if (el.type === "image") {
+      const resolvedSrc = resolvePlaceholders(el.src || "", params.values).trim();
+      if (!resolvedSrc) continue;
+      const asset = await fetchBinaryAsset(resolvedSrc);
+      if (!asset) continue;
       try {
-        const res = await fetch(el.src);
-        if (res.ok) {
-          const bytes = new Uint8Array(await res.arrayBuffer());
-          const ct = res.headers.get("content-type") || "";
-          const img = ct.includes("png") ? await pdfDoc.embedPng(bytes) : await pdfDoc.embedJpg(bytes);
-          page.drawImage(img, { x, y: pdfTopY - h, width: w, height: h });
+        const img = isPngBytes(asset.bytes)
+          ? await pdfDoc.embedPng(asset.bytes)
+          : isJpgBytes(asset.bytes)
+          ? await pdfDoc.embedJpg(asset.bytes)
+          : null;
+        if (!img) continue;
+
+        let drawW = w;
+        let drawH = h;
+        let drawX = x;
+        let drawY = pdfTopY - h;
+
+        if ((el.objectFit || "contain") === "contain") {
+          const fit = Math.min(w / img.width, h / img.height);
+          drawW = img.width * fit;
+          drawH = img.height * fit;
+          drawX = x + (w - drawW) / 2;
+          drawY = pdfTopY - h + (h - drawH) / 2;
         }
+
+        page.drawImage(img, {
+          x: drawX,
+          y: drawY,
+          width: drawW,
+          height: drawH,
+          opacity: el.opacity ?? 1,
+          rotate: rotateAngle,
+        });
       } catch {}
       continue;
     }
@@ -214,46 +525,84 @@ export async function generateCertificatePdf(params: {
       const resolved = resolvePlaceholders(el.content || "", params.values).trim();
       if (!resolved) continue;
 
-      const family = el.fontFamily || "Helvetica";
-      const isBold = el.fontWeight === "bold";
-      const font =
-        family === "Times"
-          ? isBold
-            ? fonts.TimesBold
-            : fonts.Times
-          : family === "Courier"
-          ? isBold
-            ? fonts.CourierBold
-            : fonts.Courier
-          : isBold
-          ? fonts.HelveticaBold
-          : fonts.Helvetica;
+      const font = await resolveFontForElement(el, resolved);
+      const safeText = safeEncodeString(resolved, font);
+      const baseFontSize = Math.max(7, (el.fontSize || 16) * scale);
+      const minFontSize = Math.max(6, (el.minFontSize || Math.min(12, el.fontSize || 12)) * scale);
+      const letterSpacingPt = (el.letterSpacing || 0) * scale;
+      const lineHeightFactor = el.lineHeight || 1.35;
 
-      const fontSize = Math.max(7, (el.fontSize || 16) * scale);
-      const lines = wrapText(resolved, font, fontSize, w);
-      const lineStep = fontSize * (el.lineHeight || 1.35);
+      let chosenFontSize = baseFontSize;
+      let lines = wrapText(safeText, font, chosenFontSize, w, letterSpacingPt);
+
+      // Auto-fit long names or statements cleanly inside the element bounding box
+      while (chosenFontSize > minFontSize) {
+        const totalTextHeight = lines.length * chosenFontSize * lineHeightFactor;
+        const maxSingleLineWidth = Math.max(
+          ...lines.map((l) => measureLineWidth(l, font, chosenFontSize, letterSpacingPt)),
+          0
+        );
+        if (totalTextHeight <= h * 1.15 && maxSingleLineWidth <= w * 1.01) {
+          break;
+        }
+        chosenFontSize = Math.max(minFontSize, chosenFontSize - 1);
+        lines = wrapText(safeText, font, chosenFontSize, w, letterSpacingPt);
+        if (chosenFontSize === minFontSize) break;
+      }
+
+      const lineStep = chosenFontSize * lineHeightFactor;
       const color = hexToRgb(el.color);
 
       lines.forEach((line, idx) => {
-        const textWidth = font.widthOfTextAtSize(line, fontSize);
+        const textWidth = measureLineWidth(line, font, chosenFontSize, letterSpacingPt);
         let drawX = x;
         if (el.textAlign === "center") {
           drawX = x + (w - textWidth) / 2;
         } else if (el.textAlign === "right") {
           drawX = x + w - textWidth;
         }
-        const drawY = pdfTopY - fontSize - idx * lineStep;
-        if (drawY > 12) {
-          page.drawText(line, {
-            x: drawX,
-            y: drawY,
-            size: fontSize,
-            font,
-            color,
-            opacity: el.opacity ?? 1,
-          });
+        const drawY = pdfTopY - chosenFontSize - idx * lineStep;
+        if (drawY > 8) {
+          if (letterSpacingPt > 0.2) {
+            let cursorX = drawX;
+            for (const ch of Array.from(line)) {
+              page.drawText(ch, {
+                x: cursorX,
+                y: drawY,
+                size: chosenFontSize,
+                font,
+                color,
+                opacity: el.opacity ?? 1,
+                rotate: rotateAngle,
+              });
+              cursorX += font.widthOfTextAtSize(ch, chosenFontSize) + letterSpacingPt;
+            }
+          } else {
+            page.drawText(line, {
+              x: drawX,
+              y: drawY,
+              size: chosenFontSize,
+              font,
+              color,
+              opacity: el.opacity ?? 1,
+              rotate: rotateAngle,
+            });
+          }
         }
       });
+
+      // Attach clickable PDF verification URI annotation if element defines href
+      if (el.href) {
+        const resolvedHref = resolvePlaceholders(el.href, params.values).trim();
+        if (resolvedHref) {
+          addClickableLinkAnnotation(
+            pdfDoc,
+            page,
+            [x, pdfTopY - h, x + w, pdfTopY],
+            resolvedHref
+          );
+        }
+      }
     }
   }
 
@@ -261,5 +610,5 @@ export async function generateCertificatePdf(params: {
   const buffer = Buffer.from(pdfBytes);
   const documentHash = computeDocumentHash(buffer);
 
-  return { pdfBytes, buffer, documentHash };
+  return { pdfBytes, buffer, documentHash, dimensions };
 }

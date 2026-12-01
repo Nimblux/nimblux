@@ -22,24 +22,25 @@ export async function POST(
       return NextResponse.json({ error: "Revocation reason is required." }, { status: 400 });
     }
 
-    const updated = await prisma.issuedCertificate.update({
-      where: { id: cert.id },
-      data: {
-        verificationStatus: "REVOKED",
-        revokedReason: reason.trim(),
-      },
-    });
-
-    await prisma.certificateAuditLog.create({
-      data: {
-        certificateId: cert.id,
-        performedBy: user.id,
-        action: "REVOKED",
-        previousVersion: JSON.stringify({ verificationStatus: cert.verificationStatus }),
-        newVersion: JSON.stringify({ verificationStatus: "REVOKED", revokedReason: reason.trim() }),
-        reason: reason.trim(),
-      },
-    });
+    const [updated] = await prisma.$transaction([
+      prisma.issuedCertificate.update({
+        where: { id: cert.id },
+        data: {
+          verificationStatus: "REVOKED",
+          revokedReason: reason.trim(),
+        },
+      }),
+      prisma.certificateAuditLog.create({
+        data: {
+          certificateId: cert.id,
+          performedBy: user.id,
+          action: "REVOKED",
+          previousVersion: JSON.stringify({ verificationStatus: cert.verificationStatus }),
+          newVersion: JSON.stringify({ verificationStatus: "REVOKED", revokedReason: reason.trim() }),
+          reason: reason.trim(),
+        },
+      }),
+    ]);
 
     if (user.role === "ADMIN") {
       await logAdminAudit({

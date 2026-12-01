@@ -37,9 +37,10 @@ export default function CertificatePreviewCanvas({
   useEffect(() => {
     let active = true;
     QRCode.toDataURL(verifyUrl, {
-      width: 220,
-      margin: 1,
+      width: 260,
+      margin: 2,
       color: { dark: "#090B0B", light: "#FFFFFF" },
+      errorCorrectionLevel: "M",
     })
       .then((url) => {
         if (active) setQrDataUrl(url);
@@ -50,50 +51,70 @@ export default function CertificatePreviewCanvas({
     };
   }, [verifyUrl]);
 
-  const bgImage = backgroundAsset || effectiveLayout.backgroundImage;
+  const rawBg = backgroundAsset || effectiveLayout.backgroundImage || "";
+  const bgImage = showPlaceholdersRaw ? rawBg : resolvePlaceholders(rawBg, values).trim();
+  const isPdfBg =
+    Boolean(bgImage) &&
+    (bgImage.toLowerCase().endsWith(".pdf") || bgImage.includes("/raw/upload/"));
 
   return (
     <div className={`w-full overflow-hidden ${className}`}>
       <div
-        className="relative w-full mx-auto shadow-2xl overflow-hidden select-none"
+        className="relative w-full mx-auto shadow-2xl overflow-hidden select-none rounded-sm"
         style={{
           aspectRatio: `${width} / ${height}`,
-          backgroundColor: effectiveLayout.backgroundColor || "#0B0E0D",
+          backgroundColor: effectiveLayout.backgroundColor || "#FFFFFF",
+          containerType: "inline-size",
         }}
       >
-        {bgImage && !bgImage.toLowerCase().endsWith(".pdf") && (
+        {bgImage && isPdfBg && (
+          <object
+            data={`${bgImage}#toolbar=0&navpanes=0&scrollbar=0&view=Fit`}
+            type="application/pdf"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            aria-label="Custom PDF Certificate Background"
+          >
+            <div className="absolute inset-0 flex items-center justify-center bg-black/10 text-[11px] font-mono text-zinc-700 p-4 text-center">
+              Vector PDF background attached (embedded in generated PDF download)
+            </div>
+          </object>
+        )}
+
+        {bgImage && !isPdfBg && (
           <img
             src={bgImage}
             alt="Certificate Background"
-            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+            className="absolute inset-0 w-full h-full object-contain pointer-events-none"
           />
         )}
 
-        {/* Outer Border */}
-        {(effectiveLayout.borderWidth || 0) > 0 && (
+        {/* Outer Border (same proportions as pdf.ts) */}
+        {!isPdfBg && (effectiveLayout.borderWidth || 0) > 0 && (
           <div
             className="absolute pointer-events-none"
             style={{
               inset: `${(16 / height) * 100}% ${(16 / width) * 100}%`,
-              border: `${Math.max(1, effectiveLayout.borderWidth * 0.6)}px solid ${
-                effectiveLayout.borderColor || "#D8B77A"
-              }`,
+              borderWidth: `${((effectiveLayout.borderWidth || 0) / width) * 100}cqw`,
+              borderStyle: "solid",
+              borderColor: effectiveLayout.borderColor || "#D8B77A",
             }}
           />
         )}
 
         {/* Inner Border */}
-        {effectiveLayout.innerBorderColor && (
+        {!isPdfBg && effectiveLayout.innerBorderColor && (
           <div
             className="absolute pointer-events-none"
             style={{
               inset: `${(28 / height) * 100}% ${(28 / width) * 100}%`,
-              border: `1px solid ${effectiveLayout.innerBorderColor}`,
+              borderWidth: `${(1.2 / width) * 100}cqw`,
+              borderStyle: "solid",
+              borderColor: effectiveLayout.innerBorderColor,
             }}
           />
         )}
 
-        {/* Elements */}
+        {/* Canonical Elements */}
         {[...(effectiveLayout.elements || [])]
           .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0))
           .map((el) => {
@@ -101,6 +122,7 @@ export default function CertificatePreviewCanvas({
             const topPct = (el.y / height) * 100;
             const widthPct = (el.width / width) * 100;
             const heightPct = (el.height / height) * 100;
+            const transform = el.rotation ? `rotate(${el.rotation}deg)` : undefined;
 
             if (el.type === "shape") {
               return (
@@ -114,10 +136,13 @@ export default function CertificatePreviewCanvas({
                     height: `${heightPct}%`,
                     backgroundColor: el.fillColor || "transparent",
                     border: el.borderWidth
-                      ? `${el.borderWidth}px solid ${el.borderColor || "#D8B77A"}`
+                      ? `${((el.borderWidth || 1) / width) * 100}cqw solid ${
+                          el.borderColor || "#D8B77A"
+                        }`
                       : undefined,
                     borderRadius: el.borderRadius ? `${el.borderRadius}px` : undefined,
                     opacity: el.opacity ?? 1,
+                    transform,
                     zIndex: el.zIndex || 1,
                   }}
                 />
@@ -125,18 +150,21 @@ export default function CertificatePreviewCanvas({
             }
 
             if (el.type === "qr") {
+              const size = Math.min(el.width, el.height);
+              const innerLeft = leftPct + ((el.width - size) / 2 / width) * 100;
               return (
                 <div
                   key={el.id}
                   style={{
                     position: "absolute",
-                    left: `${leftPct}%`,
+                    left: `${innerLeft}%`,
                     top: `${topPct}%`,
-                    width: `${widthPct}%`,
-                    height: `${heightPct}%`,
+                    width: `${(size / width) * 100}%`,
+                    height: `${(size / height) * 100}%`,
+                    transform,
                     zIndex: el.zIndex || 5,
                   }}
-                  className="bg-white p-1 rounded shadow-sm flex items-center justify-center"
+                  className="bg-white p-[2px] rounded-sm shadow-sm flex items-center justify-center"
                 >
                   {qrDataUrl ? (
                     <img
@@ -151,12 +179,16 @@ export default function CertificatePreviewCanvas({
               );
             }
 
-            if (el.type === "image" && el.src) {
+            if (el.type === "image") {
+              const resolvedSrc = showPlaceholdersRaw
+                ? el.src || ""
+                : resolvePlaceholders(el.src || "", values).trim();
+              if (!resolvedSrc) return null;
+
+              const zoomFactor = el.cropZoom && el.cropZoom > 1 ? el.cropZoom : undefined;
               return (
-                <img
+                <div
                   key={el.id}
-                  src={el.src}
-                  alt={el.label || "Certificate asset"}
                   style={{
                     position: "absolute",
                     left: `${leftPct}%`,
@@ -164,26 +196,40 @@ export default function CertificatePreviewCanvas({
                     width: `${widthPct}%`,
                     height: `${heightPct}%`,
                     opacity: el.opacity ?? 1,
+                    transform,
                     zIndex: el.zIndex || 3,
+                    overflow: "hidden",
+                    borderRadius: el.borderRadius ? `${el.borderRadius}px` : undefined,
                   }}
-                  className="object-contain"
-                />
+                >
+                  <img
+                    src={resolvedSrc}
+                    alt={el.label || "Certificate asset"}
+                    className={`w-full h-full ${
+                      el.objectFit === "cover" ? "object-cover" : "object-contain"
+                    }`}
+                    style={zoomFactor ? { transform: `scale(${zoomFactor})` } : undefined}
+                  />
+                </div>
               );
             }
 
             if (el.type === "text") {
-              const text = showPlaceholdersRaw
+              const rawText = showPlaceholdersRaw
                 ? el.content || ""
-                : resolvePlaceholders(el.content || "", values);
-              const fontFamily =
-                el.fontFamily === "Times"
-                  ? "Georgia, 'Times New Roman', serif"
-                  : el.fontFamily === "Courier"
-                  ? "ui-monospace, SFMono-Regular, Menlo, monospace"
-                  : "Inter, -apple-system, sans-serif";
+                : resolvePlaceholders(el.content || "", values).trim();
+              if (!rawText) return null;
 
-              // Scale font size proportionally using container query / cqw fallback with clamp
-              const vwRatio = ((el.fontSize || 16) / width) * 100;
+              const family = el.fontFamily || "Sans";
+              const fontFamily =
+                family === "Times" || family === "Serif"
+                  ? "Georgia, 'Noto Serif', 'Times New Roman', serif"
+                  : family === "Courier" || family === "Mono"
+                  ? "var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace"
+                  : "var(--font-inter), 'Noto Sans', -apple-system, sans-serif";
+
+              const cqwSize = ((el.fontSize || 16) / width) * 100;
+              const letterCqw = el.letterSpacing ? (el.letterSpacing / width) * 100 : 0;
 
               return (
                 <div
@@ -195,18 +241,20 @@ export default function CertificatePreviewCanvas({
                     width: `${widthPct}%`,
                     minHeight: `${heightPct}%`,
                     fontFamily,
-                    fontSize: `clamp(8px, ${vwRatio.toFixed(2)}cqw, ${el.fontSize || 16}px)`,
+                    fontSize: `${cqwSize.toFixed(3)}cqw`,
                     fontWeight: el.fontWeight === "bold" ? 700 : 400,
-                    color: el.color || "#F5F1E8",
+                    color: el.color || "#111827",
                     textAlign: el.textAlign || "left",
                     lineHeight: el.lineHeight || 1.35,
-                    letterSpacing: el.letterSpacing ? `${el.letterSpacing}px` : undefined,
+                    letterSpacing: letterCqw ? `${letterCqw.toFixed(3)}cqw` : undefined,
                     opacity: el.opacity ?? 1,
+                    transform,
                     zIndex: el.zIndex || 4,
                     whiteSpace: "pre-wrap",
+                    wordBreak: "break-word",
                   }}
                 >
-                  {text}
+                  {rawText}
                 </div>
               );
             }

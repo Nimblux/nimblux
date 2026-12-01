@@ -20,11 +20,14 @@ export const CERTIFICATE_PLACEHOLDERS = [
   "{{recipient_name}}",
   "{{event_name}}",
   "{{certificate_title}}",
+  "{{body_statement}}",
   "{{achievement}}",
   "{{team_name}}",
   "{{rank}}",
   "{{college_name}}",
+  "{{metadata_line}}",
   "{{organization_name}}",
+  "{{issuer_header}}",
   "{{event_date}}",
   "{{issue_date}}",
   "{{credential_id}}",
@@ -36,6 +39,94 @@ export const CERTIFICATE_PLACEHOLDERS = [
   "{{custom_message}}",
 ] as const;
 
+export type PagePresetKey =
+  | "A4_LANDSCAPE"
+  | "A4_PORTRAIT"
+  | "LETTER_LANDSCAPE"
+  | "LETTER_PORTRAIT"
+  | "CUSTOM";
+
+export interface PageDimensionsSpec {
+  preset: PagePresetKey;
+  label: string;
+  orientation: "LANDSCAPE" | "PORTRAIT";
+  canvasWidth: number; // 96 DPI canonical CSS/editor pixels
+  canvasHeight: number;
+  pdfWidth: number; // 72 DPI exact PDF points
+  pdfHeight: number;
+}
+
+export const PAGE_PRESETS: Record<Exclude<PagePresetKey, "CUSTOM">, PageDimensionsSpec> = {
+  A4_LANDSCAPE: {
+    preset: "A4_LANDSCAPE",
+    label: "A4 Landscape (841.89 × 595.28 pt)",
+    orientation: "LANDSCAPE",
+    canvasWidth: 1123,
+    canvasHeight: 794,
+    pdfWidth: 841.89,
+    pdfHeight: 595.28,
+  },
+  A4_PORTRAIT: {
+    preset: "A4_PORTRAIT",
+    label: "A4 Portrait (595.28 × 841.89 pt)",
+    orientation: "PORTRAIT",
+    canvasWidth: 794,
+    canvasHeight: 1123,
+    pdfWidth: 595.28,
+    pdfHeight: 841.89,
+  },
+  LETTER_LANDSCAPE: {
+    preset: "LETTER_LANDSCAPE",
+    label: "US Letter Landscape (792 × 612 pt)",
+    orientation: "LANDSCAPE",
+    canvasWidth: 1056,
+    canvasHeight: 816,
+    pdfWidth: 792,
+    pdfHeight: 612,
+  },
+  LETTER_PORTRAIT: {
+    preset: "LETTER_PORTRAIT",
+    label: "US Letter Portrait (612 × 792 pt)",
+    orientation: "PORTRAIT",
+    canvasWidth: 816,
+    canvasHeight: 1056,
+    pdfWidth: 612,
+    pdfHeight: 792,
+  },
+};
+
+export function resolvePageDimensions(params: {
+  pagePreset?: string | null;
+  orientation?: string | null;
+  width?: number | null;
+  height?: number | null;
+}): PageDimensionsSpec {
+  const presetKey = (params.pagePreset || "") as PagePresetKey;
+  if (presetKey && presetKey !== "CUSTOM" && PAGE_PRESETS[presetKey]) {
+    return PAGE_PRESETS[presetKey];
+  }
+
+  const w = params.width && params.width >= 300 ? params.width : 1123;
+  const h = params.height && params.height >= 300 ? params.height : 794;
+
+  // Match canonical A4 or US Letter ratios cleanly
+  if (w === 1123 && h === 794) return PAGE_PRESETS.A4_LANDSCAPE;
+  if (w === 794 && h === 1123) return PAGE_PRESETS.A4_PORTRAIT;
+  if (w === 1056 && h === 816) return PAGE_PRESETS.LETTER_LANDSCAPE;
+  if (w === 816 && h === 1056) return PAGE_PRESETS.LETTER_PORTRAIT;
+
+  const isPortrait = params.orientation === "PORTRAIT" || h > w;
+  return {
+    preset: "CUSTOM",
+    label: `Custom (${w} × ${h} px)`,
+    orientation: isPortrait ? "PORTRAIT" : "LANDSCAPE",
+    canvasWidth: w,
+    canvasHeight: h,
+    pdfWidth: Number(((w * 72) / 96).toFixed(2)),
+    pdfHeight: Number(((h * 72) / 96).toFixed(2)),
+  };
+}
+
 export type CertificateElementType = "text" | "qr" | "image" | "shape";
 
 export interface CertificateElement {
@@ -43,13 +134,17 @@ export interface CertificateElement {
   type: CertificateElementType;
   label?: string;
   content?: string; // supports {{placeholders}}
-  src?: string; // for logos/signatures/images
-  x: number; // canvas coordinate
-  y: number;
+  src?: string; // supports URL or {{organization_logo}} / {{signature_1_image}} placeholders
+  x: number; // 96 DPI canonical canvas top-left X
+  y: number; // 96 DPI canonical canvas top-left Y
   width: number;
   height: number;
-  fontFamily?: "Helvetica" | "Times" | "Courier";
+  rotation?: number; // degrees clockwise
+  locked?: boolean;
+  fontFamily?: "Helvetica" | "Times" | "Courier" | "Sans" | "Serif" | "Mono";
   fontSize?: number;
+  minFontSize?: number;
+  autoFit?: boolean;
   fontWeight?: "normal" | "bold";
   color?: string;
   textAlign?: "left" | "center" | "right";
@@ -59,8 +154,11 @@ export interface CertificateElement {
   borderColor?: string;
   borderWidth?: number;
   borderRadius?: number;
+  objectFit?: "contain" | "cover";
+  cropZoom?: number;
   opacity?: number;
   zIndex?: number;
+  href?: string;
 }
 
 export interface CertificateLayoutConfig {
@@ -70,6 +168,7 @@ export interface CertificateLayoutConfig {
   borderWidth: number;
   innerBorderColor?: string;
   accentColor: string;
+  isDarkTheme?: boolean;
   elements: CertificateElement[];
 }
 
@@ -79,9 +178,98 @@ export interface BuiltInTemplatePreset {
   description: string;
   category: string;
   orientation: "LANDSCAPE" | "PORTRAIT";
+  pagePreset: PagePresetKey;
   width: number;
   height: number;
   layout: CertificateLayoutConfig;
+}
+
+export interface SignatureBlockInput {
+  imageUrl?: string | null;
+  name: string;
+  designation: string;
+  organization?: string | null;
+}
+
+/**
+ * Generates clean, category-aware formal wording without awkward phrases such as
+ * "for Participant in Event".
+ */
+export function buildCategoryBodyStatement(params: {
+  category: string;
+  recipientName: string;
+  eventName: string;
+  achievement?: string | null;
+  rank?: string | null;
+  customMessage?: string | null;
+}): string {
+  const cat = (params.category || "").toLowerCase();
+  const recipient = params.recipientName.trim();
+  const event = params.eventName.trim();
+  const rawAchievement = (params.achievement || "").trim();
+  const isGenericRoleOnly =
+    !rawAchievement ||
+    /^(participant|participation|attendee|attended|member|completed|completion)$/i.test(rawAchievement);
+  const rankOrAchievement =
+    (params.rank || "").trim() ||
+    (!isGenericRoleOnly ? rawAchievement : "a winning distinction");
+
+  let sentence = "";
+  if (cat.includes("winner") || cat.includes("runner") || cat.includes("finalist")) {
+    sentence = `This certificate is awarded to ${recipient} for securing ${rankOrAchievement} in ${event}.`;
+  } else if (
+    cat.includes("appreciation") ||
+    cat.includes("volunteer") ||
+    cat.includes("coordinator") ||
+    cat.includes("mentor") ||
+    cat.includes("judge")
+  ) {
+    sentence = `This certificate is presented to ${recipient} in recognition of their valuable contribution and dedication to ${event}.`;
+  } else if (cat.includes("completion") || cat.includes("internship")) {
+    sentence = `This certificate is awarded to ${recipient} for successfully completing ${event}.`;
+  } else if (cat.includes("achievement") || cat.includes("excellence")) {
+    sentence = isGenericRoleOnly
+      ? `This certificate is awarded to ${recipient} in recognition of outstanding achievement in ${event}.`
+      : `This certificate is awarded to ${recipient} in recognition of outstanding achievement (${rawAchievement}) in ${event}.`;
+  } else if (cat.includes("ambassador")) {
+    sentence = `This certificate is awarded to ${recipient} for successfully serving as a Campus Ambassador for ${event}.`;
+  } else if (cat.includes("participation")) {
+    sentence = isGenericRoleOnly
+      ? `This certificate is awarded to ${recipient} for successfully participating in ${event}.`
+      : `This certificate is awarded to ${recipient} for successfully participating in ${event} — ${rawAchievement}.`;
+  } else {
+    sentence = isGenericRoleOnly
+      ? `This certificate is awarded to ${recipient} in recognition of active participation in ${event}.`
+      : `This certificate is awarded to ${recipient} for ${rawAchievement} in ${event}.`;
+  }
+
+  const custom = (params.customMessage || "").trim();
+  return custom ? `${sentence} ${custom}` : sentence;
+}
+
+export function formatIssuerHeader(organizationName: string): string {
+  const org = (organizationName || "NIMBLUX").trim();
+  if (/nimblux/i.test(org)) {
+    return "NIMBLUX  •  OFFICIAL VERIFIED CREDENTIAL";
+  }
+  return `${org.toUpperCase()}  •  VERIFIED VIA NIMBLUX`;
+}
+
+export function formatTeamAndCollegeMetadata(params: {
+  rank?: string | null;
+  teamName?: string | null;
+  collegeName?: string | null;
+  participantRole?: string | null;
+}): string {
+  const parts: string[] = [];
+  if (params.participantRole?.trim()) parts.push(`Role: ${params.participantRole.trim()}`);
+  if (params.rank?.trim()) parts.push(params.rank.trim());
+  if (params.teamName?.trim()) {
+    const t = params.teamName.trim();
+    parts.push(/^team\s+/i.test(t) ? t : `Team: ${t}`);
+  }
+  if (params.collegeName?.trim()) parts.push(`Institution: ${params.collegeName.trim()}`);
+  return parts.join("   •   ");
 }
 
 function createStandardElements(opts: {
@@ -90,25 +278,58 @@ function createStandardElements(opts: {
   nameColor: string;
   accentColor: string;
   mutedColor: string;
+  surfaceTint?: string;
+  isDarkTheme?: boolean;
   defaultTitle?: string;
+  logoPath?: string;
 }): CertificateElement[] {
-  return [
+  const logoSrc = opts.logoPath || (opts.isDarkTheme ? "/nimblux-logo-white.png" : "/nimblux-logo-dark.png");
+
+  const elements: CertificateElement[] = [];
+
+  if (opts.surfaceTint) {
+    elements.push({
+      id: "top-accent-band",
+      type: "shape",
+      label: "Header Accent Band",
+      x: 28,
+      y: 28,
+      width: 1067,
+      height: 10,
+      fillColor: opts.surfaceTint,
+      zIndex: 1,
+    });
+  }
+
+  elements.push(
+    {
+      id: "brand-logo",
+      type: "image",
+      label: "Organization Logo",
+      src: logoSrc,
+      x: 501,
+      y: 48,
+      width: 121,
+      height: 36,
+      objectFit: "contain",
+      zIndex: 2,
+    },
     {
       id: "brand-header",
       type: "text",
-      label: "Issuer Brand",
-      content: "{{organization_name}}  •  NIMBLUX VERIFIED",
+      label: "Issuer Header",
+      content: "{{issuer_header}}",
       x: 112,
-      y: 78,
+      y: 94,
       width: 900,
-      height: 30,
-      fontFamily: "Courier",
-      fontSize: 13,
+      height: 24,
+      fontFamily: "Mono",
+      fontSize: 11,
       fontWeight: "bold",
       color: opts.accentColor,
       textAlign: "center",
-      letterSpacing: 3,
-      zIndex: 2,
+      letterSpacing: 2.5,
+      zIndex: 3,
     },
     {
       id: "cert-title",
@@ -116,27 +337,29 @@ function createStandardElements(opts: {
       label: "Certificate Title",
       content: opts.defaultTitle || "{{certificate_title}}",
       x: 92,
-      y: 135,
+      y: 132,
       width: 940,
-      height: 54,
-      fontFamily: "Times",
-      fontSize: 40,
+      height: 52,
+      fontFamily: "Serif",
+      fontSize: 38,
+      minFontSize: 22,
+      autoFit: true,
       fontWeight: "bold",
       color: opts.titleColor,
       textAlign: "center",
-      zIndex: 3,
+      zIndex: 4,
     },
     {
       id: "presented-to",
       type: "text",
       label: "Subtitle",
-      content: "THIS CERTIFICATE IS PROUDLY PRESENTED TO",
+      content: "THIS CREDENTIAL IS PROUDLY PRESENTED TO",
       x: 162,
-      y: 218,
+      y: 204,
       width: 800,
-      height: 26,
-      fontFamily: "Helvetica",
-      fontSize: 12,
+      height: 22,
+      fontFamily: "Sans",
+      fontSize: 11,
       fontWeight: "bold",
       color: opts.mutedColor,
       textAlign: "center",
@@ -149,11 +372,13 @@ function createStandardElements(opts: {
       label: "Recipient Name",
       content: "{{recipient_name}}",
       x: 92,
-      y: 265,
+      y: 238,
       width: 940,
-      height: 64,
-      fontFamily: "Times",
-      fontSize: 48,
+      height: 62,
+      fontFamily: "Serif",
+      fontSize: 44,
+      minFontSize: 24,
+      autoFit: true,
       fontWeight: "bold",
       color: opts.nameColor,
       textAlign: "center",
@@ -163,9 +388,9 @@ function createStandardElements(opts: {
       id: "divider-line",
       type: "shape",
       label: "Accent Rule",
-      x: 362,
-      y: 342,
-      width: 400,
+      x: 382,
+      y: 312,
+      width: 360,
       height: 2,
       fillColor: opts.accentColor,
       zIndex: 5,
@@ -173,15 +398,16 @@ function createStandardElements(opts: {
     {
       id: "achievement-copy",
       type: "text",
-      label: "Achievement & Event",
-      content:
-        "for {{achievement}} in {{event_name}}. {{custom_message}}",
-      x: 152,
-      y: 372,
-      width: 820,
-      height: 88,
-      fontFamily: "Helvetica",
-      fontSize: 17,
+      label: "Formal Statement",
+      content: "{{body_statement}}",
+      x: 142,
+      y: 334,
+      width: 840,
+      height: 82,
+      fontFamily: "Sans",
+      fontSize: 16,
+      minFontSize: 11,
+      autoFit: true,
       fontWeight: "normal",
       color: opts.bodyColor,
       textAlign: "center",
@@ -191,13 +417,13 @@ function createStandardElements(opts: {
     {
       id: "team-rank",
       type: "text",
-      label: "Rank / College",
-      content: "{{rank}} {{team_name}} {{college_name}}",
-      x: 162,
-      y: 468,
-      width: 800,
-      height: 28,
-      fontFamily: "Courier",
+      label: "Team & Institution Metadata",
+      content: "{{metadata_line}}",
+      x: 112,
+      y: 428,
+      width: 900,
+      height: 30,
+      fontFamily: "Sans",
       fontSize: 13,
       fontWeight: "bold",
       color: opts.accentColor,
@@ -205,16 +431,56 @@ function createStandardElements(opts: {
       zIndex: 7,
     },
     {
+      id: "event-date-line",
+      type: "text",
+      label: "Event Date",
+      content: "Event Date: {{event_date}}",
+      x: 262,
+      y: 462,
+      width: 600,
+      height: 22,
+      fontFamily: "Sans",
+      fontSize: 12,
+      fontWeight: "normal",
+      color: opts.mutedColor,
+      textAlign: "center",
+      zIndex: 7,
+    },
+    {
+      id: "signature-1-image",
+      type: "image",
+      label: "Signatory Signature Image",
+      src: "{{signature_1_image}}",
+      x: 142,
+      y: 526,
+      width: 180,
+      height: 52,
+      objectFit: "contain",
+      zIndex: 8,
+    },
+    {
+      id: "signature-line",
+      type: "shape",
+      label: "Signature Rule",
+      x: 102,
+      y: 584,
+      width: 260,
+      height: 1.5,
+      fillColor: opts.accentColor,
+      opacity: 0.7,
+      zIndex: 8,
+    },
+    {
       id: "signatory-name",
       type: "text",
       label: "Signatory Name",
       content: "{{signatory_name}}",
-      x: 96,
-      y: 595,
+      x: 92,
+      y: 594,
       width: 280,
-      height: 30,
-      fontFamily: "Times",
-      fontSize: 18,
+      height: 26,
+      fontFamily: "Serif",
+      fontSize: 17,
       fontWeight: "bold",
       color: opts.titleColor,
       textAlign: "center",
@@ -225,12 +491,12 @@ function createStandardElements(opts: {
       type: "text",
       label: "Signatory Designation",
       content: "{{signatory_designation}}",
-      x: 96,
-      y: 630,
+      x: 92,
+      y: 622,
       width: 280,
-      height: 24,
-      fontFamily: "Helvetica",
-      fontSize: 12,
+      height: 22,
+      fontFamily: "Sans",
+      fontSize: 11.5,
       fontWeight: "normal",
       color: opts.mutedColor,
       textAlign: "center",
@@ -241,11 +507,11 @@ function createStandardElements(opts: {
       type: "text",
       label: "Issue Date",
       content: "Issued on {{issue_date}}",
-      x: 420,
-      y: 605,
-      width: 280,
-      height: 24,
-      fontFamily: "Helvetica",
+      x: 412,
+      y: 588,
+      width: 300,
+      height: 22,
+      fontFamily: "Sans",
       fontSize: 13,
       fontWeight: "bold",
       color: opts.titleColor,
@@ -257,11 +523,11 @@ function createStandardElements(opts: {
       type: "text",
       label: "Credential ID",
       content: "ID: {{credential_id}}",
-      x: 400,
-      y: 636,
-      width: 320,
-      height: 22,
-      fontFamily: "Courier",
+      x: 392,
+      y: 616,
+      width: 340,
+      height: 20,
+      fontFamily: "Mono",
       fontSize: 11,
       fontWeight: "bold",
       color: opts.accentColor,
@@ -269,14 +535,32 @@ function createStandardElements(opts: {
       zIndex: 8,
     },
     {
+      id: "verification-link",
+      type: "text",
+      label: "Verification Link",
+      content: "Verify: {{verification_url}}",
+      x: 342,
+      y: 642,
+      width: 440,
+      height: 18,
+      fontFamily: "Sans",
+      fontSize: 9.5,
+      fontWeight: "normal",
+      color: opts.mutedColor,
+      textAlign: "center",
+      href: "{{verification_url}}",
+      zIndex: 8,
+    },
+    {
       id: "qr-code",
       type: "qr",
       label: "Verification QR",
       content: "{{verification_url}}",
-      x: 880,
-      y: 560,
-      width: 110,
-      height: 110,
+      x: 890,
+      y: 540,
+      width: 112,
+      height: 112,
+      href: "{{verification_url}}",
       zIndex: 9,
     },
     {
@@ -284,204 +568,440 @@ function createStandardElements(opts: {
       type: "text",
       label: "Verify Caption",
       content: "Scan to verify",
-      x: 865,
-      y: 676,
+      x: 876,
+      y: 658,
       width: 140,
-      height: 20,
-      fontFamily: "Courier",
-      fontSize: 10,
+      height: 18,
+      fontFamily: "Mono",
+      fontSize: 9.5,
       fontWeight: "normal",
       color: opts.mutedColor,
       textAlign: "center",
+      href: "{{verification_url}}",
       zIndex: 9,
-    },
-  ];
+    }
+  );
+
+  return elements;
+}
+
+/**
+ * Generates horizontal signature elements for multi-signatory layouts (1 to 4 signatures).
+ */
+export function buildSignatureBlockElements(
+  signatures: SignatureBlockInput[],
+  opts: {
+    canvasWidth: number;
+    canvasHeight: number;
+    titleColor: string;
+    mutedColor: string;
+    accentColor: string;
+  }
+): CertificateElement[] {
+  const valid = signatures.filter((s) => s.name?.trim());
+  if (valid.length === 0) return [];
+  const count = Math.min(4, valid.length);
+  const marginX = 92;
+  const usableW = Math.min(680, opts.canvasWidth - marginX * 2 - 180);
+  const slotW = Math.floor(usableW / count);
+  const yBase = opts.canvasHeight - 208;
+  const elements: CertificateElement[] = [];
+
+  valid.slice(0, 4).forEach((sig, idx) => {
+    const slotX = marginX + idx * slotW;
+    const w = Math.max(130, slotW - 14);
+
+    if (sig.imageUrl) {
+      elements.push({
+        id: `sig-img-${idx + 1}`,
+        type: "image",
+        label: `Signature ${idx + 1}`,
+        src: sig.imageUrl,
+        x: slotX + Math.round((w - 130) / 2),
+        y: yBase - 54,
+        width: 130,
+        height: 46,
+        objectFit: "contain",
+        zIndex: 10,
+      });
+    }
+
+    elements.push(
+      {
+        id: `sig-line-${idx + 1}`,
+        type: "shape",
+        label: `Signature Line ${idx + 1}`,
+        x: slotX + 8,
+        y: yBase,
+        width: w - 16,
+        height: 1.5,
+        fillColor: opts.accentColor,
+        opacity: 0.75,
+        zIndex: 10,
+      },
+      {
+        id: `sig-name-${idx + 1}`,
+        type: "text",
+        label: `Signatory Name ${idx + 1}`,
+        content: sig.name.trim(),
+        x: slotX,
+        y: yBase + 8,
+        width: w,
+        height: 24,
+        fontFamily: "Serif",
+        fontSize: count > 2 ? 14 : 16,
+        fontWeight: "bold",
+        color: opts.titleColor,
+        textAlign: "center",
+        zIndex: 10,
+      },
+      {
+        id: `sig-desig-${idx + 1}`,
+        type: "text",
+        label: `Signatory Role ${idx + 1}`,
+        content: sig.organization
+          ? `${sig.designation.trim()}, ${sig.organization.trim()}`
+          : sig.designation.trim(),
+        x: slotX,
+        y: yBase + 32,
+        width: w,
+        height: 22,
+        fontFamily: "Sans",
+        fontSize: count > 2 ? 10 : 11,
+        fontWeight: "normal",
+        color: opts.mutedColor,
+        textAlign: "center",
+        zIndex: 10,
+      }
+    );
+  });
+
+  return elements;
 }
 
 export const BUILT_IN_TEMPLATES: BuiltInTemplatePreset[] = [
   {
-    id: "tpl-premium-gold-excellence",
-    name: "Premium Gold Excellence",
-    description: "Signature dark charcoal and warm gold official NIMBLUX credential layout.",
-    category: "Certificate of Excellence",
-    orientation: "LANDSCAPE",
-    width: 1123,
-    height: 794,
-    layout: {
-      backgroundColor: "#0B0E0D",
-      borderColor: "#D8B77A",
-      borderWidth: 8,
-      innerBorderColor: "#4A3F2A",
-      accentColor: "#D8B77A",
-      elements: createStandardElements({
-        titleColor: "#F5F1E8",
-        bodyColor: "#D6D5CD",
-        nameColor: "#D8B77A",
-        accentColor: "#D8B77A",
-        mutedColor: "#A9AAA5",
-      }),
-    },
-  },
-  {
-    id: "tpl-modern-corporate-blue",
-    name: "Modern Corporate Blue",
-    description: "Clean executive navy-slate palette suited for internships & corporate programs.",
-    category: "Internship Certificate",
-    orientation: "LANDSCAPE",
-    width: 1123,
-    height: 794,
-    layout: {
-      backgroundColor: "#F8FAFC",
-      borderColor: "#1E3A8A",
-      borderWidth: 10,
-      innerBorderColor: "#93C5FD",
-      accentColor: "#1D4ED8",
-      elements: createStandardElements({
-        titleColor: "#0F172A",
-        bodyColor: "#334155",
-        nameColor: "#1E3A8A",
-        accentColor: "#1D4ED8",
-        mutedColor: "#64748B",
-      }),
-    },
-  },
-  {
     id: "tpl-minimal-professional-white",
-    name: "Minimal Professional White",
-    description: "Crisp gallery-white print-ready design with refined slate typography.",
-    category: "Certificate of Completion",
+    name: "Minimal White",
+    description:
+      "Print-first gallery white layout with balanced whitespace, high-contrast typography, and bronze accents.",
+    category: "Certificate of Participation",
     orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
     width: 1123,
     height: 794,
     layout: {
       backgroundColor: "#FFFFFF",
       borderColor: "#18181B",
-      borderWidth: 4,
+      borderWidth: 5,
       innerBorderColor: "#D4D4D8",
-      accentColor: "#A16207",
+      accentColor: "#9A6B21",
+      isDarkTheme: false,
       elements: createStandardElements({
-        titleColor: "#18181B",
-        bodyColor: "#3F3F46",
-        nameColor: "#09090B",
-        accentColor: "#A16207",
-        mutedColor: "#71717A",
+        titleColor: "#111827",
+        bodyColor: "#374151",
+        nameColor: "#090B0B",
+        accentColor: "#9A6B21",
+        mutedColor: "#4B5563",
+        surfaceTint: "#D8B77A",
+        isDarkTheme: false,
+      }),
+    },
+  },
+  {
+    id: "tpl-premium-gold-excellence",
+    name: "Premium Academic Gold",
+    description: "Warm ivory parchment credential with double gold border and classical serif hierarchy.",
+    category: "Certificate of Excellence",
+    orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
+    width: 1123,
+    height: 794,
+    layout: {
+      backgroundColor: "#FCF9F2",
+      borderColor: "#B48636",
+      borderWidth: 8,
+      innerBorderColor: "#E4C992",
+      accentColor: "#9A6B21",
+      isDarkTheme: false,
+      elements: createStandardElements({
+        titleColor: "#1C1917",
+        bodyColor: "#3F3A36",
+        nameColor: "#78350F",
+        accentColor: "#9A6B21",
+        mutedColor: "#57534E",
+        surfaceTint: "#B48636",
+        isDarkTheme: false,
+      }),
+    },
+  },
+  {
+    id: "tpl-modern-corporate-blue",
+    name: "Corporate Professional Blue",
+    description: "Clean executive navy-slate palette designed for internships, corporate bootcamps, and cohorts.",
+    category: "Internship Certificate",
+    orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
+    width: 1123,
+    height: 794,
+    layout: {
+      backgroundColor: "#F8FAFC",
+      borderColor: "#1E3A8A",
+      borderWidth: 8,
+      innerBorderColor: "#93C5FD",
+      accentColor: "#1D4ED8",
+      isDarkTheme: false,
+      elements: createStandardElements({
+        titleColor: "#0F172A",
+        bodyColor: "#334155",
+        nameColor: "#1E3A8A",
+        accentColor: "#1D4ED8",
+        mutedColor: "#475569",
+        surfaceTint: "#1E3A8A",
+        isDarkTheme: false,
       }),
     },
   },
   {
     id: "tpl-elegant-black-gold",
-    name: "Elegant Black and Gold",
-    description: "High-contrast obsidian backdrop with luminous champagne-gold accents.",
+    name: "Black and Gold Excellence",
+    description: "Signature obsidian charcoal presentation layout with luminous champagne-gold accents.",
     category: "Certificate of Achievement",
     orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
     width: 1123,
     height: 794,
     layout: {
-      backgroundColor: "#09090B",
-      borderColor: "#E7D5B2",
-      borderWidth: 6,
-      innerBorderColor: "#D8B77A",
-      accentColor: "#E7D5B2",
+      backgroundColor: "#0B0E0D",
+      borderColor: "#D8B77A",
+      borderWidth: 7,
+      innerBorderColor: "#4A3F2A",
+      accentColor: "#D8B77A",
+      isDarkTheme: true,
       elements: createStandardElements({
-        titleColor: "#FAFAF7",
-        bodyColor: "#D4D4D8",
+        titleColor: "#F5F1E8",
+        bodyColor: "#E5E2D9",
         nameColor: "#E7D5B2",
         accentColor: "#D8B77A",
-        mutedColor: "#A1A1AA",
-      }),
-    },
-  },
-  {
-    id: "tpl-academic-achievement",
-    name: "Academic Achievement",
-    description: "Classic ivory parchment style tailored for university & scholarship credentials.",
-    category: "Certificate of Appreciation",
-    orientation: "LANDSCAPE",
-    width: 1123,
-    height: 794,
-    layout: {
-      backgroundColor: "#FBF8F1",
-      borderColor: "#78350F",
-      borderWidth: 8,
-      innerBorderColor: "#D97706",
-      accentColor: "#92400E",
-      elements: createStandardElements({
-        titleColor: "#292524",
-        bodyColor: "#44403C",
-        nameColor: "#78350F",
-        accentColor: "#B45309",
-        mutedColor: "#78716C",
+        mutedColor: "#B7B8B2",
+        isDarkTheme: true,
       }),
     },
   },
   {
     id: "tpl-hackathon-winner",
-    name: "Hackathon Winner",
-    description: "Bold emerald & gold competitive layout celebrating top hackathon builders.",
+    name: "Hackathon Champion",
+    description: "Clean high-contrast award sheet celebrating hackathon winners, runners-up, and finalists.",
     category: "Winner Certificate",
     orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
     width: 1123,
     height: 794,
     layout: {
-      backgroundColor: "#09120E",
-      borderColor: "#8FA58E",
+      backgroundColor: "#F7FAF8",
+      borderColor: "#14532D",
       borderWidth: 8,
       innerBorderColor: "#D8B77A",
-      accentColor: "#D8B77A",
+      accentColor: "#15803D",
+      isDarkTheme: false,
       elements: createStandardElements({
-        titleColor: "#F5F1E8",
-        bodyColor: "#D1D5DB",
-        nameColor: "#D8B77A",
-        accentColor: "#8FA58E",
-        mutedColor: "#9CA3AF",
-        defaultTitle: "Hackathon Winner Certificate",
+        titleColor: "#0F291E",
+        bodyColor: "#334139",
+        nameColor: "#14532D",
+        accentColor: "#B48636",
+        mutedColor: "#4B5E53",
+        surfaceTint: "#14532D",
+        isDarkTheme: false,
+        defaultTitle: "{{certificate_title}}",
       }),
     },
   },
   {
     id: "tpl-technology-innovation",
     name: "Technology Innovation",
-    description: "Modern engineering motif for technical summits, AI/ML cohorts, and bootcamps.",
+    description: "Crisp modern engineering credential for technical summits, AI/ML cohorts, and developer tracks.",
     category: "Certificate of Excellence",
     orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
     width: 1123,
     height: 794,
     layout: {
-      backgroundColor: "#0B1117",
-      borderColor: "#38BDF8",
+      backgroundColor: "#F8FAFC",
+      borderColor: "#0369A1",
       borderWidth: 6,
-      innerBorderColor: "#1E293B",
-      accentColor: "#38BDF8",
+      innerBorderColor: "#BAE6FD",
+      accentColor: "#0284C7",
+      isDarkTheme: false,
       elements: createStandardElements({
-        titleColor: "#F1F5F9",
-        bodyColor: "#CBD5E1",
-        nameColor: "#38BDF8",
-        accentColor: "#D8B77A",
-        mutedColor: "#94A3B8",
+        titleColor: "#0C4A6E",
+        bodyColor: "#334155",
+        nameColor: "#0F172A",
+        accentColor: "#0284C7",
+        mutedColor: "#475569",
+        surfaceTint: "#0284C7",
+        isDarkTheme: false,
+      }),
+    },
+  },
+  {
+    id: "tpl-academic-achievement",
+    name: "University Achievement",
+    description: "Classical burgundy & parchment university recognition template for academic excellence.",
+    category: "Certificate of Achievement",
+    orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
+    width: 1123,
+    height: 794,
+    layout: {
+      backgroundColor: "#FDFBF7",
+      borderColor: "#7F1D1D",
+      borderWidth: 8,
+      innerBorderColor: "#D97706",
+      accentColor: "#991B1B",
+      isDarkTheme: false,
+      elements: createStandardElements({
+        titleColor: "#1C1917",
+        bodyColor: "#44403C",
+        nameColor: "#7F1D1D",
+        accentColor: "#991B1B",
+        mutedColor: "#57534E",
+        surfaceTint: "#7F1D1D",
+        isDarkTheme: false,
+      }),
+    },
+  },
+  {
+    id: "tpl-appreciation-certificate",
+    name: "Appreciation Certificate",
+    description: "Warm cream & bronze recognition certificate for speakers, mentors, judges, and partners.",
+    category: "Certificate of Appreciation",
+    orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
+    width: 1123,
+    height: 794,
+    layout: {
+      backgroundColor: "#FAF8F5",
+      borderColor: "#78350F",
+      borderWidth: 6,
+      innerBorderColor: "#D6D3CD",
+      accentColor: "#B45309",
+      isDarkTheme: false,
+      elements: createStandardElements({
+        titleColor: "#292524",
+        bodyColor: "#44403C",
+        nameColor: "#78350F",
+        accentColor: "#B45309",
+        mutedColor: "#57534E",
+        surfaceTint: "#B45309",
+        isDarkTheme: false,
+      }),
+    },
+  },
+  {
+    id: "tpl-internship-completion",
+    name: "Internship Completion",
+    description: "Clean corporate slate-and-emerald credential tailored for internship & fellowship graduates.",
+    category: "Internship Certificate",
+    orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
+    width: 1123,
+    height: 794,
+    layout: {
+      backgroundColor: "#FFFFFF",
+      borderColor: "#1F2937",
+      borderWidth: 6,
+      innerBorderColor: "#8FA58E",
+      accentColor: "#047857",
+      isDarkTheme: false,
+      elements: createStandardElements({
+        titleColor: "#111827",
+        bodyColor: "#374151",
+        nameColor: "#065F46",
+        accentColor: "#047857",
+        mutedColor: "#4B5563",
+        surfaceTint: "#065F46",
+        isDarkTheme: false,
+      }),
+    },
+  },
+  {
+    id: "tpl-campus-ambassador",
+    name: "Campus Ambassador",
+    description: "Structured collegiate leadership credential for campus representatives and program leads.",
+    category: "Campus Ambassador Certificate",
+    orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
+    width: 1123,
+    height: 794,
+    layout: {
+      backgroundColor: "#F9FAFB",
+      borderColor: "#312E81",
+      borderWidth: 7,
+      innerBorderColor: "#D8B77A",
+      accentColor: "#4338CA",
+      isDarkTheme: false,
+      elements: createStandardElements({
+        titleColor: "#1E1B4B",
+        bodyColor: "#374151",
+        nameColor: "#312E81",
+        accentColor: "#B48636",
+        mutedColor: "#4B5563",
+        surfaceTint: "#312E81",
+        isDarkTheme: false,
+      }),
+    },
+  },
+  {
+    id: "tpl-volunteer-recognition",
+    name: "Volunteer Recognition",
+    description: "Warm community recognition design honoring hackathon volunteers, coordinators, and organizers.",
+    category: "Volunteer Certificate",
+    orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
+    width: 1123,
+    height: 794,
+    layout: {
+      backgroundColor: "#FAFBF9",
+      borderColor: "#3F6212",
+      borderWidth: 6,
+      innerBorderColor: "#BEF264",
+      accentColor: "#4D7C0F",
+      isDarkTheme: false,
+      elements: createStandardElements({
+        titleColor: "#1A2E05",
+        bodyColor: "#365314",
+        nameColor: "#3F6212",
+        accentColor: "#4D7C0F",
+        mutedColor: "#4B5563",
+        surfaceTint: "#4D7C0F",
+        isDarkTheme: false,
       }),
     },
   },
   {
     id: "tpl-participation-certificate",
-    name: "Participation Certificate",
-    description: "Balanced dark-surface template for verified event & hackathon participants.",
+    name: "Modern Participation",
+    description: "Clean print-friendly off-white credential with subtle warm bronze framing for event participants.",
     category: "Certificate of Participation",
     orientation: "LANDSCAPE",
+    pagePreset: "A4_LANDSCAPE",
     width: 1123,
     height: 794,
     layout: {
-      backgroundColor: "#111615",
-      borderColor: "#D8B77A",
+      backgroundColor: "#FAFAFA",
+      borderColor: "#27272A",
       borderWidth: 6,
-      innerBorderColor: "#2C3532",
-      accentColor: "#8FA58E",
+      innerBorderColor: "#D8B77A",
+      accentColor: "#9A6B21",
+      isDarkTheme: false,
       elements: createStandardElements({
-        titleColor: "#F5F1E8",
-        bodyColor: "#A9AAA5",
-        nameColor: "#F5F1E8",
-        accentColor: "#D8B77A",
-        mutedColor: "#7E807B",
-        defaultTitle: "Certificate of Participation",
+        titleColor: "#18181B",
+        bodyColor: "#3F3F46",
+        nameColor: "#090B0B",
+        accentColor: "#9A6B21",
+        mutedColor: "#52525B",
+        surfaceTint: "#D8B77A",
+        isDarkTheme: false,
       }),
     },
   },
@@ -493,6 +1013,6 @@ export function resolvePlaceholders(template: string, values: PlaceholderValues)
   if (!template) return "";
   return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_match, key: string) => {
     const val = values[key];
-    return val !== undefined ? val : "";
+    return val !== undefined && val !== "undefined" && val !== "null" ? val : "";
   });
 }

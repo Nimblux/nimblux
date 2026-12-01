@@ -166,6 +166,17 @@ export function checkRateLimit(
 }
 
 /**
+ * Safely decodes URI components without throwing URIError on malformed percent sequences.
+ */
+export function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
  * Generates a cryptographically secure, non-sequential credential ID:
  * Format: NMX-<YEAR>-<12 uppercase hex chars>
  */

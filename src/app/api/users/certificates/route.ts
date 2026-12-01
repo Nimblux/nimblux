@@ -1,18 +1,23 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { resolveIssuedCertificateLayout } from "@/lib/certificates/service";
 
 export async function GET() {
   try {
     const user = await requireAuth();
 
+    // Only match by recipientEmail when the user's email has been verified (never unverified claims)
+    const issuedWhere = user.emailVerified
+      ? { OR: [{ recipientId: user.id }, { recipientEmail: user.email.toLowerCase() }] }
+      : { recipientId: user.id };
+
     const [issuedCerts, universalCerts, hackathonCerts] = await Promise.all([
       prisma.issuedCertificate.findMany({
-        where: {
-          OR: [{ recipientId: user.id }, { recipientEmail: user.email.toLowerCase() }],
-        },
+        where: issuedWhere,
         orderBy: { issueDate: "desc" },
         include: {
+          supersededBy: { select: { credentialId: true }, take: 1 },
           template: {
             select: {
               id: true,
@@ -21,6 +26,7 @@ export async function GET() {
               width: true,
               height: true,
               orientation: true,
+              pagePreset: true,
               backgroundAsset: true,
             },
           },
@@ -46,27 +52,37 @@ export async function GET() {
       }),
     ]);
 
-    const formattedIssued = issuedCerts.map((c) => ({
-      id: c.id,
-      source: "ISSUED_V2" as const,
-      certificateCode: c.credentialId,
-      credentialId: c.credentialId,
-      recipientName: c.recipientName,
-      opportunityTitle: c.eventName,
-      certificateTitle: c.certificateTitle,
-      opportunityType: c.category,
-      organizationName: c.organizationName,
-      role: c.category,
-      prizeTitle: c.achievement || c.rank,
-      issueDate: c.issueDate,
-      expiresAt: c.expiresAt,
-      verificationStatus: c.verificationStatus,
-      publicVisibility: c.publicVisibility,
-      verificationUrl: `/certificates/verify/${c.credentialId}`,
-      downloadUrl: `/api/certificates/download/${c.credentialId}`,
-      template: c.template,
-      customFields: c.customFields,
-    }));
+    const formattedIssued = issuedCerts.map((c) => {
+      const renderSpec = resolveIssuedCertificateLayout(c);
+      return {
+        id: c.id,
+        source: "ISSUED_V2" as const,
+        certificateCode: c.credentialId,
+        credentialId: c.credentialId,
+        recipientName: c.recipientName,
+        opportunityTitle: c.eventName,
+        certificateTitle: c.certificateTitle,
+        opportunityType: c.category,
+        organizationName: c.organizationName,
+        role: c.participantRole || c.category,
+        prizeTitle: c.achievement || c.rank,
+        issueDate: c.issueDate,
+        expiresAt: c.expiresAt,
+        verificationStatus: c.verificationStatus,
+        supersededByCredentialId: c.supersededBy[0]?.credentialId || null,
+        publicVisibility: c.publicVisibility,
+        verificationUrl: `/certificates/verify/${c.credentialId}`,
+        downloadUrl: `/api/certificates/download/${c.credentialId}`,
+        template: {
+          layoutConfiguration: JSON.stringify(renderSpec.layout),
+          width: renderSpec.width,
+          height: renderSpec.height,
+          orientation: renderSpec.orientation,
+          backgroundAsset: renderSpec.backgroundAsset,
+        },
+        customFields: c.customFields,
+      };
+    });
 
     const formattedUniversal = universalCerts.map((c) => ({
       id: c.id,

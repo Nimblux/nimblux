@@ -67,6 +67,7 @@ export async function PATCH(
       width: typeof body.width === "number" ? body.width : undefined,
       height: typeof body.height === "number" ? body.height : undefined,
       orientation: typeof body.orientation === "string" ? body.orientation : undefined,
+      pagePreset: typeof body.pagePreset === "string" ? body.pagePreset : undefined,
       version: body.layoutConfiguration !== undefined ? { increment: 1 } : undefined,
     };
 
@@ -89,7 +90,7 @@ export async function PATCH(
         action: "UPDATE_CERTIFICATE_TEMPLATE",
         targetType: "TEMPLATE",
         targetId: updated.id,
-        details: { approvalStatus: updated.approvalStatus, visibility: updated.visibility },
+        details: { approvalStatus: updated.approvalStatus, visibility: updated.visibility, version: updated.version },
         ipAddress: getClientIp(req.headers),
       });
     }
@@ -105,7 +106,6 @@ export async function POST(
   _req: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  // Duplicate template
   try {
     const user = await requireAuth();
     if (user.role !== "ADMIN" && !user.isOrganizer) {
@@ -137,6 +137,7 @@ export async function POST(
         width: source.width,
         height: source.height,
         orientation: source.orientation,
+        pagePreset: source.pagePreset,
         createdBy: user.id,
         organizationId: user.id,
         visibility: "PRIVATE",

@@ -15,32 +15,44 @@ import {
   Check,
   ArrowRight,
   Lock,
+  ExternalLink,
+  RefreshCw,
 } from "lucide-react";
 import CertificatePreviewCanvas from "@/components/certificates/CertificatePreviewCanvas";
-import { BUILT_IN_TEMPLATES, CertificateLayoutConfig } from "@/lib/certificates/constants";
-import { buildPlaceholderValues } from "@/lib/certificates/service";
+import {
+  BUILT_IN_TEMPLATES,
+  buildCategoryBodyStatement,
+  CertificateLayoutConfig,
+  formatIssuerHeader,
+  formatTeamAndCollegeMetadata,
+} from "@/lib/certificates/constants";
 import { formatDate } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
 
 interface VerificationResult {
   valid: boolean;
   status: string;
+  verifiedAt?: string;
   error?: string;
   certificate?: {
     credentialId: string;
     recipientName: string;
     certificateTitle: string;
+    category?: string | null;
     eventName: string;
     organizationName: string;
     achievement?: string | null;
     rank?: string | null;
     teamName?: string | null;
+    collegeName?: string | null;
+    participantRole?: string | null;
     issueDate: string;
     expiresAt?: string | null;
     verificationStatus: string;
     revokedReason?: string | null;
     supersededByCredentialId?: string | null;
     publicVisibility: boolean;
+    documentHash?: string | null;
     issuer: string;
     verificationUrl: string;
     downloadUrl?: string | null;
@@ -67,29 +79,57 @@ export default function CertificateVerificationClient({
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [qrUrl, setQrUrl] = useState("");
+  const [validationError, setValidationError] = useState("");
 
   useEffect(() => {
     if (result?.certificate?.verificationUrl) {
-      QRCode.toDataURL(result.certificate.verificationUrl, { width: 160, margin: 1 })
+      QRCode.toDataURL(result.certificate.verificationUrl, {
+        width: 180,
+        margin: 2,
+        errorCorrectionLevel: "M",
+      })
         .then(setQrUrl)
         .catch(() => {});
-      trackEvent("cert_verify", { credential_id: result.certificate.credentialId, status: result.status });
+      trackEvent("cert_verify", {
+        credential_id: result.certificate.credentialId,
+        status: result.status,
+      });
+    } else {
+      setQrUrl("");
     }
   }, [result]);
 
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = codeInput.trim().toUpperCase();
-    if (!cleaned) return;
+  const runVerify = async (rawCode: string) => {
+    const cleaned = rawCode.trim().toUpperCase();
+    if (!cleaned) {
+      setValidationError("Please enter a Credential ID.");
+      return;
+    }
+    if (!/^[A-Z0-9_-]{4,80}$/.test(cleaned)) {
+      setValidationError("Credential ID should contain only letters, numbers, hyphens, or underscores.");
+      return;
+    }
+    setValidationError("");
     setLoading(true);
     try {
       const res = await fetch(`/api/certificates/${encodeURIComponent(cleaned)}`);
       const data = await res.json();
       setResult(data);
       router.replace(`/certificates/verify/${encodeURIComponent(cleaned)}`);
+    } catch {
+      setResult({
+        valid: false,
+        status: "ERROR",
+        error: "Unable to reach the verification registry. Please check your connection and retry.",
+      });
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runVerify(codeInput);
   };
 
   const handleCopyShare = async () => {
@@ -119,18 +159,39 @@ export default function CertificateVerificationClient({
         recipient_name: cert.recipientName,
         event_name: cert.eventName,
         certificate_title: cert.certificateTitle,
+        body_statement: buildCategoryBodyStatement({
+          category: cert.category || cert.certificateTitle,
+          recipientName: cert.recipientName,
+          eventName: cert.eventName,
+          achievement: cert.achievement,
+          rank: cert.rank,
+          customMessage: customFields.custom_message,
+        }),
         achievement: cert.achievement || "verified participation and contribution",
-        team_name: cert.teamName ? `Team ${cert.teamName}` : "",
+        team_name: cert.teamName
+          ? /^team\s+/i.test(cert.teamName)
+            ? cert.teamName
+            : `Team ${cert.teamName}`
+          : "",
         rank: cert.rank || "",
-        college_name: "",
+        college_name: cert.collegeName || "",
+        metadata_line: formatTeamAndCollegeMetadata({
+          rank: cert.rank,
+          teamName: cert.teamName,
+          collegeName: cert.collegeName,
+          participantRole: cert.participantRole,
+        }),
         organization_name: cert.organizationName,
+        organization_logo: customFields.organization_logo || "",
         organizer_name: cert.organizationName,
-        event_date: formatDate(cert.issueDate),
+        issuer_header: formatIssuerHeader(cert.organizationName),
+        event_date: customFields.event_date || formatDate(cert.issueDate),
         issue_date: formatDate(cert.issueDate),
         credential_id: cert.credentialId,
         verification_url: cert.verificationUrl,
         signatory_name: customFields.signatory_name || cert.organizationName,
         signatory_designation: customFields.signatory_designation || "Authorized Signatory",
+        signature_1_image: customFields.signature_1_image || "",
         custom_message: customFields.custom_message || "",
       }
     : null;
@@ -165,6 +226,13 @@ export default function CertificateVerificationClient({
         icon: AlertTriangle,
       };
     }
+    if (st === "ERROR" || st === "RATE_LIMITED") {
+      return {
+        label: "Verification Service Notice",
+        classes: "bg-amber-500/15 border-amber-500/35 text-amber-300",
+        icon: AlertTriangle,
+      };
+    }
     return {
       label: "Invalid or Not Found",
       classes: "bg-rose-500/15 border-rose-500/35 text-rose-400",
@@ -173,6 +241,22 @@ export default function CertificateVerificationClient({
   })();
 
   const StatusIcon = statusBadge.icon;
+
+  const linkedInUrl =
+    cert && result?.valid
+      ? (() => {
+          const d = new Date(cert.issueDate);
+          const u = new URL("https://www.linkedin.com/profile/add");
+          u.searchParams.set("startTask", "CERTIFICATION_NAME");
+          u.searchParams.set("name", `${cert.certificateTitle} — ${cert.eventName}`);
+          u.searchParams.set("organizationName", cert.organizationName);
+          u.searchParams.set("issueYear", String(d.getFullYear()));
+          u.searchParams.set("issueMonth", String(d.getMonth() + 1));
+          u.searchParams.set("certId", cert.credentialId);
+          u.searchParams.set("certUrl", cert.verificationUrl);
+          return u.toString();
+        })()
+      : null;
 
   return (
     <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto space-y-8">
@@ -191,25 +275,31 @@ export default function CertificateVerificationClient({
           </p>
         </div>
 
-        <form onSubmit={handleLookup} className="flex flex-col sm:flex-row gap-2.5">
-          <div className="flex-1 flex items-center space-x-2.5 px-4 py-2.5 rounded-xl bg-[#090B0B] border border-white/[0.08] focus-within:border-[#D8B77A]/50">
-            <Search className="w-4 h-4 text-[#D8B77A]" />
-            <input
-              type="text"
-              value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value)}
-              placeholder="Enter Credential ID (e.g. NMX-2026-...)"
-              className="w-full bg-transparent text-xs sm:text-sm text-[#F5F1E8] font-mono uppercase focus:outline-none"
-            />
+        <form onSubmit={handleLookup} className="space-y-2">
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="flex-1 flex items-center space-x-2.5 px-4 py-2.5 rounded-xl bg-[#090B0B] border border-white/[0.08] focus-within:border-[#D8B77A]/50">
+              <Search className="w-4 h-4 text-[#D8B77A]" />
+              <input
+                type="text"
+                value={codeInput}
+                onChange={(e) => setCodeInput(e.target.value)}
+                placeholder="Enter Credential ID (e.g. NMX-2026-...)"
+                aria-label="Credential ID"
+                className="w-full bg-transparent text-xs sm:text-sm text-[#F5F1E8] font-mono uppercase focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center justify-center space-x-2 px-6 py-2.5 rounded-xl bg-[#D8B77A] text-[#090B0B] text-xs font-semibold hover:bg-[#E7D5B2] disabled:opacity-60"
+            >
+              <span>{loading ? "Verifying..." : "Verify"}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center justify-center space-x-2 px-6 py-2.5 rounded-xl bg-[#D8B77A] text-[#090B0B] text-xs font-semibold hover:bg-[#E7D5B2]"
-          >
-            <span>{loading ? "Verifying..." : "Verify"}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          {validationError && (
+            <p className="text-xs text-rose-400">{validationError}</p>
+          )}
         </form>
       </div>
 
@@ -227,17 +317,34 @@ export default function CertificateVerificationClient({
                 {result.error && !cert && (
                   <div className="text-xs opacity-90 mt-0.5">{result.error}</div>
                 )}
+                {result.verifiedAt && (
+                  <div className="text-[10.5px] font-mono opacity-80 mt-0.5">
+                    Checked {new Date(result.verifiedAt).toLocaleString()}
+                  </div>
+                )}
               </div>
             </div>
 
-            {cert?.supersededByCredentialId && (
-              <Link
-                href={`/certificates/verify/${cert.supersededByCredentialId}`}
-                className="px-3 py-1.5 rounded-lg bg-[#090B0B] text-[#D8B77A] text-xs font-mono font-semibold"
-              >
-                View Latest Version ({cert.supersededByCredentialId}) →
-              </Link>
-            )}
+            <div className="flex items-center gap-2">
+              {result.status === "ERROR" && codeInput && (
+                <button
+                  type="button"
+                  onClick={() => runVerify(codeInput)}
+                  className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-[#090B0B] text-[#F5F1E8] text-xs font-semibold"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Retry</span>
+                </button>
+              )}
+              {cert?.supersededByCredentialId && (
+                <Link
+                  href={`/certificates/verify/${cert.supersededByCredentialId}`}
+                  className="px-3 py-1.5 rounded-lg bg-[#090B0B] text-[#D8B77A] text-xs font-mono font-semibold"
+                >
+                  View Latest Version ({cert.supersededByCredentialId}) →
+                </Link>
+              )}
+            </div>
           </div>
 
           {cert && (
@@ -274,9 +381,21 @@ export default function CertificateVerificationClient({
                     <span className="text-[#7E807B] block">Issuing Organization</span>
                     <span className="text-[#F5F1E8]">{cert.organizationName}</span>
                   </div>
-                  {cert.achievement && (
+                  {cert.publicVisibility && cert.teamName && (
                     <div>
-                      <span className="text-[#7E807B] block">Achievement / Rank</span>
+                      <span className="text-[#7E807B] block">Team</span>
+                      <span className="text-[#F5F1E8]">{cert.teamName}</span>
+                    </div>
+                  )}
+                  {cert.publicVisibility && cert.collegeName && (
+                    <div>
+                      <span className="text-[#7E807B] block">Institution</span>
+                      <span className="text-[#F5F1E8]">{cert.collegeName}</span>
+                    </div>
+                  )}
+                  {cert.publicVisibility && cert.achievement && (
+                    <div>
+                      <span className="text-[#7E807B] block">Achievement / Distinction</span>
                       <span className="text-[#D8B77A] font-medium">
                         {cert.rank ? `${cert.rank} — ` : ""}
                         {cert.achievement}
@@ -295,6 +414,14 @@ export default function CertificateVerificationClient({
                       </div>
                     )}
                   </div>
+                  {cert.documentHash && (
+                    <div className="pt-2 border-t border-white/[0.06]">
+                      <span className="text-[10.5px] text-[#7E807B] block">PDF SHA-256 Integrity</span>
+                      <span className="font-mono text-[10px] text-[#A9AAA5] break-all">
+                        {cert.documentHash.slice(0, 24)}...
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-white/[0.06] flex flex-wrap gap-2">
@@ -315,16 +442,28 @@ export default function CertificateVerificationClient({
                       className="flex-1 inline-flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-[#D8B77A] text-[#090B0B] font-semibold"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>PDF</span>
+                      <span>Download PDF</span>
                     </a>
                   )}
                 </div>
+
+                {linkedInUrl && (
+                  <a
+                    href={linkedInUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center space-x-2 px-3 py-2 rounded-xl bg-[#0A66C2]/15 border border-[#0A66C2]/40 text-[#93C5FD] hover:bg-[#0A66C2]/25 font-medium"
+                  >
+                    <span>Add Credential to LinkedIn</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
 
                 {qrUrl && (
                   <div className="pt-3 border-t border-white/[0.06] flex items-center space-x-3">
                     <img src={qrUrl} alt="Verification QR" className="w-16 h-16 rounded bg-white p-1" />
                     <div className="text-[11px] text-[#7E807B]">
-                      Official NIMBLUX verification QR code. Scan to verify authenticity on nimblux.xyz.
+                      Official NIMBLUX verification QR code. Scan to confirm authenticity on nimblux.xyz.
                     </div>
                   </div>
                 )}
@@ -333,7 +472,7 @@ export default function CertificateVerificationClient({
               {/* Certificate Visual Preview */}
               <div className="lg:col-span-7">
                 {cert.publicVisibility && previewValues ? (
-                  <div className="rounded-2xl bg-[#111615] border border-white/[0.08] p-4">
+                  <div className="rounded-2xl bg-[#111615] border border-white/[0.08] p-4 space-y-2">
                     <CertificatePreviewCanvas
                       layout={parsedLayout}
                       width={cert.template?.width || 1123}
@@ -341,6 +480,9 @@ export default function CertificateVerificationClient({
                       backgroundAsset={cert.template?.backgroundAsset}
                       values={previewValues}
                     />
+                    <div className="text-[11px] font-mono text-[#7E807B] text-center">
+                      Unified Snapshot Preview • Matches Downloaded PDF Output
+                    </div>
                   </div>
                 ) : (
                   <div className="rounded-2xl bg-[#111615] border border-white/[0.08] p-12 text-center space-y-2">
@@ -348,8 +490,8 @@ export default function CertificateVerificationClient({
                     <div className="text-sm font-semibold text-[#F5F1E8]">
                       Private Credential Preview
                     </div>
-                    <p className="text-xs text-[#A9AAA5]">
-                      The recipient or issuer has restricted public visual preview for this credential.
+                    <p className="text-xs text-[#A9AAA5] max-w-sm mx-auto">
+                      The recipient or issuer set this credential to private visibility. Only verification status and minimum authorized details are shown.
                     </p>
                   </div>
                 )}

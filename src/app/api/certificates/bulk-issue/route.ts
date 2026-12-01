@@ -7,6 +7,29 @@ import {
   verifyIssuerEventAuthorization,
 } from "@/lib/certificates/service";
 
+const CHUNK_LIMIT = 15;
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  if (searchParams.get("template") === "csv") {
+    const sampleCsv = [
+      "recipientName,recipientEmail,collegeName,teamName,achievement,rank,participantRole",
+      "Aarav Sharma,aarav@example.edu,IIT Delhi,Team Quantum,1st Place Winner in AI Track,Rank #1,Team Lead",
+      "Priya Verma,priya@example.edu,NIT Trichy,Team Nova,Verified Event Participant,,Participant",
+    ].join("\n");
+
+    return new NextResponse(sampleCsv, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="nimblux-certificate-import-template.csv"',
+      },
+    });
+  }
+
+  return NextResponse.json({ error: "Unsupported query" }, { status: 400 });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth();
@@ -24,16 +47,20 @@ export async function POST(req: NextRequest) {
       hackathonId,
       opportunityId,
       organizationName,
+      organizationLogo,
       certificateTitle,
       eventName,
       eventDate,
       signatoryName,
       signatoryDesignation,
+      signatorySignatureUrl,
+      signatures,
       customMessage,
       publicVisibility = true,
       sendEmail = true,
-      sourceMode = "MANUAL", // "MANUAL" | "HACKATHON_REGISTRATIONS" | "HACKATHON_WINNERS" | "HACKATHON_SUBMISSIONS" | "HACKATHON_ATTENDANCE" | "OPPORTUNITY_REGISTRATIONS"
+      sourceMode = "MANUAL",
       recipients: rawRecipients = [],
+      chunked = true,
     } = body;
 
     if (!organizationName || !certificateTitle || !eventName) {
@@ -55,6 +82,7 @@ export async function POST(req: NextRequest) {
       rank?: string | null;
       teamName?: string | null;
       collegeName?: string | null;
+      participantRole?: string | null;
       customFields?: Record<string, string>;
     }> = [];
 
@@ -68,11 +96,7 @@ export async function POST(req: NextRequest) {
         const winners = await prisma.hackathonWinner.findMany({
           where: { hackathonId },
           include: {
-            team: {
-              include: {
-                members: { include: { user: true } },
-              },
-            },
+            team: { include: { members: { include: { user: true } } } },
             submission: { include: { user: true } },
           },
         });
@@ -86,6 +110,7 @@ export async function POST(req: NextRequest) {
               rank: `Rank #${w.rank}`,
               teamName: w.team?.name || null,
               collegeName: m.college || null,
+              participantRole: "Winner",
             });
           }
         }
@@ -106,6 +131,7 @@ export async function POST(req: NextRequest) {
               achievement: `project submission "${s.title}"`,
               teamName: s.team?.name || null,
               collegeName: m.college || null,
+              participantRole: "Builder",
             });
           }
         }
@@ -121,9 +147,13 @@ export async function POST(req: NextRequest) {
         resolvedRecipients = regs.map((r) => ({
           recipientName: r.name,
           recipientEmail: r.email,
-          achievement: sourceMode === "HACKATHON_ATTENDANCE" ? "verified attendance and participation" : "active participation",
+          achievement:
+            sourceMode === "HACKATHON_ATTENDANCE"
+              ? "verified attendance and active participation"
+              : null,
           teamName: r.team?.name || null,
           collegeName: r.college || null,
+          participantRole: "Participant",
         }));
       }
     } else if (opportunityId && sourceMode === "OPPORTUNITY_REGISTRATIONS") {
@@ -134,6 +164,7 @@ export async function POST(req: NextRequest) {
         recipientName: r.name,
         recipientEmail: r.email,
         collegeName: r.college || null,
+        participantRole: "Participant",
       }));
     }
 
@@ -151,6 +182,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const batchConfig = {
+      templateId,
+      category,
+      hackathonId,
+      opportunityId,
+      organizationName,
+      organizationLogo,
+      certificateTitle,
+      eventName,
+      eventDate,
+      signatoryName,
+      signatoryDesignation,
+      signatorySignatureUrl,
+      signatures,
+      customMessage,
+      publicVisibility,
+      sendEmail,
+      recipients: resolvedRecipients,
+    };
+
     const batch = await prisma.certificateBatch.create({
       data: {
         hackathonId: hackathonId || null,
@@ -158,13 +209,22 @@ export async function POST(req: NextRequest) {
         templateId: templateId || null,
         totalRecipients: resolvedRecipients.length,
         processingStatus: "PROCESSING",
+        configSnapshot: JSON.stringify(batchConfig),
       },
     });
+
+    // Durable chunked processing: process up to CHUNK_LIMIT rows in initial request
+    // so serverless requests never time out when issuing hundreds of PDFs.
+    const processCount =
+      chunked && resolvedRecipients.length > CHUNK_LIMIT
+        ? CHUNK_LIMIT
+        : resolvedRecipients.length;
+    const slice = resolvedRecipients.slice(0, processCount);
 
     const issued: any[] = [];
     const failures: Array<{ email: string; name: string; error: string }> = [];
 
-    for (const row of resolvedRecipients) {
+    for (const row of slice) {
       const validRow = bulkRecipientRowSchema.safeParse(row);
       if (!validRow.success) {
         failures.push({
@@ -185,15 +245,19 @@ export async function POST(req: NextRequest) {
           hackathonId,
           opportunityId,
           organizationName,
+          organizationLogo,
           certificateTitle,
           eventName,
           achievement: validRow.data.achievement,
           rank: validRow.data.rank,
           teamName: validRow.data.teamName,
           collegeName: validRow.data.collegeName,
+          participantRole: validRow.data.participantRole,
           eventDate,
           signatoryName,
           signatoryDesignation,
+          signatorySignatureUrl,
+          signatures,
           customMessage,
           customFields: validRow.data.customFields,
           publicVisibility,
@@ -210,12 +274,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const finalStatus =
-      failures.length === 0
-        ? "COMPLETED"
-        : issued.length === 0
-        ? "FAILED"
-        : "PARTIAL";
+    const hasMoreChunks = processCount < resolvedRecipients.length;
+    const finalStatus = hasMoreChunks
+      ? "PROCESSING"
+      : failures.length === 0
+      ? "COMPLETED"
+      : issued.length === 0
+      ? "FAILED"
+      : "PARTIAL";
 
     const updatedBatch = await prisma.certificateBatch.update({
       where: { id: batch.id },
@@ -224,15 +290,17 @@ export async function POST(req: NextRequest) {
         failedCount: failures.length,
         processingStatus: finalStatus,
         errorSummary: failures.length > 0 ? JSON.stringify(failures) : null,
-        completedAt: new Date(),
+        completedAt: hasMoreChunks ? null : new Date(),
       },
     });
 
     return NextResponse.json({
-      success: issued.length > 0,
+      success: issued.length > 0 || hasMoreChunks,
       batch: updatedBatch,
       issued,
       failures,
+      hasMoreChunks,
+      nextOffset: hasMoreChunks ? processCount : null,
     });
   } catch (error: any) {
     if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

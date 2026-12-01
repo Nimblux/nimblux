@@ -51,33 +51,34 @@ export async function POST(
       previousCertificateId: existing.id,
     });
 
-    // 2. Mark previous certificate SUPERSEDED (preserving historical record!)
-    await prisma.issuedCertificate.update({
-      where: { id: existing.id },
-      data: {
-        verificationStatus: "SUPERSEDED",
-        revokedReason: `Superseded by ${replacement.credentialId}: ${reason}`,
-      },
-    });
-
-    await prisma.certificateAuditLog.create({
-      data: {
-        certificateId: existing.id,
-        performedBy: user.id,
-        action: "REISSUED",
-        previousVersion: JSON.stringify({
-          credentialId: existing.credentialId,
-          recipientName: existing.recipientName,
-          achievement: existing.achievement,
-        }),
-        newVersion: JSON.stringify({
-          supersededBy: replacement.credentialId,
-          recipientName: replacement.recipientName,
-          achievement: replacement.achievement,
-        }),
-        reason,
-      },
-    });
+    // 2. Mark previous certificate SUPERSEDED and write audit trail atomically
+    await prisma.$transaction([
+      prisma.issuedCertificate.update({
+        where: { id: existing.id },
+        data: {
+          verificationStatus: "SUPERSEDED",
+          revokedReason: `Superseded by ${replacement.credentialId}: ${reason}`,
+        },
+      }),
+      prisma.certificateAuditLog.create({
+        data: {
+          certificateId: existing.id,
+          performedBy: user.id,
+          action: "REISSUED",
+          previousVersion: JSON.stringify({
+            credentialId: existing.credentialId,
+            recipientName: existing.recipientName,
+            achievement: existing.achievement,
+          }),
+          newVersion: JSON.stringify({
+            supersededBy: replacement.credentialId,
+            recipientName: replacement.recipientName,
+            achievement: replacement.achievement,
+          }),
+          reason,
+        },
+      }),
+    ]);
 
     return NextResponse.json({
       success: true,

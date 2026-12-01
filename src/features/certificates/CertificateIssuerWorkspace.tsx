@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import Papa from "papaparse";
+import { readSheet } from "read-excel-file/browser";
 import {
-  Award,
   Send,
   Upload,
   Download,
@@ -16,19 +17,52 @@ import {
   LayoutTemplate,
   Search,
   History,
+  AlertTriangle,
+  Plus,
+  Trash2,
+  FileSpreadsheet,
+  XCircle,
 } from "lucide-react";
 import {
   BUILT_IN_TEMPLATES,
+  buildCategoryBodyStatement,
+  buildSignatureBlockElements,
   CERTIFICATE_CATEGORIES,
   CertificateLayoutConfig,
+  formatIssuerHeader,
+  formatTeamAndCollegeMetadata,
+  SignatureBlockInput,
 } from "@/lib/certificates/constants";
-import CertificatePreviewCanvas from "@/components/certificates/CertificatePreviewCanvas";
 import { formatDate } from "@/lib/utils";
+
+const CertificatePreviewCanvas = dynamic(
+  () => import("@/components/certificates/CertificatePreviewCanvas"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="aspect-[1123/794] rounded-xl bg-[#090B0B] flex items-center justify-center text-xs font-mono text-[#7E807B]">
+        Rendering certificate preview...
+      </div>
+    ),
+  }
+);
 
 interface CertificateIssuerWorkspaceProps {
   isAdmin: boolean;
   defaultTab?: "single" | "bulk" | "issued" | "corrections";
   basePath: "/admin/certificates" | "/organizer/certificates";
+}
+
+interface ParsedBulkRow {
+  recipientName: string;
+  recipientEmail: string;
+  achievement?: string;
+  rank?: string;
+  teamName?: string;
+  collegeName?: string;
+  participantRole?: string;
+  _validEmail: boolean;
+  _duplicateEmail: boolean;
 }
 
 export default function CertificateIssuerWorkspace({
@@ -38,26 +72,32 @@ export default function CertificateIssuerWorkspace({
 }: CertificateIssuerWorkspaceProps) {
   const [tab, setTab] = useState<"single" | "bulk" | "issued" | "corrections">(defaultTab);
   const [templates, setTemplates] = useState<any[]>([]);
+  const [assets, setAssets] = useState<any[]>([]);
   const [certificates, setCertificates] = useState<any[]>([]);
   const [batches, setBatches] = useState<any[]>([]);
   const [corrections, setCorrections] = useState<any[]>([]);
   const [hackathons, setHackathons] = useState<any[]>([]);
   const [selectedCertIds, setSelectedCertIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
 
   // Shared issuance fields
   const [templateId, setTemplateId] = useState(BUILT_IN_TEMPLATES[0].id);
   const [category, setCategory] = useState<string>(CERTIFICATE_CATEGORIES[0]);
   const [organizationName, setOrganizationName] = useState("NIMBLUX");
+  const [organizationLogo, setOrganizationLogo] = useState("");
   const [certificateTitle, setCertificateTitle] = useState("Certificate of Participation");
   const [eventName, setEventName] = useState("");
   const [hackathonId, setHackathonId] = useState("");
   const [eventDate, setEventDate] = useState("");
-  const [signatoryName, setSignatoryName] = useState("");
-  const [signatoryDesignation, setSignatoryDesignation] = useState("Program Organizer");
   const [customMessage, setCustomMessage] = useState("");
   const [publicVisibility, setPublicVisibility] = useState(true);
   const [sendEmail, setSendEmail] = useState(true);
+
+  // Signatures (1 to 4 blocks)
+  const [signatures, setSignatures] = useState<SignatureBlockInput[]>([
+    { name: "", designation: "Program Organizer", imageUrl: "" },
+  ]);
 
   // Single issue fields
   const [recipientName, setRecipientName] = useState("");
@@ -66,26 +106,39 @@ export default function CertificateIssuerWorkspace({
   const [rank, setRank] = useState("");
   const [teamName, setTeamName] = useState("");
   const [collegeName, setCollegeName] = useState("");
+  const [participantRole, setParticipantRole] = useState("");
 
   // Bulk fields
   const [sourceMode, setSourceMode] = useState("MANUAL");
-  const [bulkRows, setBulkRows] = useState<any[]>([]);
+  const [bulkRows, setBulkRows] = useState<ParsedBulkRow[]>([]);
+  const [batchProgress, setBatchProgress] = useState<{
+    active: boolean;
+    processed: number;
+    total: number;
+    batchId: string;
+  } | null>(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [auditModalCert, setAuditModalCert] = useState<any | null>(null);
 
-  const loadAll = async () => {
-    const [tplRes, issuedRes, corrRes, hackRes] = await Promise.all([
+  const loadAll = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+
+    const [tplRes, issuedRes, corrRes, hackRes, assetRes] = await Promise.all([
       fetch("/api/certificates/templates"),
-      fetch(`/api/certificates/issued${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ""}`),
+      fetch(`/api/certificates/issued?${params.toString()}`),
       fetch("/api/certificates/corrections"),
       fetch(`/api/hackathons?status=${isAdmin ? "ALL" : "MINE"}`),
+      fetch("/api/certificates/assets"),
     ]);
+
     if (tplRes.ok) {
       const d = await tplRes.json();
       setTemplates(d.templates || []);
-      if (d.templates?.[0] && !templateId) setTemplateId(d.templates[0].id);
     }
     if (issuedRes.ok) {
       const d = await issuedRes.json();
@@ -100,25 +153,131 @@ export default function CertificateIssuerWorkspace({
       const d = await hackRes.json();
       setHackathons(d.hackathons || []);
     }
-  };
+    if (assetRes.ok) {
+      const d = await assetRes.json();
+      setAssets(d.assets || []);
+    }
+  }, [isAdmin, searchQuery, statusFilter]);
 
   useEffect(() => {
     loadAll();
-  }, []);
+  }, [loadAll]);
 
   const notify = (msg: string) => {
     setStatusMsg(msg);
     setErrorMsg("");
-    setTimeout(() => setStatusMsg(""), 4000);
+    setTimeout(() => setStatusMsg(""), 5000);
   };
 
+  const primarySig = signatures[0] || { name: "", designation: "Program Organizer", imageUrl: "" };
+  const nameDuplicateWarning =
+    recipientName.trim() &&
+    primarySig.name.trim() &&
+    recipientName.trim().toLowerCase() === primarySig.name.trim().toLowerCase();
+
   const selectedTemplateObj = templates.find((t) => t.id === templateId);
-  let activeLayout: CertificateLayoutConfig = BUILT_IN_TEMPLATES[0].layout;
+  let activeLayout: CertificateLayoutConfig =
+    BUILT_IN_TEMPLATES.find((t) => t.id === templateId)?.layout || BUILT_IN_TEMPLATES[0].layout;
   if (selectedTemplateObj?.layoutConfiguration) {
     try {
       activeLayout = JSON.parse(selectedTemplateObj.layoutConfiguration);
     } catch {}
   }
+
+  // Merge multi-signature blocks into live preview dynamically
+  const previewLayout: CertificateLayoutConfig = (() => {
+    const validSigs = signatures.filter((s) => s.name?.trim());
+    if (validSigs.length <= 1 && !validSigs[0]?.imageUrl) return activeLayout;
+    const cloned: CertificateLayoutConfig = JSON.parse(JSON.stringify(activeLayout));
+    const titleColor =
+      cloned.elements.find((e) => e.id === "signatory-name")?.color || "#111827";
+    const mutedColor =
+      cloned.elements.find((e) => e.id === "signatory-role")?.color || "#4B5563";
+    cloned.elements = cloned.elements.filter(
+      (e) =>
+        !["signature-1-image", "signature-line", "signatory-name", "signatory-role"].includes(e.id)
+    );
+    cloned.elements.push(
+      ...buildSignatureBlockElements(validSigs, {
+        canvasWidth: selectedTemplateObj?.width || 1123,
+        canvasHeight: selectedTemplateObj?.height || 794,
+        titleColor,
+        mutedColor,
+        accentColor: cloned.accentColor || "#9A6B21",
+      })
+    );
+    return cloned;
+  })();
+
+  if (organizationLogo) {
+    const logoEl = previewLayout.elements.find((e) => e.id === "brand-logo");
+    if (logoEl) logoEl.src = organizationLogo;
+  }
+
+  const normalizeImportedRows = (rawObjects: any[]) => {
+    const seenEmails = new Set<string>();
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const mapped: ParsedBulkRow[] = rawObjects
+      .map((row) => {
+        const name = String(
+          row.recipientName || row.name || row.Name || row["Recipient Name"] || ""
+        ).trim();
+        const email = String(
+          row.recipientEmail || row.email || row.Email || row["Recipient Email"] || ""
+        )
+          .trim()
+          .toLowerCase();
+        const isDup = Boolean(email && seenEmails.has(email));
+        if (email) seenEmails.add(email);
+        return {
+          recipientName: name,
+          recipientEmail: email,
+          achievement: String(row.achievement || row.Achievement || "").trim(),
+          rank: String(row.rank || row.Rank || "").trim(),
+          teamName: String(row.teamName || row.team || row.Team || "").trim(),
+          collegeName: String(row.collegeName || row.college || row.College || "").trim(),
+          participantRole: String(row.participantRole || row.role || row.Role || "").trim(),
+          _validEmail: emailRe.test(email) && name.length >= 2,
+          _duplicateEmail: isDup,
+        };
+      })
+      .filter((r) => r.recipientName || r.recipientEmail);
+    setBulkRows(mapped);
+    notify(`Parsed ${mapped.length} rows (${mapped.filter((r) => r._validEmail && !r._duplicateEmail).length} valid unique recipients).`);
+  };
+
+  const handleSpreadsheetUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.name.toLowerCase().endsWith(".xlsx")) {
+        const rows = await readSheet(file);
+        if (rows.length < 2) {
+          setErrorMsg("XLSX file needs a header row and at least one recipient row.");
+          return;
+        }
+        const headers = rows[0].map((h) => String(h ?? "").trim());
+        const objects = rows.slice(1).map((cells) => {
+          const obj: Record<string, any> = {};
+          headers.forEach((h, i) => {
+            obj[h] = cells[i] ?? "";
+          });
+          return obj;
+        });
+        normalizeImportedRows(objects);
+      } else {
+        Papa.parse(file, {
+          header: true,
+          skipEmptyLines: true,
+          complete: (results) => normalizeImportedRows(results.data as any[]),
+        });
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Failed to parse spreadsheet file.");
+    } finally {
+      e.target.value = "";
+    }
+  };
 
   const handleSingleIssue = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,15 +294,19 @@ export default function CertificateIssuerWorkspace({
           category,
           hackathonId: hackathonId || null,
           organizationName,
+          organizationLogo: organizationLogo || null,
           certificateTitle,
           eventName,
           achievement: achievement || null,
           rank: rank || null,
           teamName: teamName || null,
           collegeName: collegeName || null,
+          participantRole: participantRole || null,
           eventDate: eventDate || null,
-          signatoryName: signatoryName || null,
-          signatoryDesignation: signatoryDesignation || null,
+          signatoryName: primarySig.name || null,
+          signatoryDesignation: primarySig.designation || null,
+          signatorySignatureUrl: primarySig.imageUrl || null,
+          signatures: signatures.filter((s) => s.name?.trim()),
           customMessage: customMessage || null,
           publicVisibility,
           sendEmail,
@@ -163,37 +326,16 @@ export default function CertificateIssuerWorkspace({
     }
   };
 
-  const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (results) => {
-        const mapped = (results.data as any[])
-          .map((row) => ({
-            recipientName:
-              row.recipientName || row.name || row.Name || row["Recipient Name"] || "",
-            recipientEmail:
-              row.recipientEmail || row.email || row.Email || row["Recipient Email"] || "",
-            achievement: row.achievement || row.Achievement || "",
-            rank: row.rank || row.Rank || "",
-            teamName: row.teamName || row.team || row.Team || "",
-            collegeName: row.collegeName || row.college || row.College || "",
-          }))
-          .filter((r) => r.recipientName && r.recipientEmail);
-        setBulkRows(mapped);
-        notify(`Parsed ${mapped.length} valid recipient rows from CSV.`);
-      },
-    });
-    e.target.value = "";
-  };
-
   const handleBulkIssue = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setErrorMsg("");
     try {
+      const validRecipients =
+        sourceMode === "MANUAL"
+          ? bulkRows.filter((r) => r._validEmail && !r._duplicateEmail)
+          : [];
+
       const res = await fetch("/api/certificates/bulk-issue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -202,29 +344,80 @@ export default function CertificateIssuerWorkspace({
           category,
           hackathonId: hackathonId || null,
           organizationName,
+          organizationLogo: organizationLogo || null,
           certificateTitle,
           eventName,
-          eventDate,
-          signatoryName,
-          signatoryDesignation,
-          customMessage,
+          eventDate: eventDate || null,
+          signatoryName: primarySig.name || null,
+          signatoryDesignation: primarySig.designation || null,
+          signatorySignatureUrl: primarySig.imageUrl || null,
+          signatures: signatures.filter((s) => s.name?.trim()),
+          customMessage: customMessage || null,
           publicVisibility,
           sendEmail,
           sourceMode,
-          recipients: bulkRows,
+          recipients: validRecipients,
+          chunked: true,
         }),
       });
-      const data = await res.json();
+      let data = await res.json();
       if (!res.ok && !data.batch) {
         setErrorMsg(data.error || "Bulk issuance failed");
         return;
       }
+
+      let currentBatch = data.batch;
+      setBatchProgress({
+        active: Boolean(data.hasMoreChunks),
+        processed: (currentBatch?.successfulCount || 0) + (currentBatch?.failedCount || 0),
+        total: currentBatch?.totalRecipients || validRecipients.length,
+        batchId: currentBatch?.id,
+      });
+
+      let nextOffset = data.nextOffset;
+      let hasMore = Boolean(data.hasMoreChunks);
+
+      while (hasMore && nextOffset !== null) {
+        const chunkRes = await fetch(`/api/certificates/batches/${currentBatch.id}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "process_chunk", offset: nextOffset, limit: 15 }),
+        });
+        const chunkData = await chunkRes.json();
+        currentBatch = chunkData.batch || currentBatch;
+        hasMore = Boolean(chunkData.hasMoreChunks);
+        nextOffset = chunkData.nextOffset;
+        setBatchProgress({
+          active: hasMore,
+          processed: (currentBatch?.successfulCount || 0) + (currentBatch?.failedCount || 0),
+          total: currentBatch?.totalRecipients || validRecipients.length,
+          batchId: currentBatch?.id,
+        });
+        if (currentBatch?.processingStatus === "CANCELLED") break;
+      }
+
+      setBatchProgress(null);
       notify(
-        `Batch complete: ${data.batch?.successfulCount || 0} issued, ${data.batch?.failedCount || 0} failed.`
+        `Batch complete: ${currentBatch?.successfulCount || 0} issued, ${currentBatch?.failedCount || 0} failed.`
       );
       await loadAll();
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleBatchAction = async (batchId: string, action: "cancel" | "retry_failed") => {
+    const res = await fetch(`/api/certificates/batches/${batchId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const d = await res.json();
+    if (res.ok) {
+      notify(action === "cancel" ? "Batch cancelled." : `Retried failed records (${d.retriedSuccess || 0} succeeded).`);
+      await loadAll();
+    } else {
+      setErrorMsg(d.error || "Batch action failed.");
     }
   };
 
@@ -293,16 +486,41 @@ export default function CertificateIssuerWorkspace({
     await loadAll();
   };
 
+  const sampleRow = tab === "bulk" && bulkRows[0] ? bulkRows[0] : null;
+  const effRecipient = sampleRow ? sampleRow.recipientName : recipientName || "Recipient Name";
+  const effAchievement = sampleRow ? sampleRow.achievement : achievement;
+  const effRank = sampleRow ? sampleRow.rank : rank;
+  const effTeam = sampleRow ? sampleRow.teamName : teamName;
+  const effCollege = sampleRow ? sampleRow.collegeName : collegeName;
+  const effRole = sampleRow ? sampleRow.participantRole : participantRole;
+
   const previewValues = {
-    recipient_name: recipientName || "Recipient Name",
+    recipient_name: effRecipient,
     event_name: eventName || "Event / Hackathon Name",
     certificate_title: certificateTitle || category,
-    achievement: achievement || "outstanding participation and contribution",
-    team_name: teamName ? `Team ${teamName}` : "",
-    rank: rank || "",
-    college_name: collegeName || "",
+    body_statement: buildCategoryBodyStatement({
+      category,
+      recipientName: effRecipient,
+      eventName: eventName || "Event / Hackathon Name",
+      achievement: effAchievement,
+      rank: effRank,
+      customMessage,
+    }),
+    achievement: effAchievement || "outstanding participation and contribution",
+    team_name: effTeam ? (/^team\s+/i.test(effTeam) ? effTeam : `Team ${effTeam}`) : "",
+    rank: effRank || "",
+    college_name: effCollege || "",
+    participant_role: effRole || "",
+    metadata_line: formatTeamAndCollegeMetadata({
+      rank: effRank,
+      teamName: effTeam,
+      collegeName: effCollege,
+      participantRole: effRole,
+    }),
     organization_name: organizationName || "NIMBLUX",
+    organization_logo: organizationLogo || "",
     organizer_name: organizationName || "NIMBLUX",
+    issuer_header: formatIssuerHeader(organizationName || "NIMBLUX"),
     event_date: eventDate || "Dec 2026",
     issue_date: new Date().toLocaleDateString("en-US", {
       month: "short",
@@ -311,10 +529,18 @@ export default function CertificateIssuerWorkspace({
     }),
     credential_id: "NMX-2026-PREVIEW00001",
     verification_url: "https://www.nimblux.xyz/certificates/verify/NMX-2026-PREVIEW00001",
-    signatory_name: signatoryName || organizationName || "NIMBLUX",
-    signatory_designation: signatoryDesignation || "Authorized Signatory",
+    signatory_name: primarySig.name || organizationName || "NIMBLUX",
+    signatory_designation: primarySig.designation || "Authorized Signatory",
+    signature_1_image: primarySig.imageUrl || "",
     custom_message: customMessage || "",
   };
+
+  const validCount = certificates.filter((c) => c.verificationStatus === "VALID").length;
+  const revokedCount = certificates.filter((c) => c.verificationStatus === "REVOKED").length;
+  const supersededCount = certificates.filter((c) => c.verificationStatus === "SUPERSEDED").length;
+  const failedEmailCount = certificates.filter((c) => c.emailStatus === "FAILED").length;
+  const signatureAssets = assets.filter((a) => a.type === "SIGNATURE");
+  const logoAssets = assets.filter((a) => a.type !== "SIGNATURE" && a.type !== "BACKGROUND");
 
   return (
     <div className="space-y-6">
@@ -324,19 +550,33 @@ export default function CertificateIssuerWorkspace({
             Certificate Management & Issuance Suite
           </h1>
           <p className="text-xs text-[#A9AAA5] mt-1">
-            Issue verifiable PDF credentials with QR codes, manage templates, and audit issued records.
+            Issue verifiable PDF credentials with embedded QR verification, snapshot versioning, and durable batch tracking.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={`${basePath}/templates`}
-            className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-[#151A18] border border-white/[0.1] text-xs font-medium text-[#F5F1E8] hover:border-[#D8B77A]/40"
-          >
-            <LayoutTemplate className="w-3.5 h-3.5 text-[#D8B77A]" />
-            <span>Templates & Visual Editor</span>
-          </Link>
-        </div>
+        <Link
+          href={`${basePath}/templates`}
+          className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-[#151A18] border border-white/[0.1] text-xs font-medium text-[#F5F1E8] hover:border-[#D8B77A]/40"
+        >
+          <LayoutTemplate className="w-3.5 h-3.5 text-[#D8B77A]" />
+          <span>Templates & Canva Studio</span>
+        </Link>
+      </div>
+
+      {/* KPI Metrics Row */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+        {[
+          { label: "Total Issued", value: certificates.length, color: "text-[#F5F1E8]" },
+          { label: "Valid", value: validCount, color: "text-[#8FA58E]" },
+          { label: "Superseded", value: supersededCount, color: "text-amber-300" },
+          { label: "Revoked", value: revokedCount, color: "text-rose-400" },
+          { label: "Email Failed", value: failedEmailCount, color: failedEmailCount > 0 ? "text-rose-400" : "text-[#A9AAA5]" },
+        ].map((kpi) => (
+          <div key={kpi.label} className="rounded-xl bg-[#111615] border border-white/[0.08] p-3.5">
+            <div className="text-[11px] font-mono text-[#7E807B]">{kpi.label}</div>
+            <div className={`text-xl font-bold font-mono mt-1 ${kpi.color}`}>{kpi.value}</div>
+          </div>
+        ))}
       </div>
 
       {/* Workspace Tabs */}
@@ -344,8 +584,8 @@ export default function CertificateIssuerWorkspace({
         {[
           { key: "issued", label: `Issued Certificates (${certificates.length})` },
           { key: "single", label: "Issue Individual" },
-          { key: "bulk", label: "Bulk Issue / Import" },
-          { key: "corrections", label: `Correction Requests (${corrections.length})` },
+          { key: "bulk", label: "Bulk Issue (CSV / XLSX / Events)" },
+          { key: "corrections", label: `Corrections (${corrections.length})` },
         ].map((t) => (
           <button
             key={t.key}
@@ -373,27 +613,38 @@ export default function CertificateIssuerWorkspace({
         </div>
       )}
 
-      {/* TAB: ISSUED CERTIFICATES */}
+      {/* TAB: ISSUED CERTIFICATES & BATCHES */}
       {tab === "issued" && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-[#111615] border border-white/[0.08]">
                 <Search className="w-3.5 h-3.5 text-[#D8B77A]" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search ID, name, email..."
+                  placeholder="Search ID, name, email, event..."
                   className="bg-transparent text-xs text-[#F5F1E8] focus:outline-none w-52"
                 />
               </div>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-[#111615] border border-white/[0.08] text-xs text-[#F5F1E8]"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="VALID">Valid</option>
+                <option value="SUPERSEDED">Superseded</option>
+                <option value="REVOKED">Revoked</option>
+                <option value="EXPIRED">Expired</option>
+              </select>
               <button
                 type="button"
                 onClick={loadAll}
                 className="px-3 py-1.5 rounded-xl bg-[#151A18] border border-white/[0.08] text-xs text-[#F5F1E8]"
               >
-                Filter
+                Apply
               </button>
             </div>
 
@@ -438,7 +689,7 @@ export default function CertificateIssuerWorkspace({
                 {certificates.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="p-8 text-center text-[#7E807B]">
-                      No certificates issued yet. Switch to &ldquo;Issue Individual&rdquo; or &ldquo;Bulk Issue&rdquo;.
+                      No certificates match your filter yet.
                     </td>
                   </tr>
                 ) : (
@@ -555,6 +806,49 @@ export default function CertificateIssuerWorkspace({
               </tbody>
             </table>
           </div>
+
+          {batches.length > 0 && (
+            <div className="rounded-2xl bg-[#111615] border border-white/[0.08] p-5 space-y-3 text-xs">
+              <h3 className="font-semibold text-[#F5F1E8]">Recent Bulk Batches</h3>
+              <div className="space-y-2">
+                {batches.map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#090B0B] border border-white/[0.06]"
+                  >
+                    <div>
+                      <div className="font-mono text-[#D8B77A]">
+                        Batch {b.id.slice(0, 8)} • {b.processingStatus}
+                      </div>
+                      <div className="text-[#A9AAA5] mt-0.5">
+                        {b.successfulCount} / {b.totalRecipients} succeeded • {b.failedCount} failed • {formatDate(b.createdAt)}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {b.failedCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleBatchAction(b.id, "retry_failed")}
+                          className="px-2.5 py-1 rounded bg-[#D8B77A] text-[#090B0B] font-semibold"
+                        >
+                          Retry Failed
+                        </button>
+                      )}
+                      {b.processingStatus === "PROCESSING" && (
+                        <button
+                          type="button"
+                          onClick={() => handleBatchAction(b.id, "cancel")}
+                          className="px-2.5 py-1 rounded bg-rose-500/15 text-rose-400"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -627,8 +921,8 @@ export default function CertificateIssuerWorkspace({
               </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="space-y-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="space-y-1 sm:col-span-2">
                 <span className="text-[#A9AAA5]">Event / Program Name *</span>
                 <input
                   type="text"
@@ -639,6 +933,19 @@ export default function CertificateIssuerWorkspace({
                   className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
                 />
               </label>
+              <label className="space-y-1">
+                <span className="text-[#A9AAA5]">Event Date (Optional)</span>
+                <input
+                  type="text"
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.target.value)}
+                  placeholder="Dec 1, 2026"
+                  className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1">
                 <span className="text-[#A9AAA5]">Link Hackathon (Optional)</span>
                 <select
@@ -658,6 +965,24 @@ export default function CertificateIssuerWorkspace({
                   ))}
                 </select>
               </label>
+
+              {logoAssets.length > 0 && (
+                <label className="space-y-1">
+                  <span className="text-[#A9AAA5]">Organization Logo Override</span>
+                  <select
+                    value={organizationLogo}
+                    onChange={(e) => setOrganizationLogo(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
+                  >
+                    <option value="">Use Template Default Logo</option>
+                    {logoAssets.map((a) => (
+                      <option key={a.id} value={a.url}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
 
             {tab === "single" ? (
@@ -689,7 +1014,7 @@ export default function CertificateIssuerWorkspace({
                     type="text"
                     value={achievement}
                     onChange={(e) => setAchievement(e.target.value)}
-                    placeholder="Achievement / Role"
+                    placeholder="Achievement / Award (opt.)"
                     className="px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
                   />
                   <input
@@ -701,19 +1026,28 @@ export default function CertificateIssuerWorkspace({
                   />
                   <input
                     type="text"
-                    value={teamName}
-                    onChange={(e) => setTeamName(e.target.value)}
-                    placeholder="Team (optional)"
+                    value={participantRole}
+                    onChange={(e) => setParticipantRole(e.target.value)}
+                    placeholder="Role e.g. Finalist (opt.)"
                     className="px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
                   />
                 </div>
-                <input
-                  type="text"
-                  value={collegeName}
-                  onChange={(e) => setCollegeName(e.target.value)}
-                  placeholder="College / Institution (optional)"
-                  className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    value={teamName}
+                    onChange={(e) => setTeamName(e.target.value)}
+                    placeholder="Team Name (optional)"
+                    className="px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
+                  />
+                  <input
+                    type="text"
+                    value={collegeName}
+                    onChange={(e) => setCollegeName(e.target.value)}
+                    placeholder="College / Institution (optional)"
+                    className="px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
+                  />
+                </div>
               </div>
             ) : (
               <div className="space-y-3 pt-2 border-t border-white/[0.06]">
@@ -724,7 +1058,7 @@ export default function CertificateIssuerWorkspace({
                     onChange={(e) => setSourceMode(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
                   >
-                    <option value="MANUAL">Upload CSV Recipient List</option>
+                    <option value="MANUAL">Upload CSV or XLSX Recipient List</option>
                     <option value="HACKATHON_REGISTRATIONS">Import Hackathon Participants</option>
                     <option value="HACKATHON_ATTENDANCE">Import Checked-in Attendees</option>
                     <option value="HACKATHON_SUBMISSIONS">Import Submission Teams</option>
@@ -733,20 +1067,55 @@ export default function CertificateIssuerWorkspace({
                 </label>
 
                 {sourceMode === "MANUAL" && (
-                  <div className="p-4 rounded-xl bg-[#090B0B] border border-dashed border-white/[0.15] space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#A9AAA5]">
-                        CSV columns: <code className="text-[#D8B77A]">name, email, achievement, rank, team, college</code>
-                      </span>
+                  <div className="p-4 rounded-xl bg-[#090B0B] border border-dashed border-white/[0.15] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <a
+                        href="/api/certificates/bulk-issue?template=csv"
+                        className="inline-flex items-center space-x-1 text-[#D8B77A] hover:underline"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" />
+                        <span>Download Import Template (.csv)</span>
+                      </a>
                       <label className="cursor-pointer inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-[#D8B77A] text-[#090B0B] font-semibold">
                         <Upload className="w-3.5 h-3.5" />
-                        <span>Upload CSV</span>
-                        <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
+                        <span>Upload CSV / XLSX</span>
+                        <input
+                          type="file"
+                          accept=".csv,.xlsx"
+                          onChange={handleSpreadsheetUpload}
+                          className="hidden"
+                        />
                       </label>
                     </div>
+
                     {bulkRows.length > 0 && (
-                      <div className="text-[#8FA58E] font-mono">
-                        Ready to issue: {bulkRows.length} recipients
+                      <div className="space-y-2">
+                        <div className="text-[#8FA58E] font-mono">
+                          Valid unique: {bulkRows.filter((r) => r._validEmail && !r._duplicateEmail).length} / {bulkRows.length} rows
+                        </div>
+                        <div className="max-h-36 overflow-y-auto rounded-lg border border-white/[0.06] divide-y divide-white/[0.05]">
+                          {bulkRows.slice(0, 20).map((row, idx) => (
+                            <div
+                              key={idx}
+                              className={`px-2.5 py-1.5 flex items-center justify-between text-[11px] ${
+                                !row._validEmail || row._duplicateEmail
+                                  ? "bg-rose-500/10 text-rose-300"
+                                  : "text-[#F5F1E8]"
+                              }`}
+                            >
+                              <span className="truncate">
+                                {row.recipientName} ({row.recipientEmail})
+                              </span>
+                              <span className="font-mono text-[10px]">
+                                {!row._validEmail
+                                  ? "INVALID"
+                                  : row._duplicateEmail
+                                  ? "DUPLICATE"
+                                  : "READY"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -754,22 +1123,101 @@ export default function CertificateIssuerWorkspace({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/[0.06]">
-              <input
-                type="text"
-                value={signatoryName}
-                onChange={(e) => setSignatoryName(e.target.value)}
-                placeholder="Signatory Name"
-                className="px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
-              />
-              <input
-                type="text"
-                value={signatoryDesignation}
-                onChange={(e) => setSignatoryDesignation(e.target.value)}
-                placeholder="Signatory Designation"
-                className="px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
-              />
+            {/* Multi-Signature Manager (1 to 4 Signatories) */}
+            <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center justify-between">
+                <span className="text-[#A9AAA5] font-medium">
+                  Signatory Blocks ({signatures.length}/4)
+                </span>
+                {signatures.length < 4 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSignatures((prev) => [
+                        ...prev,
+                        { name: "", designation: "Co-Organizer", imageUrl: "" },
+                      ])
+                    }
+                    className="inline-flex items-center space-x-1 text-[#D8B77A]"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Signatory</span>
+                  </button>
+                )}
+              </div>
+              {signatures.map((sig, idx) => (
+                <div
+                  key={idx}
+                  className="p-2.5 rounded-xl bg-[#090B0B] border border-white/[0.06] space-y-2"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={sig.name}
+                      onChange={(e) =>
+                        setSignatures((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, name: e.target.value } : s))
+                        )
+                      }
+                      placeholder={`Signatory ${idx + 1} Name`}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
+                    />
+                    <input
+                      type="text"
+                      value={sig.designation}
+                      onChange={(e) =>
+                        setSignatures((prev) =>
+                          prev.map((s, i) =>
+                            i === idx ? { ...s, designation: e.target.value } : s
+                          )
+                        )
+                      }
+                      placeholder="Designation"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[#F5F1E8]"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={sig.imageUrl || ""}
+                      onChange={(e) =>
+                        setSignatures((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, imageUrl: e.target.value } : s))
+                        )
+                      }
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#111615] border border-white/[0.08] text-[11px]"
+                    >
+                      <option value="">No graphical signature image (text only)</option>
+                      {signatureAssets.map((a) => (
+                        <option key={a.id} value={a.url}>
+                          Signature: {a.name}
+                        </option>
+                      ))}
+                    </select>
+                    {signatures.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSignatures((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="p-1.5 rounded bg-rose-500/10 text-rose-400"
+                        title="Remove signatory"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
+
+            {nameDuplicateWarning && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start space-x-2 text-amber-300 text-[11px]">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>
+                  Review notice: Recipient name &ldquo;{recipientName}&rdquo; matches Signatory name &ldquo;{primarySig.name}&rdquo;. Verify this is intentional before issuing.
+                </span>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-6 text-xs text-[#A9AAA5]">
               <label className="flex items-center space-x-2">
@@ -790,6 +1238,35 @@ export default function CertificateIssuerWorkspace({
               </label>
             </div>
 
+            {batchProgress && (
+              <div className="p-3 rounded-xl bg-[#090B0B] border border-[#D8B77A]/30 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#D8B77A]">
+                  <span>
+                    Durable Batch Progress: {batchProgress.processed} / {batchProgress.total}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleBatchAction(batchProgress.batchId, "cancel")}
+                    className="inline-flex items-center space-x-1 text-rose-400"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    <span>Cancel</span>
+                  </button>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-[#D8B77A] transition-all"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round((batchProgress.processed / Math.max(1, batchProgress.total)) * 100)
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={submitting}
@@ -801,7 +1278,7 @@ export default function CertificateIssuerWorkspace({
                   ? "Generating PDF & Issuing..."
                   : tab === "single"
                   ? "Issue Verified Certificate"
-                  : "Start Bulk Issuance"}
+                  : "Start Durable Bulk Issuance"}
               </span>
             </button>
           </form>
@@ -810,12 +1287,12 @@ export default function CertificateIssuerWorkspace({
           <div className="xl:col-span-6 rounded-2xl bg-[#111615] border border-white/[0.08] p-5 space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-mono uppercase text-[#D8B77A] font-semibold">
-                Live Certificate Preview (Before Issuance)
+                Unified Issuance Preview
               </span>
-              <span className="text-[#7E807B] font-mono">Includes QR + Unique Credential ID</span>
+              <span className="text-[#7E807B] font-mono">Matches Downloaded PDF 1:1</span>
             </div>
             <CertificatePreviewCanvas
-              layout={activeLayout}
+              layout={previewLayout}
               width={selectedTemplateObj?.width || 1123}
               height={selectedTemplateObj?.height || 794}
               backgroundAsset={selectedTemplateObj?.backgroundAsset}

@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { BUILT_IN_TEMPLATES, CertificateLayoutConfig } from "@/lib/certificates/constants";
-import { buildPlaceholderValues } from "@/lib/certificates/service";
+import { safeDecodeURIComponent } from "@/lib/security";
+import {
+  buildPlaceholderValues,
+  resolveIssuedCertificateLayout,
+} from "@/lib/certificates/service";
 import { generateCertificatePdf } from "@/lib/certificates/pdf";
 
 export async function GET(
@@ -10,7 +13,11 @@ export async function GET(
   { params }: { params: { credentialId: string } }
 ) {
   try {
-    const credentialId = decodeURIComponent(params.credentialId).trim().toUpperCase();
+    const credentialId = safeDecodeURIComponent(params.credentialId).trim().toUpperCase();
+    if (!credentialId || credentialId.length > 80) {
+      return NextResponse.json({ error: "Invalid credential ID." }, { status: 400 });
+    }
+
     const user = await getCurrentUser().catch(() => null);
 
     const cert = await prisma.issuedCertificate.findUnique({
@@ -22,12 +29,17 @@ export async function GET(
       return NextResponse.json({ error: "Certificate not found." }, { status: 404 });
     }
 
-    const isOwnerOrIssuerOrAdmin =
+    const isVerifiedRecipientEmail =
+      Boolean(user?.emailVerified) &&
+      user?.email.toLowerCase() === cert.recipientEmail.toLowerCase();
+
+    const isOwnerOrIssuerOrAdmin = Boolean(
       user &&
-      (user.role === "ADMIN" ||
-        user.id === cert.issuedBy ||
-        user.id === cert.recipientId ||
-        user.email.toLowerCase() === cert.recipientEmail.toLowerCase());
+        (user.role === "ADMIN" ||
+          user.id === cert.issuedBy ||
+          user.id === cert.recipientId ||
+          isVerifiedRecipientEmail)
+    );
 
     if (!cert.publicVisibility && !isOwnerOrIssuerOrAdmin) {
       return NextResponse.json(
@@ -43,12 +55,7 @@ export async function GET(
       );
     }
 
-    let layout: CertificateLayoutConfig = BUILT_IN_TEMPLATES[0].layout;
-    if (cert.template?.layoutConfiguration) {
-      try {
-        layout = JSON.parse(cert.template.layoutConfiguration);
-      } catch {}
-    }
+    const renderSpec = resolveIssuedCertificateLayout(cert);
 
     let customFields: Record<string, string> = {};
     if (cert.customFields) {
@@ -62,28 +69,35 @@ export async function GET(
       recipientName: cert.recipientName,
       eventName: cert.eventName,
       certificateTitle: cert.certificateTitle,
+      category: cert.category,
       organizationName: cert.organizationName,
+      organizationLogo: cert.organizationLogoSnapshot || customFields.organization_logo || null,
       achievement: cert.achievement,
       teamName: cert.teamName,
       rank: cert.rank,
       collegeName: cert.collegeName,
+      participantRole: cert.participantRole,
       issueDate: cert.issueDate,
       customFields,
     });
 
     const { buffer } = await generateCertificatePdf({
-      layout,
-      canvasWidth: cert.template?.width || 1123,
-      canvasHeight: cert.template?.height || 794,
-      orientation: cert.template?.orientation || "LANDSCAPE",
-      backgroundAsset: cert.template?.backgroundAsset,
+      layout: renderSpec.layout,
+      canvasWidth: renderSpec.width,
+      canvasHeight: renderSpec.height,
+      orientation: renderSpec.orientation,
+      pagePreset: renderSpec.pagePreset,
+      backgroundAsset: renderSpec.backgroundAsset,
+      category: cert.category,
       values,
     });
 
-    await prisma.issuedCertificate.update({
-      where: { id: cert.id },
-      data: { downloadsCount: { increment: 1 } },
-    }).catch(() => {});
+    await prisma.issuedCertificate
+      .update({
+        where: { id: cert.id },
+        data: { downloadsCount: { increment: 1 } },
+      })
+      .catch(() => {});
 
     const safeFileName = `${cert.credentialId}-${cert.recipientName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
 

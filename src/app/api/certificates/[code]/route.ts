@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit } from "@/lib/security";
+import { checkRateLimit, safeDecodeURIComponent } from "@/lib/security";
 import { getClientIp } from "@/lib/otp";
+import { resolveIssuedCertificateLayout } from "@/lib/certificates/service";
 
 export async function GET(
   req: NextRequest,
@@ -17,9 +18,18 @@ export async function GET(
       );
     }
 
-    const code = decodeURIComponent(params.code).trim().toUpperCase();
+    const code = safeDecodeURIComponent(params.code).trim().toUpperCase();
+    if (!code || code.length > 80 || !/^[A-Z0-9_-]+$/.test(code)) {
+      return NextResponse.json(
+        { valid: false, status: "INVALID_FORMAT", error: "Invalid credential ID format." },
+        { status: 400 }
+      );
+    }
 
-    // 1. Check new enterprise IssuedCertificate registry first
+    const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "");
+    const verifiedAt = new Date().toISOString();
+
+    // 1. Check IssuedCertificate registry first (uses immutable snapshot for previews)
     const issuedCert = await prisma.issuedCertificate.findUnique({
       where: { credentialId: code },
       include: {
@@ -35,6 +45,7 @@ export async function GET(
             width: true,
             height: true,
             orientation: true,
+            pagePreset: true,
             backgroundAsset: true,
           },
         },
@@ -49,53 +60,84 @@ export async function GET(
       }
 
       const isValid = effectiveStatus === "VALID";
-      const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "");
+      const isPublic = issuedCert.publicVisibility;
+      const snapshot = isPublic ? resolveIssuedCertificateLayout(issuedCert) : null;
+
+      // Redact any sensitive customFields keys (keep only safe display fields)
+      let safeCustomDisplay: Record<string, string> | null = null;
+      if (isPublic && issuedCert.customFields) {
+        try {
+          const raw = JSON.parse(issuedCert.customFields);
+          safeCustomDisplay = {
+            ...(raw.signatory_name ? { signatory_name: String(raw.signatory_name) } : {}),
+            ...(raw.signatory_designation ? { signatory_designation: String(raw.signatory_designation) } : {}),
+            ...(raw.event_date ? { event_date: String(raw.event_date) } : {}),
+            ...(raw.custom_message ? { custom_message: String(raw.custom_message) } : {}),
+            ...(raw.organization_logo ? { organization_logo: String(raw.organization_logo) } : {}),
+          };
+        } catch {}
+      }
 
       return NextResponse.json({
         valid: isValid,
         status: effectiveStatus,
+        verifiedAt,
         certificate: {
           credentialId: issuedCert.credentialId,
           certificateCode: issuedCert.credentialId,
-          recipientName: issuedCert.publicVisibility ? issuedCert.recipientName : "Verified Recipient (Private)",
+          recipientName: isPublic ? issuedCert.recipientName : "Verified Recipient (Private)",
           certificateTitle: issuedCert.certificateTitle,
           category: issuedCert.category,
           eventName: issuedCert.eventName,
           opportunityTitle: issuedCert.eventName,
           organizationName: issuedCert.organizationName,
-          achievement: issuedCert.achievement,
-          rank: issuedCert.rank,
-          teamName: issuedCert.teamName,
+          achievement: isPublic ? issuedCert.achievement : null,
+          rank: isPublic ? issuedCert.rank : null,
+          teamName: isPublic ? issuedCert.teamName : null,
+          collegeName: isPublic ? issuedCert.collegeName : null,
+          participantRole: isPublic ? issuedCert.participantRole : null,
           issueDate: issuedCert.issueDate,
           expiresAt: issuedCert.expiresAt,
           verificationStatus: effectiveStatus,
-          revokedReason: effectiveStatus === "REVOKED" ? issuedCert.revokedReason : null,
+          revokedReason: effectiveStatus === "SUPERSEDED" ? issuedCert.revokedReason : null,
           supersededByCredentialId: issuedCert.supersededBy[0]?.credentialId || null,
-          publicVisibility: issuedCert.publicVisibility,
+          publicVisibility: isPublic,
           documentHash: issuedCert.documentHash,
           issuer: "NIMBLUX Credential Verification Registry",
           verificationUrl: `${baseUrl}/certificates/verify/${issuedCert.credentialId}`,
-          downloadUrl: issuedCert.publicVisibility && isValid ? `/api/certificates/download/${issuedCert.credentialId}` : null,
-          template: issuedCert.publicVisibility ? issuedCert.template : null,
-          customFields: issuedCert.publicVisibility ? issuedCert.customFields : null,
+          downloadUrl: isPublic && isValid ? `/api/certificates/download/${issuedCert.credentialId}` : null,
+          template: snapshot
+            ? {
+                layoutConfiguration: JSON.stringify(snapshot.layout),
+                width: snapshot.width,
+                height: snapshot.height,
+                orientation: snapshot.orientation,
+                pagePreset: snapshot.pagePreset,
+                backgroundAsset: snapshot.backgroundAsset,
+              }
+            : null,
+          customFields: safeCustomDisplay ? JSON.stringify(safeCustomDisplay) : null,
         },
       });
     }
 
-    // 2. Try legacy Certificate
+    // 2. Legacy Certificate policy: verify referenced opportunity/metadata rather than blindly trusting every row
     const universalCert = await prisma.certificate.findUnique({
       where: { certificateCode: code },
       include: {
         opportunity: {
-          select: { id: true, title: true, slug: true, organization: true, logo: true },
+          select: { id: true, title: true, slug: true, organization: true, logo: true, status: true },
         },
       },
     });
 
     if (universalCert) {
+      const legacyRejected = universalCert.opportunity?.status === "REJECTED";
+      const legacyStatus = legacyRejected ? "REVOKED" : "VALID";
       return NextResponse.json({
-        valid: true,
-        status: "VALID",
+        valid: !legacyRejected,
+        status: legacyStatus,
+        verifiedAt,
         certificate: {
           credentialId: universalCert.certificateCode,
           certificateCode: universalCert.certificateCode,
@@ -103,6 +145,7 @@ export async function GET(
           certificateTitle: `Certificate of ${universalCert.role}`,
           role: universalCert.role,
           prizeTitle: universalCert.prizeTitle,
+          achievement: universalCert.prizeTitle,
           issueDate: universalCert.issueDate,
           eventName: universalCert.opportunityTitle,
           opportunityTitle: universalCert.opportunityTitle,
@@ -110,28 +153,32 @@ export async function GET(
           opportunitySlug: universalCert.opportunity?.slug,
           organizationName: universalCert.organizationName,
           organizationLogo: universalCert.opportunity?.logo,
-          verificationStatus: "VALID",
+          verificationStatus: legacyStatus,
           publicVisibility: true,
-          issuer: "NIMBLUX Platform Registry",
-          verificationUrl: `https://www.nimblux.xyz/certificates/verify/${universalCert.certificateCode}`,
+          isLegacy: true,
+          issuer: "NIMBLUX Legacy Opportunity Registry",
+          verificationUrl: `${baseUrl}/certificates/verify/${universalCert.certificateCode}`,
         },
       });
     }
 
-    // 3. Try legacy HackathonCertificate
+    // 3. Legacy HackathonCertificate policy: verify hackathon status is valid
     const hackCert = await prisma.hackathonCertificate.findUnique({
       where: { certificateCode: code },
       include: {
         hackathon: {
-          select: { id: true, title: true, slug: true, organizerName: true, organizerLogo: true },
+          select: { id: true, title: true, slug: true, organizerName: true, organizerLogo: true, status: true },
         },
       },
     });
 
     if (hackCert) {
+      const hackValid = ["PUBLISHED", "APPROVED", "COMPLETED"].includes(hackCert.hackathon.status);
+      const legacyStatus = hackValid ? "VALID" : "UNVERIFIED_LEGACY";
       return NextResponse.json({
-        valid: true,
-        status: "VALID",
+        valid: hackValid,
+        status: legacyStatus,
+        verifiedAt,
         certificate: {
           credentialId: hackCert.certificateCode,
           certificateCode: hackCert.certificateCode,
@@ -139,6 +186,7 @@ export async function GET(
           certificateTitle: `Hackathon ${hackCert.role} Certificate`,
           role: hackCert.role,
           prizeTitle: hackCert.prizeTitle,
+          achievement: hackCert.prizeTitle,
           issueDate: hackCert.issueDate,
           eventName: hackCert.hackathon.title,
           opportunityTitle: hackCert.hackathon.title,
@@ -146,10 +194,11 @@ export async function GET(
           opportunitySlug: hackCert.hackathon.slug,
           organizationName: hackCert.hackathon.organizerName,
           organizationLogo: hackCert.hackathon.organizerLogo,
-          verificationStatus: "VALID",
+          verificationStatus: legacyStatus,
           publicVisibility: true,
-          issuer: "NIMBLUX Official Verification Registry",
-          verificationUrl: `https://www.nimblux.xyz/certificates/verify/${hackCert.certificateCode}`,
+          isLegacy: true,
+          issuer: "NIMBLUX Legacy Hackathon Registry",
+          verificationUrl: `${baseUrl}/certificates/verify/${hackCert.certificateCode}`,
         },
       });
     }
@@ -158,13 +207,14 @@ export async function GET(
       {
         valid: false,
         status: "NOT_FOUND",
+        verifiedAt,
         error: "Credential ID not found. Please check the code and try again.",
       },
       { status: 404 }
     );
   } catch (error: any) {
     return NextResponse.json(
-      { valid: false, error: error.message || "Failed to verify certificate." },
+      { valid: false, status: "ERROR", error: "Verification lookup temporarily unavailable." },
       { status: 500 }
     );
   }
