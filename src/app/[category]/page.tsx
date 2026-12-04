@@ -34,14 +34,16 @@ export async function generateMetadata({
   );
 
   if (!categoryMeta) {
-    return { title: "Category Not Found | NIMBLUX" };
+    return { title: "Category Not Found" };
   }
 
   const canonicalUrl = `https://www.nimblux.xyz/${categoryMeta.slug}`;
-  const hasFilters = Boolean(searchParams.q || searchParams.mode || searchParams.paid || searchParams.page || searchParams.sort);
+  const hasFilters = Boolean(searchParams.q || searchParams.mode || searchParams.paid || searchParams.page || searchParams.sort || searchParams.status);
 
   return {
-    title: `${categoryMeta.name} for Students | NIMBLUX`,
+    title: categoryMeta.slug === "internships"
+      ? "Internships for College Students in India"
+      : `${categoryMeta.name} for Students`,
     description: `${categoryMeta.description} Verified openings, direct applications, and zero fees.`,
     alternates: {
       canonical: canonicalUrl,
@@ -235,9 +237,19 @@ export default async function CategoryPage({
                 No active opportunities found in this category
               </h3>
               <p className="text-xs text-[#A9AAA5] max-w-md mx-auto leading-relaxed">
-                Our moderation team reviews opportunities continuously. You can submit an opening or check back shortly.
+                {status === "open"
+                  ? "Check past listings for reference or come back for new verified openings."
+                  : "Our moderation team reviews opportunities continuously. You can submit an opening or check back shortly."}
               </p>
-              <div className="pt-2">
+              <div className="flex flex-wrap justify-center gap-3 pt-2">
+                {status === "open" && (
+                  <Link
+                    href={`/${categorySlug}?status=all`}
+                    className="inline-flex items-center rounded-[9px] border border-white/15 px-5 py-2.5 text-xs font-semibold text-[#F5F1E8] hover:border-[#D8B77A]"
+                  >
+                    Browse past listings
+                  </Link>
+                )}
                 <Link
                   href="/submit-opportunity"
                   className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-[9px] font-semibold text-xs text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] transition-all"

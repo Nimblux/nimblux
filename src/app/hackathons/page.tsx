@@ -7,16 +7,16 @@ import HackathonsClient from "./HackathonsClient";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Hackathons for Builders & Students | NIMBLUX",
+  title: "Upcoming Hackathons for College Students in India",
   description:
-    "Discover, organize, and participate in global software hackathons, AI challenges, and student coding competitions on NIMBLUX. Form teams, submit projects, and win prize pools.",
+    "Find upcoming online and in-person hackathons for college students in India. Compare event dates, registration deadlines and participation modes before applying.",
   alternates: {
     canonical: "https://www.nimblux.xyz/hackathons",
   },
   openGraph: {
-    title: "Hackathons on NIMBLUX — Build, Compete & Win",
+    title: "Upcoming Hackathons for College Students in India | NIMBLUX",
     description:
-      "Join online and onsite hackathons, build student teams, and compete for verified prize pools and official certificates.",
+      "Find upcoming online and in-person hackathons for college students in India. Compare event dates, registration deadlines and participation modes before applying.",
     url: "https://www.nimblux.xyz/hackathons",
   },
 };
@@ -65,7 +65,9 @@ export default async function HackathonsPage() {
     location: h.location,
     startDate: h.startDate.toISOString(),
     endDate: h.endDate.toISOString(),
+    regStartDate: h.regStartDate.toISOString(),
     regEndDate: h.regEndDate.toISOString(),
+    isRegistrationOpen: h.isRegistrationOpen,
     submissionDeadline: h.submissionDeadline.toISOString(),
     hasPrizePool: h.hasPrizePool,
     totalPrizePool: h.totalPrizePool,
@@ -81,5 +83,5 @@ export default async function HackathonsPage() {
     externalRegistrationUrl: h.externalRegistrationUrl,
   }));
 
-  return <HackathonsClient initialHackathons={enrichedHackathons as any} />;
+  return <HackathonsClient initialHackathons={enrichedHackathons} referenceTime={Date.now()} />;
 }

@@ -46,11 +46,11 @@ export const metadata: Metadata = {
 };
 
 const POPULAR_SUGGESTIONS = [
-  "Remote Internships",
-  "AI ML Internships",
-  "Online Hackathons",
-  "Engineering Scholarships",
-  "Campus Ambassador",
+  { label: "Remote Internships", href: "/remote-internships" },
+  { label: "AI ML Internships", href: "/ai-ml-internships" },
+  { label: "Online Hackathons", href: "/online-hackathons" },
+  { label: "Engineering Scholarships", href: "/engineering-scholarships" },
+  { label: "Campus Ambassador", href: "/student-ambassador-programs" },
 ];
 
 export default async function HomePage() {
@@ -148,7 +148,7 @@ export default async function HomePage() {
     }),
     prisma.opportunity.groupBy({
       by: ["category"],
-      where: { status: "APPROVED" },
+      where: { status: "APPROVED", deadline: { gte: now } },
       _count: { id: true },
     }),
     prisma.opportunity.count({ where: { status: "APPROVED" } }),
@@ -259,13 +259,13 @@ export default async function HomePage() {
               <SearchBar largeHero />
               <div className="flex items-center flex-wrap gap-1.5 text-[11px]">
                 <span className="text-[#7E807B] font-mono mr-1">Popular:</span>
-                {POPULAR_SUGGESTIONS.map((term) => (
+                {POPULAR_SUGGESTIONS.map(({ label, href }) => (
                   <Link
-                    key={term}
-                    href={`/opportunities?q=${encodeURIComponent(term)}`}
+                    key={href}
+                    href={href}
                     className="px-2 py-0.5 rounded bg-[#111615] border border-white/[0.06] text-[#A9AAA5] hover:text-[#D8B77A] hover:border-[#D8B77A]/30 transition-colors"
                   >
-                    {term}
+                    {label}
                   </Link>
                 ))}
               </div>
