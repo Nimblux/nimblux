@@ -12,7 +12,7 @@ import { generateBreadcrumbSchema } from "@/lib/structured-data";
 
 export const revalidate = 120;
 
-export const metadata: Metadata = {
+const directoryMetadata: Metadata = {
   title: "Explore Student Opportunities — Internships, Hackathons & Scholarships",
   description:
     "Browse verified student internships, coding competitions, hackathons, scholarships, and technical campus opportunities in India and remote.",
@@ -45,6 +45,19 @@ interface PageProps {
     featured?: string;
     page?: string;
     status?: string;
+  };
+}
+
+export function generateMetadata({ searchParams }: PageProps): Metadata {
+  // Keep the canonical directory indexable; do not index ad hoc filter/sort variants.
+  const filterKeys: (keyof PageProps["searchParams"])[] = [
+    "q", "category", "mode", "paid", "comp", "fee", "skills", "location",
+    "experience", "education", "deadline", "verified", "sort", "featured", "status",
+  ];
+  const hasFilters = filterKeys.some((key) => Boolean(searchParams[key]));
+  return {
+    ...directoryMetadata,
+    ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
