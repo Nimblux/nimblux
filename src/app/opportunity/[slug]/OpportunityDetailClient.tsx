@@ -33,6 +33,7 @@ import {
 import { formatDate, getDaysRemaining, getWorkModeBadge, getApplicationStageBadge, getRegistrationStatusBadge, slugify } from "@/lib/utils";
 import { formatCurrency } from "@/lib/hackathon";
 import { CATEGORIES, OPPORTUNITY_TYPES } from "@/lib/constants";
+import { registrationFeeDisplay } from "@/lib/opportunity-fees";
 import { AI_QUIZ_SLUG, AI_QUIZ_URL } from "@/lib/ai-quiz";
 import ShareModal from "@/components/modals/ShareModal";
 import ReportModal from "@/components/modals/ReportModal";
@@ -117,6 +118,7 @@ export default function OpportunityDetailClient({
   const typeMeta = OPPORTUNITY_TYPES.find((t) => t.type === oppType) || OPPORTUNITY_TYPES[0];
   const isApplicationFlow = typeMeta.modeLabel === "application";
   const isExternal = Boolean(opportunity.isExternal);
+  const isEmployment = ["jobs", "internships"].includes(opportunity.category);
   const isNativeQuiz = opportunity.slug === AI_QUIZ_SLUG && !isExternal;
   const isExpired = getDaysRemaining(opportunity.deadline).isExpired;
   const quizLink = <Link href={AI_QUIZ_URL} className="inline-flex items-center justify-center rounded-xl bg-[#D8B77A] px-5 py-3 text-sm font-bold text-[#111411]">Open AI Quiz</Link>;
@@ -351,10 +353,10 @@ export default function OpportunityDetailClient({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-[12px] bg-[#0E1110] border border-white/[0.06] mb-6">
               <div>
                 <div className="text-[10.5px] font-mono text-[#7E807B] uppercase tracking-wider">
-                  {opportunity.stipend ? "Stipend" : opportunity.salary ? "Salary" : opportunity.price ? "Fee" : "Compensation"}
+                  {opportunity.stipend ? "Stipend" : opportunity.salary ? "Salary" : isEmployment ? "Compensation" : "Entry fee"}
                 </div>
                 <div className="text-xs sm:text-sm font-bold text-[#8FA58E] mt-0.5 font-mono truncate">
-                  {opportunity.stipend || opportunity.salary || opportunity.price || opportunity.registrationFee || "Free"}
+                  {opportunity.stipend || opportunity.salary || (isEmployment ? "Not listed" : registrationFeeDisplay(opportunity))}
                 </div>
               </div>
 

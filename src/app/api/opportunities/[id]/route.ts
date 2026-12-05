@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { registrationFeeInput } from "@/lib/opportunity-fees";
 import { getCurrentUser } from "@/lib/auth";
 
 export async function GET(
@@ -107,6 +108,10 @@ export async function PATCH(
     }
 
     const body = await req.json();
+    if (body.registrationFee !== undefined && body.registrationFee !== null &&
+        (typeof body.registrationFee !== "string" || body.registrationFee.length > 160)) {
+      return NextResponse.json({ error: "Entry fee must be a short text value." }, { status: 400 });
+    }
 
     // If a regular user updates a rejected listing, set it back to PENDING for re-review!
     let statusUpdate = existing.status;
@@ -125,6 +130,7 @@ export async function PATCH(
         mode: body.mode !== undefined ? body.mode.toUpperCase() : existing.mode,
         eligibility: body.eligibility !== undefined ? body.eligibility : existing.eligibility,
         skills: body.skills !== undefined ? body.skills : existing.skills,
+        ...(body.registrationFee !== undefined ? { ...registrationFeeInput(body.registrationFee), price: null } : {}),
         stipend: body.stipend !== undefined ? body.stipend : existing.stipend,
         salary: body.salary !== undefined ? body.salary : existing.salary,
         applicationUrl: body.applicationUrl !== undefined ? body.applicationUrl : existing.applicationUrl,

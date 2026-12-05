@@ -1,3 +1,4 @@
+import { compensationWhere, feeWhere } from "@/lib/opportunity-fees";
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -125,19 +126,9 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
     where.verified = true;
   }
 
-  if (comp === "paid") {
-    andClauses.push({
-      OR: [{ stipend: { not: null } }, { salary: { not: null } }, { hasPrizePool: true }],
-    });
-  } else if (comp === "unpaid") {
-    andClauses.push({ stipend: null, salary: null });
-  }
-
-  if (fee === "free" || paid === "free") {
-    where.isPaid = false;
-  } else if (fee === "paid" || paid === "paid") {
-    where.isPaid = true;
-  }
+  if (comp === "paid" || comp === "unpaid") andClauses.push(compensationWhere(comp));
+  const chosenFee = fee || paid;
+  if (chosenFee === "free" || chosenFee === "paid") andClauses.push(feeWhere(chosenFee));
 
   if (featured === "true") {
     where.featured = true;
@@ -261,6 +252,21 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
             : "Discover verified student internships, jobs, hackathons, scholarships, and learning programs with official source links."}
         </p>
       </div>
+
+      {!q && !category && !mode && !comp && !fee && !verified && (
+        <nav aria-label="Quick opportunity filters" className="mb-4 flex flex-wrap gap-2">
+          {[
+            ["Closing in 7 days", "/opportunities?deadline=7d&sort=deadline"],
+            ["Paid remote internships", "/opportunities?category=internships&mode=remote&comp=paid&deadline=open"],
+            ["Open online hackathons", "/opportunities?category=hackathons&mode=remote&deadline=open"],
+            ["Open scholarships", "/opportunities?category=scholarships&deadline=open"],
+          ].map(([label, href]) => (
+            <Link key={href} href={href} className="rounded-lg border border-white/10 bg-[#111615] px-3 py-2 text-sm text-[#F5F1E8] hover:border-[#D8B77A]/40">
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {/* Top Search Bar */}
       <div className="mb-5">

@@ -1,3 +1,4 @@
+import { compensationWhere, feeWhere, registrationFeeInput } from "@/lib/opportunity-fees";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
@@ -62,19 +63,9 @@ export async function GET(req: NextRequest) {
     }
 
     // Separate compensation filter vs registration fee filter
-    if (comp === "paid") {
-      andClauses.push({
-        OR: [{ stipend: { not: null } }, { salary: { not: null } }, { hasPrizePool: true }],
-      });
-    } else if (comp === "unpaid") {
-      andClauses.push({ stipend: null, salary: null });
-    }
-
-    if (fee === "free" || paid === "free") {
-      where.isPaid = false;
-    } else if (fee === "paid" || paid === "paid") {
-      where.isPaid = true;
-    }
+    if (comp === "paid" || comp === "unpaid") andClauses.push(compensationWhere(comp));
+    const chosenFee = fee || paid;
+    if (chosenFee === "free" || chosenFee === "paid") andClauses.push(feeWhere(chosenFee));
 
     if (deadline === "24h") {
       where.deadline = { gte: now, lte: new Date(now.getTime() + 24 * 60 * 60 * 1000) };
@@ -315,8 +306,7 @@ export async function POST(req: NextRequest) {
         skills: skills?.trim() || null,
         stipend: stipend?.trim() || null,
         salary: salary?.trim() || null,
-        registrationFee: registrationFee?.trim() || "Free",
-        isPaid: Boolean(isPaid || (price && price.toLowerCase() !== "free")),
+        ...registrationFeeInput(isNativeQuiz ? "Free entry" : price || registrationFee, Boolean(isPaid)),
         isExternal: resolvedIsExternal,
         externalUrl: resolvedIsExternal ? externalUrl?.trim() || finalAppUrl : null,
         applicationUrl: finalAppUrl,

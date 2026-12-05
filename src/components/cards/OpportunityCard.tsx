@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { formatDate, getDaysRemaining, getWorkModeBadge } from "@/lib/utils";
 import { formatCurrency } from "@/lib/hackathon";
+import { registrationFeeDisplay } from "@/lib/opportunity-fees";
 import { trackEvent } from "@/lib/analytics";
 
 export interface OpportunityCardData {
@@ -194,7 +195,7 @@ export default function OpportunityCard({
     }
     return (
       <span className="text-[#A9AAA5] font-mono text-[11px]">
-        {opportunity.registrationFee || "Free Entry"}
+        {["jobs", "internships"].includes(opportunity.category) ? "Compensation not listed" : registrationFeeDisplay(opportunity)}
       </span>
     );
   };
