@@ -148,6 +148,7 @@ function AdminOpportunitiesContent() {
       location: opp.location,
       stipend: opp.stipend || "",
       salary: opp.salary || "",
+      registrationFee: opp.price || opp.registrationFee || "",
       applicationUrl: opp.applicationUrl,
       eligibility: opp.eligibility || "",
       skills: opp.skills || "",
@@ -165,14 +166,16 @@ function AdminOpportunitiesContent() {
   };
 
   // Save Edit
-  const handleSaveEdit = async (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.SyntheticEvent, feeOnly = false) => {
     e.preventDefault();
     setSavingEdit(true);
     try {
       const res = await fetch(`/api/opportunities/${editingOpp.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editFormData),
+        body: JSON.stringify(feeOnly ? { registrationFee: editFormData.registrationFee } : Object.fromEntries(
+          Object.entries(editFormData).filter(([key, value]) => key !== "registrationFee" || value !== (editingOpp.price || editingOpp.registrationFee || ""))
+        )),
       });
 
       if (res.ok) {
@@ -181,6 +184,9 @@ function AdminOpportunitiesContent() {
           prev.map((o) => (o.id === editingOpp.id ? { ...o, ...data.opportunity } : o))
         );
         setEditingOpp(null);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Failed to save opportunity changes");
       }
     } catch (e) {
       alert("Failed to save opportunity changes");
@@ -629,6 +635,19 @@ function AdminOpportunitiesContent() {
                     }
                     className="w-full px-3.5 py-2 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-ivory-100 focus:outline-none focus:border-bronze-500/50"
                   />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label htmlFor="admin-registration-fee" className="font-semibold text-ivory-300 block mb-1 font-mono">Registration / attendee fee</label>
+                  <div className="flex flex-wrap gap-2">
+                    <input id="admin-registration-fee" type="text" maxLength={160} value={editFormData.registrationFee}
+                      onChange={(e) => setEditFormData({ ...editFormData, registrationFee: e.target.value })}
+                      placeholder="e.g. ₹1,000 · Free entry · leave blank if unknown"
+                      className="min-w-0 flex-1 px-3.5 py-2 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-ivory-100"
+                    />
+                    <button type="button" onClick={(e) => void handleSaveEdit(e, true)} disabled={savingEdit} className="px-3 py-2 rounded-xl border border-bronze-500/50 text-ivory-100">Save fee only</button>
+                  </div>
+                  <p className="mt-1 text-ivory-500">Only mark free if the organizer confirms it.</p>
                 </div>
 
                 <div className="sm:col-span-2 p-3 rounded-xl bg-charcoal-950 border border-charcoal-cardBorder space-y-3">

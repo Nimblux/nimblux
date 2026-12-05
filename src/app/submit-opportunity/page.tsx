@@ -90,7 +90,7 @@ export default function SubmitOpportunityPage() {
     skills: "",
     stipend: "",
     salary: "",
-    registrationFee: "Free",
+    registrationFee: "",
     isPaid: false,
     isExternal: false,
     externalUrl: "",
@@ -1197,6 +1197,17 @@ export default function SubmitOpportunityPage() {
               </div>
             </div>
 
+            {!["JOB", "INTERNSHIP"].includes(formData.opportunityType) && (
+              <div>
+                <label htmlFor="submit-registration-fee" className="block text-sm text-[#F5F1E8] mb-1">Registration / attendee fee</label>
+                <input id="submit-registration-fee" name="registrationFee" type="text" maxLength={160}
+                  value={formData.registrationFee} onChange={handleChange}
+                  placeholder="e.g. ₹1,000 or Free entry"
+                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.12] text-sm text-[#F5F1E8]"
+                />
+                <p className="mt-1 text-xs text-[#A9AAA5]">Leave blank if not listed. Only enter “Free” if the organizer confirms it.</p>
+              </div>
+            )}
             {formData.isExternal && (
               <div className="p-4 rounded-[12px] bg-[#0E1110] border border-white/[0.08] space-y-3 animate-fade-in">
                 <label className="block text-[11px] font-mono uppercase text-[#A9AAA5] font-semibold">

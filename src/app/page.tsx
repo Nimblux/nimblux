@@ -23,6 +23,7 @@ import {
   Images,
   Award,
 } from "lucide-react";
+import { AI_QUIZ_SLUG, AI_QUIZ_URL, REGISTRATION_CLOSE, QUIZ_END } from "@/lib/ai-quiz";
 import { prisma } from "@/lib/prisma";
 import SearchBar from "@/components/filters/SearchBar";
 import OpportunityCard from "@/components/cards/OpportunityCard";
@@ -76,6 +77,7 @@ export default async function HomePage() {
     legacyCertsCount,
     legacyHackCertsCount,
     issuedCertsCount,
+    nativeQuiz,
   ] = await Promise.all([
     prisma.opportunity.findMany({
       where: { status: "APPROVED", deadline: { gte: now } },
@@ -164,6 +166,10 @@ export default async function HomePage() {
     prisma.certificate.count(),
     prisma.hackathonCertificate.count(),
     prisma.issuedCertificate.count({ where: { verificationStatus: "VALID" } }),
+    now.getTime() < QUIZ_END ? prisma.opportunity.findFirst({
+      where: { slug: AI_QUIZ_SLUG, status: "APPROVED", isExternal: false },
+      select: { id: true },
+    }) : Promise.resolve(null),
   ]);
 
   const countMap: Record<string, number> = {};
@@ -254,6 +260,14 @@ export default async function HomePage() {
               </Link>
             </div>
 
+            {nativeQuiz && (
+              <Link href={AI_QUIZ_URL} className="flex max-w-xl items-center justify-between gap-4 rounded-xl border border-[#D8B77A]/30 bg-[#D8B77A]/5 px-4 py-3 hover:bg-[#D8B77A]/10">
+                <span><span className="block text-sm font-semibold text-[#F5F1E8]">AI Quiz: From Prompts to Predictions</span>
+                  <span className="text-xs text-[#D8B77A]">{now.getTime() < REGISTRATION_CLOSE ? "Free registration closes 1 Jan, 11:59 PM IST" : "Quiz window: 3 Jan, 6–9 PM IST"}</span></span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#D8B77A]" aria-hidden />
+              </Link>
+            )}
+
             {/* Global Search Bar */}
             <div className="pt-2 max-w-2xl space-y-2.5">
               <SearchBar largeHero />
@@ -313,7 +327,7 @@ export default async function HomePage() {
                   </div>
                 </div>
                 <span className="text-[11px] font-mono font-medium text-[#D8B77A]">
-                  100% Free
+                  Free to browse
                 </span>
               </div>
             </div>
