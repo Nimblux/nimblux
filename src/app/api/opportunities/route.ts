@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
+import { AI_QUIZ_SLUG, QUIZ_START, QUIZ_END, REGISTRATION_CLOSE } from "@/lib/ai-quiz";
 import { isSafeUrl } from "@/lib/security";
 
 export async function GET(req: NextRequest) {
@@ -282,7 +283,14 @@ export async function POST(req: NextRequest) {
       ? candidateUrl || "https://www.nimblux.xyz"
       : applicationUrl?.trim() || "in-platform";
 
-    let baseSlug = slugify(body.slug?.trim() || `${organization}-${title}`);
+    const baseSlug = slugify(body.slug?.trim() || `${organization}-${title}`);
+    const isNativeQuiz = baseSlug === AI_QUIZ_SLUG;
+    if (isNativeQuiz && (resolvedIsExternal || organization.trim() !== "NIMBLUX" || user.role !== "ADMIN")) {
+      return NextResponse.json({ error: "The NIMBLUX AI Quiz must be created as a native listing by a site admin." }, { status: 403 });
+    }
+    if (isNativeQuiz && await prisma.opportunity.findUnique({ where: { slug: baseSlug }, select: { id: true } })) {
+      return NextResponse.json({ error: "This quiz listing already exists." }, { status: 409 });
+    }
     let uniqueSlug = baseSlug;
     let count = 1;
     while (await prisma.opportunity.findUnique({ where: { slug: uniqueSlug } })) {
@@ -312,9 +320,10 @@ export async function POST(req: NextRequest) {
         isExternal: resolvedIsExternal,
         externalUrl: resolvedIsExternal ? externalUrl?.trim() || finalAppUrl : null,
         applicationUrl: finalAppUrl,
-        deadline: new Date(deadline),
-        startDate: startDate ? new Date(startDate) : null,
-        endDate: endDate ? new Date(endDate) : null,
+        deadline: isNativeQuiz ? new Date(REGISTRATION_CLOSE - 1) : new Date(deadline),
+        startDate: isNativeQuiz ? new Date(QUIZ_START) : startDate ? new Date(startDate) : null,
+        endDate: isNativeQuiz ? new Date(QUIZ_END) : endDate ? new Date(endDate) : null,
+        isNimbluxHosted: isNativeQuiz,
         contactInfo: contactInfo?.trim() || null,
         additionalInfo: additionalInfo?.trim() || null,
         department: department?.trim() || null,
