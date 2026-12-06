@@ -12,7 +12,7 @@ import { generateBreadcrumbSchema } from "@/lib/structured-data";
 
 export const revalidate = 120;
 
-export const metadata: Metadata = {
+const directoryMetadata: Metadata = {
   title: "Explore Student Opportunities — Internships, Hackathons & Scholarships",
   description:
     "Browse verified student internships, coding competitions, hackathons, scholarships, and technical campus opportunities in India and remote.",
@@ -45,6 +45,19 @@ interface PageProps {
     featured?: string;
     page?: string;
     status?: string;
+  };
+}
+
+export function generateMetadata({ searchParams }: PageProps): Metadata {
+  // Keep the canonical directory indexable; do not index ad hoc filter/sort variants.
+  const filterKeys: (keyof PageProps["searchParams"])[] = [
+    "q", "category", "mode", "paid", "comp", "fee", "skills", "location",
+    "experience", "education", "deadline", "verified", "sort", "featured", "status",
+  ];
+  const hasFilters = filterKeys.some((key) => Boolean(searchParams[key]));
+  return {
+    ...directoryMetadata,
+    ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -250,6 +263,21 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
             : "Discover verified student internships, jobs, hackathons, scholarships, and learning programs with official source links."}
         </p>
       </div>
+
+      {!q && !category && !mode && !comp && !fee && !verified && (
+        <nav aria-label="Quick opportunity filters" className="mb-4 flex flex-wrap gap-2">
+          {[
+            ["Closing in 7 days", "/opportunities?deadline=7d&sort=deadline"],
+            ["Paid remote internships", "/opportunities?category=internships&mode=remote&comp=paid&deadline=open"],
+            ["Open online hackathons", "/opportunities?category=hackathons&mode=remote&deadline=open"],
+            ["Open scholarships", "/opportunities?category=scholarships&deadline=open"],
+          ].map(([label, href]) => (
+            <Link key={href} href={href} className="rounded-lg border border-white/10 bg-[#111615] px-3 py-2 text-sm text-[#F5F1E8] hover:border-[#D8B77A]/40">
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {/* Top Search Bar */}
       <div className="mb-5">

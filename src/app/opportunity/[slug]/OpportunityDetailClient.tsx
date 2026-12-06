@@ -35,6 +35,7 @@ import { formatCurrency } from "@/lib/hackathon";
 import { CATEGORIES, OPPORTUNITY_TYPES } from "@/lib/constants";
 import { isSafeUrl } from "@/lib/url-safety";
 import { deriveFinancialDisplay } from "@/lib/compensation";
+import { AI_QUIZ_SLUG, AI_QUIZ_URL } from "@/lib/ai-quiz";
 import ShareModal from "@/components/modals/ShareModal";
 import ReportModal from "@/components/modals/ReportModal";
 import OpportunityApplyModal from "@/components/modals/OpportunityApplyModal";
@@ -120,7 +121,10 @@ export default function OpportunityDetailClient({
   const typeMeta = OPPORTUNITY_TYPES.find((t) => t.type === oppType) || OPPORTUNITY_TYPES[0];
   const isApplicationFlow = typeMeta.modeLabel === "application";
   const isExternal = Boolean(opportunity.isExternal);
+  const isEmployment = ["jobs", "internships"].includes(opportunity.category);
+  const isNativeQuiz = opportunity.slug === AI_QUIZ_SLUG && !isExternal;
   const isExpired = getDaysRemaining(opportunity.deadline).isExpired;
+  const quizLink = <Link href={AI_QUIZ_URL} className="inline-flex items-center justify-center rounded-xl bg-[#D8B77A] px-5 py-3 text-sm font-bold text-[#111411]">Open AI Quiz</Link>;
 
   const categoryMeta = CATEGORIES.find(
     (c) => c.slug.toLowerCase() === opportunity.category.toLowerCase()
@@ -681,7 +685,7 @@ export default function OpportunityDetailClient({
             )}
 
             {/* Primary Action Button: Auth Protected & Closed-aware */}
-            {isExpired ? (
+            {isNativeQuiz ? quizLink : isExpired ? (
               <button
                 type="button"
                 disabled
@@ -949,7 +953,7 @@ export default function OpportunityDetailClient({
             {isExpired ? "Applications Closed" : daysInfo.text}
           </div>
         </div>
-        {isExpired ? (
+        {isNativeQuiz ? quizLink : isExpired ? (
           <span className="px-4 py-2 rounded-lg bg-[#151A18] text-[#7E807B] text-xs font-semibold border border-white/[0.08] flex-shrink-0">
             Closed
           </span>

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { registrationFeeInput } from "@/lib/opportunity-fees";
 import { getCurrentUser } from "@/lib/auth";
+import { inferCompensationType, inferFeeType } from "@/lib/compensation";
 
 export async function GET(
   req: NextRequest,
@@ -107,6 +109,10 @@ export async function PATCH(
     }
 
     const body = await req.json();
+    if (body.registrationFee !== undefined && body.registrationFee !== null &&
+        (typeof body.registrationFee !== "string" || body.registrationFee.length > 160)) {
+      return NextResponse.json({ error: "Entry fee must be a short text value." }, { status: 400 });
+    }
 
     if (body.applicationUrl !== undefined && body.applicationUrl !== null && String(body.applicationUrl).trim()) {
       const { isSafeUrl } = await import("@/lib/url-safety");
@@ -132,8 +138,23 @@ export async function PATCH(
         mode: body.mode !== undefined ? body.mode.toUpperCase() : existing.mode,
         eligibility: body.eligibility !== undefined ? body.eligibility : existing.eligibility,
         skills: body.skills !== undefined ? body.skills : existing.skills,
+        ...(body.registrationFee !== undefined ? { ...registrationFeeInput(body.registrationFee), price: null } : {}),
         stipend: body.stipend !== undefined ? body.stipend : existing.stipend,
         salary: body.salary !== undefined ? body.salary : existing.salary,
+        compensationType: inferCompensationType({
+          stipend: body.stipend !== undefined ? body.stipend : existing.stipend,
+          salary: body.salary !== undefined ? body.salary : existing.salary,
+          hasPrizePool: body.hasPrizePool !== undefined ? Boolean(body.hasPrizePool) : existing.hasPrizePool,
+          category: body.category !== undefined ? body.category.toLowerCase() : existing.category,
+          opportunityType: existing.opportunityType,
+        }),
+        feeType: inferFeeType({
+          registrationFee: body.registrationFee !== undefined ? body.registrationFee : existing.registrationFee,
+          isPaid: body.registrationFee !== undefined ? registrationFeeInput(body.registrationFee).isPaid : existing.isPaid,
+          stipend: body.stipend !== undefined ? body.stipend : existing.stipend,
+          salary: body.salary !== undefined ? body.salary : existing.salary,
+          hasPrizePool: body.hasPrizePool !== undefined ? Boolean(body.hasPrizePool) : existing.hasPrizePool,
+        }),
         applicationUrl: body.applicationUrl !== undefined ? body.applicationUrl : existing.applicationUrl,
         deadline: body.deadline ? new Date(body.deadline) : existing.deadline,
         hasPrizePool: body.hasPrizePool !== undefined ? Boolean(body.hasPrizePool) : existing.hasPrizePool,

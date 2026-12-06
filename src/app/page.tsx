@@ -23,6 +23,7 @@ import {
   Images,
   Award,
 } from "lucide-react";
+import { AI_QUIZ_SLUG, AI_QUIZ_URL, REGISTRATION_CLOSE, QUIZ_END } from "@/lib/ai-quiz";
 import { prisma } from "@/lib/prisma";
 import SearchBar from "@/components/filters/SearchBar";
 import OpportunityCard from "@/components/cards/OpportunityCard";
@@ -49,11 +50,11 @@ export const metadata: Metadata = {
 };
 
 const POPULAR_SUGGESTIONS = [
-  "Remote Internships",
-  "AI ML Internships",
-  "Online Hackathons",
-  "Engineering Scholarships",
-  "Campus Ambassador",
+  { label: "Remote Internships", href: "/remote-internships" },
+  { label: "AI ML Internships", href: "/ai-ml-internships" },
+  { label: "Online Hackathons", href: "/online-hackathons" },
+  { label: "Engineering Scholarships", href: "/engineering-scholarships" },
+  { label: "Campus Ambassador", href: "/student-ambassador-programs" },
 ];
 
 export default async function HomePage() {
@@ -81,6 +82,7 @@ export default async function HomePage() {
     legacyCertsCount,
     legacyHackCertsCount,
     issuedCertsCount,
+    nativeQuiz,
   ] = await Promise.all([
     prisma.opportunity.findMany({
       where: { status: "APPROVED", deadline: { gte: now } },
@@ -177,7 +179,7 @@ export default async function HomePage() {
     }),
     prisma.opportunity.groupBy({
       by: ["category"],
-      where: { status: "APPROVED" },
+      where: { status: "APPROVED", deadline: { gte: now } },
       _count: { id: true },
     }),
     prisma.opportunity.count({ where: { status: "APPROVED" } }),
@@ -193,6 +195,10 @@ export default async function HomePage() {
     prisma.certificate.count(),
     prisma.hackathonCertificate.count(),
     prisma.issuedCertificate.count({ where: { verificationStatus: "VALID" } }),
+    now.getTime() < QUIZ_END ? prisma.opportunity.findFirst({
+      where: { slug: AI_QUIZ_SLUG, status: "APPROVED", isExternal: false },
+      select: { id: true },
+    }) : Promise.resolve(null),
   ]);
 
   const countMap: Record<string, number> = {};
@@ -283,18 +289,26 @@ export default async function HomePage() {
               </Link>
             </div>
 
+            {nativeQuiz && (
+              <Link href={AI_QUIZ_URL} className="flex max-w-xl items-center justify-between gap-4 rounded-xl border border-[#D8B77A]/30 bg-[#D8B77A]/5 px-4 py-3 hover:bg-[#D8B77A]/10">
+                <span><span className="block text-sm font-semibold text-[#F5F1E8]">AI Quiz: From Prompts to Predictions</span>
+                  <span className="text-xs text-[#D8B77A]">{now.getTime() < REGISTRATION_CLOSE ? "Free registration closes 1 Jan, 11:59 PM IST" : "Quiz window: 3 Jan, 6–9 PM IST"}</span></span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#D8B77A]" aria-hidden />
+              </Link>
+            )}
+
             {/* Global Search Bar */}
             <div className="pt-2 max-w-2xl space-y-2.5">
               <SearchBar largeHero />
               <div className="flex items-center flex-wrap gap-1.5 text-[11px]">
                 <span className="text-[#7E807B] font-mono mr-1">Popular:</span>
-                {POPULAR_SUGGESTIONS.map((term) => (
+                {POPULAR_SUGGESTIONS.map(({ label, href }) => (
                   <Link
-                    key={term}
-                    href={`/opportunities?q=${encodeURIComponent(term)}`}
+                    key={href}
+                    href={href}
                     className="px-2 py-0.5 rounded bg-[#111615] border border-white/[0.06] text-[#A9AAA5] hover:text-[#D8B77A] hover:border-[#D8B77A]/30 transition-colors"
                   >
-                    {term}
+                    {label}
                   </Link>
                 ))}
               </div>
@@ -342,7 +356,7 @@ export default async function HomePage() {
                   </div>
                 </div>
                 <span className="text-[11px] font-mono font-medium text-[#D8B77A]">
-                  100% Free
+                  Free to browse
                 </span>
               </div>
             </div>

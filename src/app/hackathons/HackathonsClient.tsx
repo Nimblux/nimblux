@@ -17,20 +17,34 @@ import {
 } from "lucide-react";
 import HackathonCard, { HackathonCardData } from "@/components/cards/HackathonCard";
 
+type Listing = Omit<HackathonCardData, "regEndDate" | "endDate"> & {
+  regStartDate: string;
+  regEndDate: string;
+  endDate: string;
+  isRegistrationOpen: boolean;
+};
+
 interface HackathonsClientProps {
-  initialHackathons: HackathonCardData[];
+  initialHackathons: Listing[];
+  referenceTime: number;
 }
 
-export default function HackathonsClient({ initialHackathons }: HackathonsClientProps) {
-  const [hackathons, setHackathons] = useState<HackathonCardData[]>(initialHackathons);
+export default function HackathonsClient({ initialHackathons, referenceTime }: HackathonsClientProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [modeFilter, setModeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [prizeFilter, setPrizeFilter] = useState("all");
-  const [sortFilter, setSortFilter] = useState("latest");
+  const [sortFilter, setSortFilter] = useState("openFirst");
+
+  const isOpen = (event: Listing) =>
+    event.isRegistrationOpen &&
+    event.status !== "COMPLETED" &&
+    Date.parse(event.regStartDate) <= referenceTime &&
+    Date.parse(event.regEndDate) >= referenceTime &&
+    Date.parse(event.endDate) >= referenceTime;
 
   // Client-side filtering and sorting
-  const filtered = hackathons.filter((h) => {
+  const filtered = initialHackathons.filter((h) => {
     if (modeFilter !== "all" && h.mode.toLowerCase() !== modeFilter.toLowerCase()) {
       return false;
     }
@@ -38,8 +52,7 @@ export default function HackathonsClient({ initialHackathons }: HackathonsClient
       return false;
     }
     if (statusFilter === "open") {
-      const isPast = new Date(h.regEndDate) < new Date();
-      if (isPast || h.status === "COMPLETED") return false;
+      if (!isOpen(h)) return false;
     } else if (statusFilter === "completed") {
       if (h.status !== "COMPLETED") return false;
     }
@@ -54,6 +67,12 @@ export default function HackathonsClient({ initialHackathons }: HackathonsClient
     }
     return true;
   }).sort((a, b) => {
+    if (sortFilter === "openFirst") {
+      const aOpen = isOpen(a);
+      const bOpen = isOpen(b);
+      if (aOpen !== bOpen) return aOpen ? -1 : 1;
+      if (aOpen) return Date.parse(a.regEndDate) - Date.parse(b.regEndDate);
+    }
     if (sortFilter === "deadline") {
       return new Date(a.regEndDate).getTime() - new Date(b.regEndDate).getTime();
     }
@@ -82,10 +101,10 @@ export default function HackathonsClient({ initialHackathons }: HackathonsClient
               <span>NIMBLUX Hackathon Arena</span>
             </div>
             <h1 className="font-serif-heading font-medium text-3xl sm:text-4xl lg:text-5xl text-ivory-100 tracking-tight leading-tight">
-              Build, Compete & Win Global Hackathons
+              Upcoming Hackathons for College Students in India
             </h1>
             <p className="text-xs sm:text-sm text-ivory-400 leading-relaxed font-normal">
-              Participate directly in online and onsite hackathons, form student teams, submit projects, and compete for verified prize pools and official certificates.
+              Explore online and in-person hackathons, compare event dates and registration deadlines, and open each listing for eligibility and registration details. Past events are kept for reference.
             </p>
           </div>
 
@@ -124,6 +143,7 @@ export default function HackathonsClient({ initialHackathons }: HackathonsClient
               onChange={(e) => setSortFilter(e.target.value)}
               className="px-3.5 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-xs text-ivory-200 focus:outline-none focus:border-bronze-500/50 cursor-pointer"
             >
+              <option value="openFirst">Open Registration First</option>
               <option value="latest">Latest First</option>
               <option value="deadline">Registration Closing Soonest</option>
               <option value="startDate">Event Start Date</option>

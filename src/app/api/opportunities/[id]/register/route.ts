@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { AI_QUIZ_SLUG } from "@/lib/ai-quiz";
 
 export async function GET(
   req: NextRequest,
@@ -9,6 +10,13 @@ export async function GET(
   try {
     const user = await getCurrentUser();
     if (!user) {
+      return NextResponse.json({ registration: null });
+    }
+
+    const opportunity = await prisma.opportunity.findUnique({
+      where: { id: params.id }, select: { slug: true },
+    });
+    if (opportunity?.slug === AI_QUIZ_SLUG) {
       return NextResponse.json({ registration: null });
     }
 
@@ -59,6 +67,10 @@ export async function POST(
         { error: "Opportunity not found." },
         { status: 404 }
       );
+    }
+
+    if (opportunity.slug === AI_QUIZ_SLUG) {
+      return NextResponse.json({ error: "Register on the AI Quiz page." }, { status: 409 });
     }
 
     if (opportunity.status !== "APPROVED") {
@@ -183,6 +195,10 @@ export async function DELETE(
     });
     if (!existing) {
       return NextResponse.json({ error: "Registration not found." }, { status: 404 });
+    }
+    const opportunity = await prisma.opportunity.findUnique({ where: { id: params.id }, select: { slug: true } });
+    if (opportunity?.slug === AI_QUIZ_SLUG) {
+      return NextResponse.json({ error: "Quiz registration cannot be changed here." }, { status: 409 });
     }
 
     const registration = await prisma.opportunityRegistration.update({

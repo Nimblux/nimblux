@@ -2,6 +2,9 @@ import { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { CATEGORIES } from "@/lib/constants";
 
+// Refresh published URLs without requiring a new deployment.
+export const revalidate = 3600;
+
 const STATIC_LAST_MODIFIED = new Date("2026-12-01T00:00:00.000Z");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -114,7 +117,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
   } catch {}
 
-  return [
+  const routes = [
     ...staticRoutes,
     ...clusterLandingPages,
     ...categoryRoutes,
@@ -123,4 +126,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...blogRoutes,
     ...galleryRoutes,
   ];
+  const unique = new Map<string, MetadataRoute.Sitemap[number]>();
+  for (const route of routes) {
+    if (!unique.has(route.url)) unique.set(route.url, route);
+  }
+  return Array.from(unique.values());
 }

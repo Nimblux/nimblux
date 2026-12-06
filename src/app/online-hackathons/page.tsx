@@ -7,9 +7,9 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Online Hackathons for Students in India & Global ",
+  title: "Online Hackathons for College Students in India",
   description:
-    "Participate in verified virtual hackathons. Form teams, build AI and web applications, win cash prize pools, and earn digital certificates from home.",
+    "Browse open online hackathons for students in India. Compare published deadlines and visit the organizer’s page for eligibility, fees and team rules.",
   alternates: {
     canonical: "https://www.nimblux.xyz/online-hackathons",
   },
@@ -47,8 +47,8 @@ export default async function OnlineHackathonsPage() {
   return (
     <OpportunityLandingPage
       title="Online Hackathons for College Students"
-      eyebrow="VIRTUAL ARENA • CASH PRIZES • VERIFIED CERTIFICATES"
-      description="Compete in verified online hackathons from your dorm room or home. Form student teams, develop innovative software solutions, receive mentorship from industry engineers, and compete for verified prize pools."
+      eyebrow="ONLINE EVENTS • REGISTRATION DEADLINES"
+      description="Find online hackathons that are currently accepting applications. Check each organizer’s eligibility, team size, entry fees and registration deadline before you apply."
       canonicalUrl="https://www.nimblux.xyz/online-hackathons"
       opportunities={opportunities}
       bookmarkedIds={bookmarkedIds}
@@ -85,7 +85,7 @@ export default async function OnlineHackathonsPage() {
         },
         {
           question: "Are prizes and certificates guaranteed?",
-          answer: "On NIMBLUX, all hackathon hosts must provide transparent judging criteria and verified prize fulfillment guarantees. Every participant receives an official verified certificate.",
+          answer: "No. Prizes, certificates and eligibility vary by event. Check the official organizer’s rules and rewards before registering.",
         },
       ]}
       relatedLinks={[
