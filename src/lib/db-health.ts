@@ -16,7 +16,28 @@ export interface DbTelemetrySnapshot {
 interface LkgEntry<T> {
   data: T;
   fetchedAt: string;
-  storedAtMs: number;
+  fetchedAtMs: number;
+}
+
+interface PublicRefresh<T> {
+  payload: T;
+  fetchedAt: string;
+}
+
+type PoolSaturationCode = "P2024" | "P2037";
+
+interface PublicRefreshState {
+  inFlight: Map<string, Promise<PublicRefresh<unknown>>>;
+  saturation: { code: PoolSaturationCode; untilMs: number } | null;
+}
+
+const PUBLIC_POOL_BACKOFF_MS = 3_000;
+
+class PublicPoolBackoffError extends Error {
+  constructor(readonly causeCode: PoolSaturationCode) {
+    super("Public data refresh deferred briefly while the database pool recovers");
+    this.name = "PublicPoolBackoffError";
+  }
 }
 
 const MAX_LATENCY_SAMPLES = 200;
@@ -36,6 +57,7 @@ const globalForTelemetry = globalThis as unknown as {
     latencies: number[];
   };
   __nmxLkgCache?: Map<string, LkgEntry<unknown>>;
+  __nmxPublicRefresh?: PublicRefreshState;
 };
 
 function getMetrics() {
@@ -62,7 +84,15 @@ function getLkgStore(): Map<string, LkgEntry<unknown>> {
   return globalForTelemetry.__nmxLkgCache;
 }
 
+function getPublicRefreshState(): PublicRefreshState {
+  return (globalForTelemetry.__nmxPublicRefresh ??= {
+    inFlight: new Map(),
+    saturation: null,
+  });
+}
+
 export function extractPrismaErrorCode(error: unknown): string | null {
+  if (error instanceof PublicPoolBackoffError) return error.causeCode;
   if (!error || typeof error !== "object") return null;
   const err = error as { code?: unknown; name?: unknown; message?: unknown };
   if (typeof err.code === "string" && err.code) return err.code;
@@ -168,14 +198,20 @@ export function getDbTelemetrySnapshot(): DbTelemetrySnapshot {
 
 export function setLastKnownGood<T>(key: string, data: T, fetchedAt = new Date().toISOString()) {
   const store = getLkgStore();
-  if (store.size >= MAX_LKG_ENTRIES && !store.has(key)) {
+  const fetchedAtMs = Date.parse(fetchedAt);
+  if (!Number.isFinite(fetchedAtMs)) return;
+  const existing = store.get(key);
+  // A stale Data Cache response can arrive after a successful refresh and must
+  // never overwrite newer data or reset the snapshot's age.
+  if (existing && existing.fetchedAtMs >= fetchedAtMs) return;
+  if (store.size >= MAX_LKG_ENTRIES && !existing) {
     const oldestKey = store.keys().next().value;
     if (oldestKey) store.delete(oldestKey);
   }
   store.set(key, {
     data,
     fetchedAt,
-    storedAtMs: Date.now(),
+    fetchedAtMs,
   });
 }
 
@@ -185,7 +221,7 @@ export function getLastKnownGood<T>(
 ): { data: T; fetchedAt: string } | null {
   const entry = getLkgStore().get(key);
   if (!entry) return null;
-  if (Date.now() - entry.storedAtMs > maxAgeMs) {
+  if (Date.now() - entry.fetchedAtMs > maxAgeMs) {
     getLkgStore().delete(key);
     return null;
   }
@@ -194,6 +230,7 @@ export function getLastKnownGood<T>(
 
 export function clearLastKnownGoodForTests() {
   getLkgStore().clear();
+  getPublicRefreshState().saturation = null;
 }
 
 export interface ResilientPublicResult<T> {
@@ -233,32 +270,53 @@ export async function loadPublicWithResilience<T>(options: {
   const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
   const start = Date.now();
   const maxAttempts = process.env.VITEST ? 1 : isBuildPhase ? 3 : 2;
-  const runFetch = async () => {
-    let lastErr: unknown;
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      try {
-        const payload = await fetcher();
-        return {
-          payload,
-          fetchedAt: new Date().toISOString(),
-        };
-      } catch (err) {
-        lastErr = err;
-        const code = extractPrismaErrorCode(err);
-        // Retry only on transient socket/reachability blips, never on P2037 pool saturation
-        const isTransientReachability =
-          code !== "P2037" &&
-          code !== null &&
-          ["P1001", "P1002", "P1017", "PrismaClientInitializationError"].includes(code);
-        if (attempt + 1 < maxAttempts && isTransientReachability) {
+  const runFetch = async (): Promise<PublicRefresh<T>> => {
+    const state = getPublicRefreshState();
+    // Shared by cold misses and stale revalidations in this worker. Each key
+    // represents one public payload (and includes query parameters when relevant).
+    const existing = state.inFlight.get(cacheKey);
+    if (existing) return existing as Promise<PublicRefresh<T>>;
+
+    const saturation = state.saturation;
+    if (!isBuildPhase && saturation && Date.now() < saturation.untilMs) {
+      throw new PublicPoolBackoffError(saturation.code);
+    }
+
+    // Defer entering the fetcher until the in-flight entry is installed, so
+    // even an immediate rejection cannot strand an entry or branch retries.
+    const refresh = Promise.resolve().then(async () => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return {
+            payload: await fetcher(),
+            fetchedAt: new Date().toISOString(),
+          };
+        } catch (err) {
+          const code = extractPrismaErrorCode(err);
+          if (code === "P2024" || code === "P2037") {
+            if (!isBuildPhase) {
+              state.saturation = { code, untilMs: Date.now() + PUBLIC_POOL_BACKOFF_MS };
+            }
+            // Do not retry an exhausted pool. Also let Next keep its previous
+            // cache entry: writing the fallback here would reset its freshness.
+            throw err;
+          }
+          const isTransientReachability =
+            code !== null &&
+            ["P1001", "P1002", "P1017", "PrismaClientInitializationError"].includes(code);
+          if (attempt + 1 >= maxAttempts || !isTransientReachability) throw err;
           const delayMs = isBuildPhase ? 400 * (attempt + 1) : 250;
           await new Promise((resolve) => setTimeout(resolve, delayMs));
-          continue;
         }
-        throw err;
       }
+    });
+
+    state.inFlight.set(cacheKey, refresh);
+    try {
+      return await refresh;
+    } finally {
+      state.inFlight.delete(cacheKey);
     }
-    throw lastErr;
   };
 
   try {
@@ -294,12 +352,17 @@ export async function loadPublicWithResilience<T>(options: {
     const durationMs = Date.now() - start;
     const errorCode = extractPrismaErrorCode(err);
     const lkg = getLastKnownGood<T>(cacheKey, maxStaleMs);
-    recordDbQueryResult({
-      route,
-      durationMs,
-      error: err,
-      usedFallback: Boolean(lkg),
-    });
+    if (err instanceof PublicPoolBackoffError) {
+      // No database call was made, so this is not another pool error.
+      if (lkg) getMetrics().fallbackServedCount += 1;
+    } else {
+      recordDbQueryResult({
+        route,
+        durationMs,
+        error: err,
+        usedFallback: Boolean(lkg),
+      });
+    }
 
     if (lkg) {
       return {
