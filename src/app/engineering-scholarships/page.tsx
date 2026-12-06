@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
 export const revalidate = 300;
@@ -22,26 +21,15 @@ export const metadata: Metadata = {
 };
 
 export default async function EngineeringScholarshipsPage() {
-  const currentUser = await getCurrentUser();
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: {
+  const res = await getClusterOpportunitiesData({
+    cacheKey: "engineering-scholarships:v1",
+    route: "/engineering-scholarships",
+    buildWhere: (now) => ({
       category: "scholarships",
       status: "APPROVED",
-      deadline: { gte: new Date() },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 12,
+      deadline: { gte: now },
+    }),
   });
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   return (
     <OpportunityLandingPage
@@ -49,8 +37,9 @@ export default async function EngineeringScholarshipsPage() {
       eyebrow="MERIT & NEED-BASED FINANCIAL GRANTS"
       description="Find verified engineering scholarships, corporate educational grants, and STEM funding for B.Tech, BE, and technical diploma students. Zero application fees and direct government and foundation portals."
       canonicalUrl="https://www.nimblux.xyz/engineering-scholarships"
-      opportunities={opportunities}
-      bookmarkedIds={bookmarkedIds}
+      opportunities={res.data ?? []}
+      status={res.status}
+      fetchedAt={res.fetchedAt}
       guideSection={{
         heading: "A Complete Checklist for Engineering Scholarship Applications",
         subheading: "Scholarship committees evaluate academic performance, financial need, and extracurricular technical initiative. Here is how to prepare a winning application:",

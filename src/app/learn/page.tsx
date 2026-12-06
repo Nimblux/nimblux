@@ -1,7 +1,8 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
+import { getLearnPublicData } from "@/lib/public-discovery";
 import { BookOpen, ArrowRight, Code, GraduationCap, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -29,32 +30,27 @@ const LEARNING_TRACKS = [
     title: "National Hackathons & Team Delivery",
     level: "Hands-On Builder Playbook",
     focus: "Scoping 36h MVPs, Git Collaboration, Live Architecture Walkthroughs",
-    outcomeHref: "/hackathons",
+    outcomeHref: "/free-hackathons-for-first-and-second-year-students-india",
   },
 ];
 
 export default async function LearnPage() {
-  const [articles, learningOpps] = await Promise.all([
-    prisma.blogPost.findMany({
-      where: { status: "PUBLISHED" },
-      orderBy: { publishedAt: "desc" },
-      take: 6,
-      select: { id: true, title: true, slug: true, excerpt: true, category: true, readingTimeMin: true },
-    }),
-    prisma.opportunity.findMany({
-      where: {
-        status: "APPROVED",
-        category: { in: ["courses", "workshops"] },
-        deadline: { gte: new Date() },
-      },
-      orderBy: { deadline: "asc" },
-      take: 6,
-      select: { id: true, title: true, slug: true, organization: true, category: true, feeType: true },
-    }),
-  ]);
+  const res = await getLearnPublicData();
+  const { articles, learningOpps } = res.data ?? {
+    articles: [],
+    learningOpps: [],
+  };
 
   return (
     <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-12">
+      {res.status !== "ok" && (
+        <DiscoveryStatusBanner
+          status={res.status}
+          fetchedAt={res.fetchedAt}
+          retryHref="/learn"
+          sectionName="learning resources"
+        />
+      )}
       <div className="rounded-[20px] p-6 sm:p-8 bg-[#111615] border border-white/[0.08] space-y-3">
         <div className="inline-flex items-center space-x-2 px-3 py-1 rounded bg-[#D8B77A]/15 text-[#D8B77A] text-[11px] font-mono font-semibold uppercase">
           <BookOpen className="w-3.5 h-3.5" />

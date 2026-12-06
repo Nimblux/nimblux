@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import OpportunityDetailClient from "./OpportunityDetailClient";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
+import { getPublicOpportunityBySlug } from "@/lib/public-discovery";
 import { generateOpportunitySchema } from "@/lib/structured-data";
 
 export const revalidate = 600;
@@ -13,14 +15,15 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const opportunity = await prisma.opportunity.findFirst({
-    where: {
-      OR: [{ slug: params.slug }, { id: params.slug }],
-      status: "APPROVED",
-    },
-  });
+  const res = await getPublicOpportunityBySlug(params.slug);
+  const opportunity = res.data?.opportunity;
 
   if (!opportunity) {
+    if (res.status === "unavailable") {
+      return {
+        title: "Opportunity Details Temporarily Unavailable",
+      };
+    }
     return {
       title: "Opportunity Not Found",
       robots: { index: false, follow: false },
@@ -54,7 +57,57 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function OpportunityDetailPage({ params }: PageProps) {
+  const pubRes = await getPublicOpportunityBySlug(params.slug);
+
+  if (pubRes.status === "unavailable" && !pubRes.data) {
+    return (
+      <div className="min-h-screen py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+        <DiscoveryStatusBanner
+          status="unavailable"
+          retryHref={`/opportunity/${encodeURIComponent(params.slug)}`}
+          sectionName="opportunity details"
+        />
+      </div>
+    );
+  }
+
+  if (pubRes.data) {
+    const { opportunity, related } = pubRes.data;
+    const schemas = generateOpportunitySchema(opportunity);
+    return (
+      <>
+        {schemas.map((s, idx) => (
+          <script
+            key={idx}
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }}
+          />
+        ))}
+        {pubRes.status === "stale_fallback" && (
+          <div className="pt-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <DiscoveryStatusBanner
+              status="stale_fallback"
+              fetchedAt={pubRes.fetchedAt}
+              retryHref={`/opportunity/${encodeURIComponent(params.slug)}`}
+              sectionName="opportunity details"
+            />
+          </div>
+        )}
+        <OpportunityDetailClient
+          opportunity={opportunity as any}
+          related={related as any}
+          initialSaved={false}
+          initialUser={null}
+        />
+      </>
+    );
+  }
+
+  // Fallback for admin/creator preview of unapproved listings
   const currentUser = await getCurrentUser();
+  if (!currentUser) {
+    notFound();
+  }
 
   const opportunity = await prisma.opportunity.findFirst({
     where: {
@@ -72,14 +125,12 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
   }
 
   const canViewUnpublished =
-    currentUser &&
-    (currentUser.role === "ADMIN" || currentUser.id === opportunity.createdById);
+    currentUser.role === "ADMIN" || currentUser.id === opportunity.createdById;
 
   if (opportunity.status !== "APPROVED" && !canViewUnpublished) {
     notFound();
   }
 
-  // Related opportunities
   const related = await prisma.opportunity.findMany({
     where: {
       category: opportunity.category,
@@ -91,20 +142,6 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     orderBy: { createdAt: "desc" },
   });
 
-  let isBookmarked = false;
-  if (currentUser) {
-    const bookmark = await prisma.bookmark.findUnique({
-      where: {
-        userId_opportunityId: {
-          userId: currentUser.id,
-          opportunityId: opportunity.id,
-        },
-      },
-    });
-    isBookmarked = Boolean(bookmark);
-  }
-
-  // Generate compliant Schema.org JSON-LD (Breadcrumbs + JobPosting/Event/Course)
   const schemas = generateOpportunitySchema(opportunity);
 
   return (
@@ -119,8 +156,8 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       <OpportunityDetailClient
         opportunity={opportunity as any}
         related={related as any}
-        initialSaved={isBookmarked}
-        initialUser={currentUser ? JSON.parse(JSON.stringify(currentUser)) : null}
+        initialSaved={false}
+        initialUser={JSON.parse(JSON.stringify(currentUser))}
       />
     </>
   );

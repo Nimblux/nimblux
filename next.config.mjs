@@ -2,6 +2,10 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  experimental: {
+    cpus: 2,
+    workerThreads: false,
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [

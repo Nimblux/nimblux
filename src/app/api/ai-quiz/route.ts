@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isPrismaConnectionError, recordDbQueryResult } from "@/lib/db-health";
 import { AI_QUIZ_SLUG, QUIZ_START, QUIZ_END, REGISTRATION_CLOSE } from "@/lib/ai-quiz";
 import { attemptEnd, publicQuestions, parseQuizBank, scoreQuiz } from "@/lib/ai-quiz-questions";
 
@@ -25,26 +26,34 @@ async function context() {
 }
 
 export async function GET() {
-  const bank = parseQuizBank(process.env.NIMBLUX_AI_QUIZ_BANK);
-  if (!bank) return fail("Quiz setup is not available yet.", 503);
-  const opportunity = await context();
-  if (!opportunity) return fail("This quiz is not open for registration yet.", 404);
-  const user = await getCurrentUser();
-  const now = Date.now();
-  if (!user) return reply({ signedIn: false, now });
-  const registration = await prisma.opportunityRegistration.findUnique({
-    where: { opportunityId_userId: { opportunityId: opportunity.id, userId: user.id } },
-    select: { status: true, answers: true },
-  });
-  const registered = registration?.status === "REGISTERED";
-  const state = registered ? readAttempt(registration.answers) : {};
-  const endAt = state.startedAt ? attemptEnd(state.startedAt) : null;
-  const canResume = !!endAt && now < endAt && now >= QUIZ_START && !state.submittedAt;
-  return reply({
-    signedIn: true, registered, now, endAt, submitted: Boolean(state.submittedAt),
-    score: now >= QUIZ_END ? state.score : undefined,
-    questions: canResume ? publicQuestions(bank) : undefined,
-  });
+  try {
+    const bank = parseQuizBank(process.env.NIMBLUX_AI_QUIZ_BANK);
+    if (!bank) return fail("Quiz setup is not available yet.", 503);
+    const opportunity = await context();
+    if (!opportunity) return fail("This quiz is not open for registration yet.", 404);
+    const user = await getCurrentUser();
+    const now = Date.now();
+    if (!user) return reply({ signedIn: false, now });
+    const registration = await prisma.opportunityRegistration.findUnique({
+      where: { opportunityId_userId: { opportunityId: opportunity.id, userId: user.id } },
+      select: { status: true, answers: true },
+    });
+    const registered = registration?.status === "REGISTERED";
+    const state = registered ? readAttempt(registration.answers) : {};
+    const endAt = state.startedAt ? attemptEnd(state.startedAt) : null;
+    const canResume = !!endAt && now < endAt && now >= QUIZ_START && !state.submittedAt;
+    return reply({
+      signedIn: true, registered, now, endAt, submitted: Boolean(state.submittedAt),
+      score: now >= QUIZ_END ? state.score : undefined,
+      questions: canResume ? publicQuestions(bank) : undefined,
+    });
+  } catch (error) {
+    recordDbQueryResult({ route: "/api/ai-quiz", durationMs: 0, error });
+    if (isPrismaConnectionError(error)) {
+      return fail("Quiz service is temporarily busy. Please retry shortly.", 503);
+    }
+    return fail("Unable to load quiz status.", 500);
+  }
 }
 
 export async function POST(req: NextRequest) {

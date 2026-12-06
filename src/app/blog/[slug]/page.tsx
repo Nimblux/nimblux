@@ -2,7 +2,8 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
+import { getPublicBlogPostBySlug } from "@/lib/public-discovery";
 import { Clock, Calendar, ArrowLeft, User, Share2, Tag, Compass, Sparkles } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { generateArticleSchema } from "@/lib/structured-data";
@@ -14,11 +15,13 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const post = await prisma.blogPost.findUnique({
-    where: { slug: params.slug },
-  });
+  const res = await getPublicBlogPostBySlug(params.slug);
+  const post = res.data?.post;
 
   if (!post) {
+    if (res.status === "unavailable") {
+      return { title: "Article Temporarily Unavailable" };
+    }
     return { title: "Article Not Found" };
   }
 
@@ -48,34 +51,25 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function BlogPostDetailPage({ params }: PageProps) {
-  const post = await prisma.blogPost.findUnique({
-    where: { slug: params.slug },
-  });
+  const res = await getPublicBlogPostBySlug(params.slug);
 
-  if (!post || post.status !== "PUBLISHED") {
+  if (res.status === "unavailable" && !res.data) {
+    return (
+      <div className="min-h-screen py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+        <DiscoveryStatusBanner
+          status="unavailable"
+          retryHref={`/blog/${encodeURIComponent(params.slug)}`}
+          sectionName="article"
+        />
+      </div>
+    );
+  }
+
+  if (!res.data) {
     notFound();
   }
 
-  // Fetch related articles
-  const relatedPosts = await prisma.blogPost.findMany({
-    where: {
-      category: post.category,
-      status: "PUBLISHED",
-      id: { not: post.id },
-    },
-    take: 3,
-    orderBy: { publishedAt: "desc" },
-  });
-
-  // Fetch related live opportunities in same category
-  const relatedOpportunities = await prisma.opportunity.findMany({
-    where: {
-      status: "APPROVED",
-      deadline: { gte: new Date() },
-    },
-    take: 3,
-    orderBy: { createdAt: "desc" },
-  });
+  const { post, relatedPosts, relatedOpportunities } = res.data;
 
   const schemas = generateArticleSchema({
     title: post.title,
@@ -84,13 +78,13 @@ export default async function BlogPostDetailPage({ params }: PageProps) {
     content: post.content,
     coverImage: post.coverImage,
     authorName: post.authorName,
-    createdAt: post.publishedAt || post.createdAt,
-    updatedAt: post.updatedAt,
+    createdAt: new Date(post.publishedAt || post.createdAt),
+    updatedAt: new Date(post.updatedAt),
     categoryName: post.category,
   });
 
   const tagList = post.tags
-    ? post.tags.split(",").map((t) => t.trim()).filter(Boolean)
+    ? String(post.tags).split(",").map((t) => t.trim()).filter(Boolean)
     : [];
 
   return (
@@ -102,6 +96,16 @@ export default async function BlogPostDetailPage({ params }: PageProps) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }}
         />
       ))}
+      {res.status === "stale_fallback" && (
+        <div className="pt-6 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+          <DiscoveryStatusBanner
+            status="stale_fallback"
+            fetchedAt={res.fetchedAt}
+            retryHref={`/blog/${encodeURIComponent(params.slug)}`}
+            sectionName="article"
+          />
+        </div>
+      )}
 
       {/* Header */}
       <header className="pt-20 pb-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto border-b border-white/[0.06]">

@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
 export const revalidate = 300;
@@ -22,13 +21,13 @@ export const metadata: Metadata = {
 };
 
 export default async function SoftwareDevelopmentInternshipsPage() {
-  const currentUser = await getCurrentUser();
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: {
+  const res = await getClusterOpportunitiesData({
+    cacheKey: "software-development-internships:v1",
+    route: "/software-development-internships",
+    buildWhere: (now) => ({
       category: "internships",
       status: "APPROVED",
-      deadline: { gte: new Date() },
+      deadline: { gte: now },
       OR: [
         { title: { contains: "software", mode: "insensitive" } },
         { title: { contains: "developer", mode: "insensitive" } },
@@ -37,19 +36,8 @@ export default async function SoftwareDevelopmentInternshipsPage() {
         { title: { contains: "backend", mode: "insensitive" } },
         { title: { contains: "full stack", mode: "insensitive" } },
       ],
-    },
-    orderBy: { createdAt: "desc" },
-    take: 12,
+    }),
   });
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   return (
     <OpportunityLandingPage
@@ -57,8 +45,9 @@ export default async function SoftwareDevelopmentInternshipsPage() {
       eyebrow="FRONTEND • BACKEND • FULL-STACK ROLES"
       description="Discover software engineering internships across top product companies and venture-backed engineering teams. Work on real microservices, modern web apps, APIs, and scalable infrastructure."
       canonicalUrl="https://www.nimblux.xyz/software-development-internships"
-      opportunities={opportunities}
-      bookmarkedIds={bookmarkedIds}
+      opportunities={res.data ?? []}
+      status={res.status}
+      fetchedAt={res.fetchedAt}
       guideSection={{
         heading: "Core Technical Competencies Recruiters Look For in 2026",
         subheading: "Transitioning from college coursework to software engineering requires practical, demonstrable engineering skills:",

@@ -2,9 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser();
+    if (!user) {
+      // Anonymous browsing skips personalized DB scoring completely
+      return NextResponse.json(
+        { personalized: false, opportunities: [] },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const limit = Math.min(12, Math.max(1, parseInt(searchParams.get("limit") || "4", 10)));
 
@@ -17,13 +27,6 @@ export async function GET(req: NextRequest) {
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
       take: 40,
     });
-
-    if (!user) {
-      return NextResponse.json({
-        personalized: false,
-        opportunities: candidates.slice(0, limit),
-      });
-    }
 
     const dbUser = await prisma.user.findUnique({
       where: { id: user.id },

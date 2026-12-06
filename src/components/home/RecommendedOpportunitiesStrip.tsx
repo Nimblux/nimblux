@@ -4,14 +4,23 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Sparkles, ChevronRight } from "lucide-react";
 import OpportunityCard, { OpportunityCardData } from "@/components/cards/OpportunityCard";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 
 export default function RecommendedOpportunitiesStrip() {
+  const { user, sessionLoaded } = useClientSession();
   const [personalized, setPersonalized] = useState(false);
   const [items, setItems] = useState<OpportunityCardData[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    fetch("/api/opportunities/recommended?limit=4")
+    if (!sessionLoaded) return;
+    if (!user) {
+      setPersonalized(false);
+      setItems([]);
+      setLoaded(true);
+      return;
+    }
+    fetch("/api/opportunities/recommended?limit=4", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && data.personalized && Array.isArray(data.opportunities) && data.opportunities.length > 0) {
@@ -21,7 +30,7 @@ export default function RecommendedOpportunitiesStrip() {
       })
       .catch(() => {})
       .finally(() => setLoaded(true));
-  }, []);
+  }, [sessionLoaded, user]);
 
   if (!loaded || !personalized || items.length === 0) {
     return null;

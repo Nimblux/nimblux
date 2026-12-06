@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
 export const revalidate = 300;
@@ -22,26 +21,22 @@ export const metadata: Metadata = {
 };
 
 export default async function FreeCoursesWithCertificatesPage() {
-  const currentUser = await getCurrentUser();
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: {
+  const res = await getClusterOpportunitiesData({
+    cacheKey: "free-courses-with-certificates:v2",
+    route: "/free-courses-with-certificates",
+    buildWhere: (now) => ({
       category: "courses",
+      feeType: "FREE",
+      isPaid: false,
       status: "APPROVED",
-      deadline: { gte: new Date() },
+      deadline: { gte: now },
+    }),
+    postFilter: (opp) => {
+      const rawPrice = String(opp.price || "").trim();
+      const numPrice = parseFloat(rawPrice.replace(/[^0-9.]/g, ""));
+      return !(Number.isFinite(numPrice) && numPrice > 0);
     },
-    orderBy: { createdAt: "desc" },
-    take: 12,
   });
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   return (
     <OpportunityLandingPage
@@ -49,8 +44,9 @@ export default async function FreeCoursesWithCertificatesPage() {
       eyebrow="100% FREE • VERIFIED CERTIFICATES • INDUSTRY LABS"
       description="Upgrade your technical abilities with verified free courses from top universities and global technology leaders. Learn Artificial Intelligence, Python, Cloud Infrastructure, and Web Development at your own pace."
       canonicalUrl="https://www.nimblux.xyz/free-courses-with-certificates"
-      opportunities={opportunities}
-      bookmarkedIds={bookmarkedIds}
+      opportunities={res.data ?? []}
+      status={res.status}
+      fetchedAt={res.fetchedAt}
       guideSection={{
         heading: "How to Leverage Online Certifications on Your Tech Resume",
         subheading: "A certificate alone won't land an engineering job, but combining certificates with verified capstone projects creates an unbeatable portfolio:",

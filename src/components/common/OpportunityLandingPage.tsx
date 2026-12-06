@@ -14,6 +14,7 @@ import {
   Compass,
 } from "lucide-react";
 import OpportunityCard from "@/components/cards/OpportunityCard";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
 import { generateBreadcrumbSchema } from "@/lib/structured-data";
 
 export interface FAQItem {
@@ -27,6 +28,8 @@ export interface OpportunityLandingPageProps {
   description: string;
   canonicalUrl: string;
   opportunities: any[];
+  status?: "ok" | "stale_fallback" | "unavailable";
+  fetchedAt?: string | null;
   bookmarkedIds?: Set<string>;
   guideSection: {
     heading: string;
@@ -43,6 +46,8 @@ export default function OpportunityLandingPage({
   description,
   canonicalUrl,
   opportunities,
+  status = "ok",
+  fetchedAt,
   bookmarkedIds = new Set(),
   guideSection,
   faqs,
@@ -115,6 +120,15 @@ export default function OpportunityLandingPage({
 
       {/* Opportunity Listings Grid */}
       <section className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        {status === "stale_fallback" && (
+          <DiscoveryStatusBanner
+            status="stale_fallback"
+            fetchedAt={fetchedAt}
+            retryHref={canonicalUrl.replace("https://www.nimblux.xyz", "") || "/opportunities"}
+            sectionName="listings"
+          />
+        )}
+
         <div className="flex items-center justify-between mb-8 pb-3 border-b border-white/[0.06]">
           <div>
             <h2 className="text-lg font-semibold text-[#F5F1E8]">Active Openings & Verified Listings</h2>
@@ -125,7 +139,13 @@ export default function OpportunityLandingPage({
           </span>
         </div>
 
-        {opportunities.length > 0 ? (
+        {status === "unavailable" ? (
+          <DiscoveryStatusBanner
+            status="unavailable"
+            retryHref={canonicalUrl.replace("https://www.nimblux.xyz", "") || "/opportunities"}
+            sectionName="listings"
+          />
+        ) : opportunities.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {opportunities.map((opp) => (
               <OpportunityCard

@@ -23,8 +23,9 @@ import {
   Images,
   Award,
 } from "lucide-react";
-import { AI_QUIZ_SLUG, AI_QUIZ_URL, REGISTRATION_CLOSE, QUIZ_END } from "@/lib/ai-quiz";
-import { prisma } from "@/lib/prisma";
+import { AI_QUIZ_URL, REGISTRATION_CLOSE, QUIZ_END } from "@/lib/ai-quiz";
+import { getHomePublicData } from "@/lib/public-discovery";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
 import SearchBar from "@/components/filters/SearchBar";
 import OpportunityCard from "@/components/cards/OpportunityCard";
 import CategoryCard from "@/components/cards/CategoryCard";
@@ -59,9 +60,32 @@ const POPULAR_SUGGESTIONS = [
 
 export default async function HomePage() {
   const now = new Date();
-  const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const homeRes = await getHomePublicData();
+  const homeData = homeRes.data ?? {
+    trendingOpportunities: [],
+    recentOpportunities: [],
+    closingSoonOpportunities: [],
+    featuredInternships: [],
+    scholarshipsList: [],
+    freeHackathonOpportunities: [],
+    hackathonsList: [],
+    nimbluxEvents: [],
+    upcomingEvents: [],
+    pastEvents: [],
+    recentWinners: [],
+    galleryAlbums: [],
+    latestArticles: [],
+    sponsorsList: [],
+    categoryCounts: [],
+    totalApprovedCount: 0,
+    totalOrganizationsCount: 0,
+    hackathonsCount: 0,
+    eventsCount: 0,
+    totalIssuedCredentialsCount: 0,
+    hasNativeQuiz: true,
+  };
 
-  const [
+  const {
     trendingOpportunities,
     recentOpportunities,
     closingSoonOpportunities,
@@ -69,140 +93,23 @@ export default async function HomePage() {
     scholarshipsList,
     freeHackathonOpportunities,
     hackathonsList,
-    nimbluxEvents,
+    upcomingEvents,
+    pastEvents,
     recentWinners,
     galleryAlbums,
     latestArticles,
     sponsorsList,
     categoryCounts,
     totalApprovedCount,
-    distinctOrgs,
+    totalOrganizationsCount,
     hackathonsCount,
     eventsCount,
-    legacyCertsCount,
-    legacyHackCertsCount,
-    issuedCertsCount,
-    nativeQuiz,
-  ] = await Promise.all([
-    prisma.opportunity.findMany({
-      where: { status: "APPROVED", deadline: { gte: now } },
-      orderBy: [{ clicksCount: "desc" }, { viewsCount: "desc" }, { featured: "desc" }],
-      take: 4,
-    }),
-    prisma.opportunity.findMany({
-      where: { status: "APPROVED", deadline: { gte: now } },
-      orderBy: { createdAt: "desc" },
-      take: 4,
-    }),
-    prisma.opportunity.findMany({
-      where: { status: "APPROVED", deadline: { gte: now, lte: sevenDaysFromNow } },
-      orderBy: { deadline: "asc" },
-      take: 4,
-    }),
-    prisma.opportunity.findMany({
-      where: {
-        status: "APPROVED",
-        category: "internships",
-        compensationType: "PAID",
-        deadline: { gte: now },
-      },
-      orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-      take: 4,
-    }),
-    prisma.opportunity.findMany({
-      where: {
-        status: "APPROVED",
-        category: "scholarships",
-        deadline: { gte: now },
-      },
-      orderBy: [{ featured: "desc" }, { deadline: "asc" }],
-      take: 4,
-    }),
-    prisma.opportunity.findMany({
-      where: {
-        status: "APPROVED",
-        category: "hackathons",
-        feeType: "FREE",
-        deadline: { gte: now },
-      },
-      orderBy: [{ featured: "desc" }, { deadline: "asc" }],
-      take: 4,
-    }),
-    prisma.hackathon.findMany({
-      where: { status: { in: ["PUBLISHED", "APPROVED"] }, endDate: { gte: now } },
-      orderBy: { startDate: "asc" },
-      take: 3,
-      include: {
-        _count: { select: { registrations: true, teams: true, submissions: true } },
-      },
-    }),
-    prisma.event.findMany({
-      orderBy: { eventDate: "desc" },
-      take: 3,
-    }),
-    prisma.hackathonWinner.findMany({
-      orderBy: { announcedAt: "desc" },
-      take: 4,
-      include: {
-        hackathon: { select: { title: true, slug: true } },
-        team: { select: { name: true } },
-        submission: { select: { title: true } },
-      },
-    }),
-    prisma.galleryAlbum.findMany({
-      where: { isPublished: true, isArchived: false },
-      orderBy: [{ isFeatured: "desc" }, { eventDate: "desc" }],
-      take: 3,
-      include: {
-        _count: { select: { photos: true } },
-      },
-    }),
-    prisma.blogPost.findMany({
-      where: { status: "PUBLISHED" },
-      orderBy: { publishedAt: "desc" },
-      take: 3,
-      select: {
-        id: true,
-        title: true,
-        slug: true,
-        excerpt: true,
-        category: true,
-        readingTimeMin: true,
-        publishedAt: true,
-        coverImage: true,
-      },
-    }),
-    prisma.hackathonSponsor.findMany({
-      distinct: ["name"],
-      take: 8,
-      select: { id: true, name: true, logo: true, websiteUrl: true, tier: true },
-    }),
-    prisma.opportunity.groupBy({
-      by: ["category"],
-      where: { status: "APPROVED", deadline: { gte: now } },
-      _count: { id: true },
-    }),
-    prisma.opportunity.count({ where: { status: "APPROVED" } }),
-    prisma.opportunity.findMany({
-      where: { status: "APPROVED" },
-      select: { organization: true },
-      distinct: ["organization"],
-    }),
-    prisma.hackathon.count({
-      where: { status: { in: ["PUBLISHED", "APPROVED", "COMPLETED"] } },
-    }),
-    prisma.event.count(),
-    prisma.certificate.count(),
-    prisma.hackathonCertificate.count(),
-    prisma.issuedCertificate.count({ where: { verificationStatus: "VALID" } }),
-    now.getTime() < QUIZ_END ? prisma.opportunity.findFirst({
-      where: { slug: AI_QUIZ_SLUG, status: "APPROVED", isExternal: false },
-      select: { id: true },
-    }) : Promise.resolve(null),
-  ]);
+    totalIssuedCredentialsCount,
+    hasNativeQuiz,
+  } = homeData;
 
   const countMap: Record<string, number> = {};
-  categoryCounts.forEach((c) => {
+  categoryCounts.forEach((c: { category: string; _count: { id: number } }) => {
     countMap[c.category.toLowerCase()] = c._count.id;
   });
 
@@ -229,10 +136,7 @@ export default async function HomePage() {
     { label: "Gallery", href: "/gallery", icon: Images },
   ];
 
-  const totalOrganizationsCount = distinctOrgs.length;
   const totalHackathonsAndEventsCount = hackathonsCount + eventsCount;
-  const totalIssuedCredentialsCount =
-    legacyCertsCount + legacyHackCertsCount + issuedCertsCount;
 
   const websiteSchema = generateWebsiteSchema();
   const orgSchema = generateOrganizationSchema();
@@ -289,7 +193,7 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            {nativeQuiz && (
+            {hasNativeQuiz && now.getTime() < QUIZ_END && (
               <Link href={AI_QUIZ_URL} className="flex max-w-xl items-center justify-between gap-4 rounded-xl border border-[#D8B77A]/30 bg-[#D8B77A]/5 px-4 py-3 hover:bg-[#D8B77A]/10">
                 <span><span className="block text-sm font-semibold text-[#F5F1E8]">AI Quiz: From Prompts to Predictions</span>
                   <span className="text-xs text-[#D8B77A]">{now.getTime() < REGISTRATION_CLOSE ? "Free registration closes 1 Jan, 11:59 PM IST" : "Quiz window: 3 Jan, 6–9 PM IST"}</span></span>
@@ -407,6 +311,17 @@ export default async function HomePage() {
 
       {/* PERSONALIZED RECOMMENDATIONS (Authenticated Users Only) */}
       <RecommendedOpportunitiesStrip />
+
+      {homeRes.status !== "ok" && (
+        <section className="pt-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10">
+          <DiscoveryStatusBanner
+            status={homeRes.status}
+            fetchedAt={homeRes.fetchedAt}
+            retryHref="/"
+            sectionName="featured opportunities"
+          />
+        </section>
+      )}
 
       {/* 3. TRENDING OPPORTUNITIES */}
       {trendingOpportunities.length > 0 && (
@@ -684,13 +599,13 @@ export default async function HomePage() {
                   key={hack.id}
                   hackathon={{
                     ...hack,
-                    startDate: hack.startDate.toISOString(),
-                    endDate: hack.endDate.toISOString(),
-                    regEndDate: hack.regEndDate.toISOString(),
-                    submissionDeadline: hack.submissionDeadline.toISOString(),
-                    registrationCount: hack._count.registrations,
-                    teamCount: hack._count.teams,
-                    submissionCount: hack._count.submissions,
+                    startDate: String(hack.startDate),
+                    endDate: String(hack.endDate),
+                    regEndDate: String(hack.regEndDate),
+                    submissionDeadline: String(hack.submissionDeadline),
+                    registrationCount: hack._count?.registrations ?? 0,
+                    teamCount: hack._count?.teams ?? 0,
+                    submissionCount: hack._count?.submissions ?? 0,
                   } as any}
                 />
               ))}
@@ -698,15 +613,15 @@ export default async function HomePage() {
           </div>
         )}
 
-        {nimbluxEvents.length > 0 && (
+        {upcomingEvents.length > 0 && (
           <div>
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
               <div>
                 <h2 className="text-2xl font-bold text-[#F5F1E8] tracking-tight">
-                  NIMBLUX-hosted events & workshops
+                  Upcoming NIMBLUX-hosted events &amp; workshops
                 </h2>
                 <p className="mt-1 text-sm text-[#A9AAA5]">
-                  Community summits, builder sprints, and hands-on workshops hosted by NIMBLUX.
+                  Open community summits, builder sprints, and hands-on workshops hosted by NIMBLUX.
                 </p>
               </div>
               <Link
@@ -719,7 +634,7 @@ export default async function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {nimbluxEvents.map((ev) => (
+              {upcomingEvents.map((ev) => (
                 <div
                   key={ev.id}
                   className="rounded-[15px] bg-[#111615] border border-white/[0.08] p-5 flex flex-col justify-between space-y-3"
@@ -743,9 +658,55 @@ export default async function HomePage() {
                         rel="noopener noreferrer"
                         className="text-[#D8B77A] font-semibold hover:underline"
                       >
-                        Details →
+                        Register on NIMBLUX →
                       </a>
                     )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {pastEvents.length > 0 && (
+          <div>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-[#F5F1E8] tracking-tight">
+                  Past NIMBLUX event recaps
+                </h2>
+                <p className="mt-1 text-sm text-[#A9AAA5]">
+                  Completed community sessions preserved for archive reference (registration closed).
+                </p>
+              </div>
+              <Link
+                href="/gallery"
+                className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#D8B77A] hover:text-[#E7D5B2]"
+              >
+                <span>Browse event gallery</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {pastEvents.slice(0, 3).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="rounded-[15px] bg-[#111615]/80 border border-white/[0.06] p-5 flex flex-col justify-between space-y-3"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#A9AAA5]">
+                      <span>{ev.organizer} • Past Recap</span>
+                      <span>{formatDate(ev.eventDate)}</span>
+                    </div>
+                    <h3 className="font-semibold text-base text-[#F5F1E8] line-clamp-2">
+                      {ev.title}
+                    </h3>
+                    <p className="text-xs text-[#A9AAA5] line-clamp-2">{ev.description}</p>
+                  </div>
+                  <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-xs">
+                    <span className="text-[#7E807B]">{ev.location}</span>
+                    <span className="text-[11px] font-mono text-[#7E807B]">Event completed</span>
                   </div>
                 </div>
               ))}

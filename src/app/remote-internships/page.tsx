@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
 export const revalidate = 300;
@@ -22,27 +21,16 @@ export const metadata: Metadata = {
 };
 
 export default async function RemoteInternshipsPage() {
-  const currentUser = await getCurrentUser();
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: {
+  const res = await getClusterOpportunitiesData({
+    cacheKey: "remote-internships:v1",
+    route: "/remote-internships",
+    buildWhere: (now) => ({
       category: "internships",
       mode: "REMOTE",
       status: "APPROVED",
-      deadline: { gte: new Date() },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 12,
+      deadline: { gte: now },
+    }),
   });
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   return (
     <OpportunityLandingPage
@@ -50,8 +38,9 @@ export default async function RemoteInternshipsPage() {
       eyebrow="WORK FROM HOME • VERIFIED STIPENDS"
       description="Find verified remote software development, AI, design, and product internships. Build real production systems, collaborate with global engineering teams, and earn verified stipends from anywhere in India."
       canonicalUrl="https://www.nimblux.xyz/remote-internships"
-      opportunities={opportunities}
-      bookmarkedIds={bookmarkedIds}
+      opportunities={res.data ?? []}
+      status={res.status}
+      fetchedAt={res.fetchedAt}
       guideSection={{
         heading: "How to Land a Competitive Remote Tech Internship in 2026",
         subheading: "Remote engineering managers look for self-directed builders who communicate cleanly. Here is how to stand out without prior corporate experience:",

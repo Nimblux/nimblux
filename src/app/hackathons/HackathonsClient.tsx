@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 import {
   Code,
   Sparkles,
@@ -30,11 +31,37 @@ interface HackathonsClientProps {
 }
 
 export default function HackathonsClient({ initialHackathons, referenceTime }: HackathonsClientProps) {
+  const { user, sessionLoaded } = useClientSession();
+  const [registeredIds, setRegisteredIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [modeFilter, setModeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [prizeFilter, setPrizeFilter] = useState("all");
   const [sortFilter, setSortFilter] = useState("openFirst");
+
+  useEffect(() => {
+    if (!sessionLoaded || !user) {
+      setRegisteredIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/hackathons", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.hackathons)) {
+          const ids = new Set<string>(
+            data.hackathons
+              .filter((h: any) => Boolean(h.isUserRegistered))
+              .map((h: any) => String(h.id))
+          );
+          setRegisteredIds(ids);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionLoaded, user]);
 
   const isOpen = (event: Listing) =>
     event.isRegistrationOpen &&
@@ -244,7 +271,13 @@ export default function HackathonsClient({ initialHackathons, referenceTime }: H
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((hackathon) => (
-            <HackathonCard key={hackathon.id} hackathon={hackathon} />
+            <HackathonCard
+              key={hackathon.id}
+              hackathon={{
+                ...hackathon,
+                isUserRegistered: hackathon.isUserRegistered || registeredIds.has(hackathon.id),
+              }}
+            />
           ))}
         </div>
       )}

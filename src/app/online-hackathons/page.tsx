@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
 export const revalidate = 300;
@@ -22,27 +21,16 @@ export const metadata: Metadata = {
 };
 
 export default async function OnlineHackathonsPage() {
-  const currentUser = await getCurrentUser();
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: {
+  const res = await getClusterOpportunitiesData({
+    cacheKey: "online-hackathons:v1",
+    route: "/online-hackathons",
+    buildWhere: (now) => ({
       category: "hackathons",
       mode: "REMOTE",
       status: "APPROVED",
-      deadline: { gte: new Date() },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 12,
+      deadline: { gte: now },
+    }),
   });
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   return (
     <OpportunityLandingPage
@@ -50,8 +38,9 @@ export default async function OnlineHackathonsPage() {
       eyebrow="ONLINE EVENTS • REGISTRATION DEADLINES"
       description="Find online hackathons that are currently accepting applications. Check each organizer’s eligibility, team size, entry fees and registration deadline before you apply."
       canonicalUrl="https://www.nimblux.xyz/online-hackathons"
-      opportunities={opportunities}
-      bookmarkedIds={bookmarkedIds}
+      opportunities={res.data ?? []}
+      status={res.status}
+      fetchedAt={res.fetchedAt}
       guideSection={{
         heading: "A Student's Guide to Winning Online Hackathons",
         subheading: "Winning hackathons isn't about writing the most code — it's about solving a real problem and delivering a convincing live demonstration:",
@@ -90,6 +79,10 @@ export default async function OnlineHackathonsPage() {
       ]}
       relatedLinks={[
         { title: "Browse All Hackathons", href: "/hackathons" },
+        {
+          title: "Free Hackathons for 1st & 2nd Year Students",
+          href: "/free-hackathons-for-first-and-second-year-students-india",
+        },
         { title: "Coding Competitions", href: "/coding-competitions" },
         { title: "Software Development Internships", href: "/software-development-internships" },
         { title: "Student Ambassador Programs", href: "/student-ambassador-programs" },

@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { SessionAndBookmarkProvider } from "@/components/common/SessionAndBookmarkProvider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -106,17 +107,19 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning className={`dark scroll-smooth ${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="bg-[var(--nmx-bg)] text-[var(--nmx-text-primary)] min-h-screen flex flex-col antialiased selection:bg-[#D8B77A]/20">
         <ThemeProvider>
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#D8B77A] focus:text-[#090B0B] focus:text-xs focus:font-semibold"
-          >
-            Skip to main content
-          </a>
-          <Navbar />
-          <main id="main-content" className="flex-1 pb-20 lg:pb-0">
-            {children}
-          </main>
-          <Footer />
+          <SessionAndBookmarkProvider>
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#D8B77A] focus:text-[#090B0B] focus:text-xs focus:font-semibold"
+            >
+              Skip to main content
+            </a>
+            <Navbar />
+            <main id="main-content" className="flex-1 pb-20 lg:pb-0">
+              {children}
+            </main>
+            <Footer />
+          </SessionAndBookmarkProvider>
         </ThemeProvider>
         <GoogleAnalytics gaId="G-H4WEYZ57EL" />
       </body>

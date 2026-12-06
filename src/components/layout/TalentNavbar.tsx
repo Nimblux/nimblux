@@ -40,6 +40,7 @@ import NimbluxLogo from "@/components/common/NimbluxLogo";
 import UserAvatar from "@/components/common/UserAvatar";
 import ThemeSwitcher from "@/components/theme/ThemeSwitcher";
 import CommandSearchDialog from "@/components/search/CommandSearchDialog";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 
 interface UserSession {
   id: string;
@@ -74,8 +75,8 @@ const POPULAR_SEARCHES = [
 export default function TalentNavbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState<UserSession | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user, sessionLoaded, refreshSession } = useClientSession();
+  const loading = !sessionLoaded;
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [exploreDropdownOpen, setExploreDropdownOpen] = useState(false);
@@ -124,28 +125,9 @@ export default function TalentNavbar() {
     }
   }, [searchOpen]);
 
-  const checkAuth = async () => {
-    try {
-      const res = await fetch("/api/auth/me");
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        if (data.user) {
-          fetchNotifications();
-        }
-      } else {
-        setUser(null);
-      }
-    } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const fetchNotifications = async () => {
     try {
-      const res = await fetch("/api/notifications");
+      const res = await fetch("/api/notifications", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setNotifications(data.notifications || []);
@@ -155,8 +137,13 @@ export default function TalentNavbar() {
   };
 
   useEffect(() => {
-    checkAuth();
-  }, [pathname]);
+    if (user) {
+      fetchNotifications();
+    } else {
+      setNotifications([]);
+      setUnreadCount(0);
+    }
+  }, [user]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -189,7 +176,10 @@ export default function TalentNavbar() {
   const handleLogout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      setUser(null);
+      await refreshSession();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("nimblux:auth-changed"));
+      }
       router.push("/");
       router.refresh();
     } catch {}

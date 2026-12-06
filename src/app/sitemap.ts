@@ -1,6 +1,6 @@
 import { MetadataRoute } from "next";
-import { prisma } from "@/lib/prisma";
 import { CATEGORIES } from "@/lib/constants";
+import { getResilientSitemapDynamicRoutes } from "@/lib/public-discovery";
 
 // Refresh published URLs without requiring a new deployment.
 export const revalidate = 3600;
@@ -42,6 +42,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/ai-ml-internships",
     "/student-ambassador-programs",
     "/online-hackathons",
+    "/free-hackathons-for-first-and-second-year-students-india",
     "/coding-competitions",
     "/open-source-programs",
     "/free-courses-with-certificates",
@@ -60,71 +61,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.85,
   }));
 
-  let opportunityRoutes: MetadataRoute.Sitemap = [];
-  try {
-    const opps = await prisma.opportunity.findMany({
-      where: { status: "APPROVED" },
-      select: { slug: true, updatedAt: true },
-    });
-    opportunityRoutes = opps.map((opp) => ({
-      url: `${baseUrl}/opportunity/${opp.slug}`,
-      lastModified: opp.updatedAt,
-      changeFrequency: "weekly",
-      priority: 0.75,
-    }));
-  } catch {}
-
-  let hackathonRoutes: MetadataRoute.Sitemap = [];
-  try {
-    const hacks = await prisma.hackathon.findMany({
-      where: { status: { in: ["PUBLISHED", "APPROVED", "COMPLETED"] } },
-      select: { slug: true, updatedAt: true },
-    });
-    hackathonRoutes = hacks.map((hack) => ({
-      url: `${baseUrl}/hackathon/${hack.slug}`,
-      lastModified: hack.updatedAt,
-      changeFrequency: "daily",
-      priority: 0.85,
-    }));
-  } catch {}
-
-  // Canonical article routes ONLY (/blog/[slug] — /guides/[slug] permanently redirects here)
-  let blogRoutes: MetadataRoute.Sitemap = [];
-  try {
-    const posts = await prisma.blogPost.findMany({
-      where: { status: "PUBLISHED" },
-      select: { slug: true, updatedAt: true },
-    });
-    blogRoutes = posts.map((post) => ({
-      url: `${baseUrl}/blog/${post.slug}`,
-      lastModified: post.updatedAt,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    }));
-  } catch {}
-
-  let galleryRoutes: MetadataRoute.Sitemap = [];
-  try {
-    const albums = await prisma.galleryAlbum.findMany({
-      where: { isPublished: true, isArchived: false },
-      select: { slug: true, updatedAt: true },
-    });
-    galleryRoutes = albums.map((album) => ({
-      url: `${baseUrl}/gallery/${album.slug}`,
-      lastModified: album.updatedAt,
-      changeFrequency: "weekly",
-      priority: 0.75,
-    }));
-  } catch {}
+  const dynamicRes = await getResilientSitemapDynamicRoutes(baseUrl);
+  const dynamicRoutes = dynamicRes.data ?? [];
 
   const routes = [
     ...staticRoutes,
     ...clusterLandingPages,
     ...categoryRoutes,
-    ...opportunityRoutes,
-    ...hackathonRoutes,
-    ...blogRoutes,
-    ...galleryRoutes,
+    ...dynamicRoutes,
   ];
   const unique = new Map<string, MetadataRoute.Sitemap[number]>();
   for (const route of routes) {

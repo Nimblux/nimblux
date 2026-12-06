@@ -2,11 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
-export async function GET() {
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    if (searchParams.get("idsOnly") === "1") {
+      const ids = await prisma.bookmark.findMany({
+        where: { userId: user.id },
+        select: { opportunityId: true },
+      });
+      return NextResponse.json(
+        { opportunityIds: ids.map((b) => b.opportunityId) },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
     }
 
     const bookmarks = await prisma.bookmark.findMany({
@@ -26,9 +43,15 @@ export async function GET() {
       savedAt: b.createdAt,
     }));
 
-    return NextResponse.json({ opportunities });
+    return NextResponse.json(
+      { opportunities },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } }
+    );
   }
 }
 

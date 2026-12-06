@@ -6,201 +6,168 @@ import { slugify } from "@/lib/utils";
 import { AI_QUIZ_SLUG, QUIZ_START, QUIZ_END, REGISTRATION_CLOSE } from "@/lib/ai-quiz";
 import { isSafeUrl } from "@/lib/security";
 import { inferCompensationType, inferFeeType } from "@/lib/compensation";
+import { loadPublicWithResilience } from "@/lib/db-health";
+import { buildOpportunityListWhere, buildOpportunityOrderBy } from "@/lib/public-discovery";
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const q = searchParams.get("q");
-    const category = searchParams.get("category");
-    const type = searchParams.get("type");
-    const mode = searchParams.get("mode");
-    const paid = searchParams.get("paid");
-    const comp = searchParams.get("comp");
-    const fee = searchParams.get("fee");
-    const skills = searchParams.get("skills");
-    const location = searchParams.get("location");
-    const experience = searchParams.get("experience");
-    const education = searchParams.get("education");
-    const deadline = searchParams.get("deadline");
-    const verified = searchParams.get("verified");
+    const q = searchParams.get("q") || undefined;
+    const category = searchParams.get("category") || undefined;
+    const type = searchParams.get("type") || undefined;
+    const mode = searchParams.get("mode") || undefined;
+    const paid = searchParams.get("paid") || undefined;
+    const comp = searchParams.get("comp") || undefined;
+    const fee = searchParams.get("fee") || undefined;
+    const skills = searchParams.get("skills") || undefined;
+    const location = searchParams.get("location") || undefined;
+    const experience = searchParams.get("experience") || undefined;
+    const education = searchParams.get("education") || undefined;
+    const deadline = searchParams.get("deadline") || undefined;
+    const verified = searchParams.get("verified") || undefined;
     const sort = searchParams.get("sort") || "latest";
-    const featured = searchParams.get("featured");
+    const featured = searchParams.get("featured") || undefined;
+    const includeExpired = searchParams.get("includeExpired") || undefined;
+    const idsParam = searchParams.get("ids") || undefined;
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
     const limitParam = searchParams.get("limit");
     const pageSize = Math.min(50, Math.max(1, parseInt(limitParam || "12", 10) || 12));
 
     const currentUser = await getCurrentUser();
-    const now = new Date();
+    const cacheKey = `api:opportunities:${JSON.stringify({
+      q: q?.trim().toLowerCase() || "",
+      category: category?.toLowerCase() || "all",
+      type: type?.toUpperCase() || "all",
+      mode: mode?.toUpperCase() || "all",
+      paid: paid || "",
+      comp: comp || "all",
+      fee: fee || "all",
+      skills: skills?.trim().toLowerCase() || "",
+      location: location?.trim().toLowerCase() || "",
+      experience: experience?.toUpperCase() || "ALL",
+      education: education?.toUpperCase() || "ANY",
+      deadline: deadline || (includeExpired === "true" ? "all" : "open"),
+      verified: verified || "all",
+      featured: featured || "",
+      ids: idsParam || "",
+      sort,
+      page,
+      pageSize,
+      hasLimitOnly: Boolean(limitParam && !searchParams.get("page")),
+    })}`;
 
-    // Only public APPROVED opportunities
-    const where: any = {
-      status: "APPROVED",
-    };
+    const publicRes = await loadPublicWithResilience({
+      cacheKey,
+      route: "/api/opportunities",
+      revalidateSeconds: 60,
+      tags: ["opportunities"],
+      fetcher: async () => {
+        const where = buildOpportunityListWhere({
+          q,
+          category,
+          type,
+          mode,
+          paid,
+          comp,
+          fee,
+          skills,
+          location,
+          experience,
+          education,
+          deadline,
+          verified,
+          featured,
+          includeExpired,
+          ids: idsParam,
+          status: includeExpired === "true" ? "all" : "open",
+          now: new Date(),
+        });
+        const orderBy = buildOpportunityOrderBy(sort);
 
-    const andClauses: any[] = [];
-
-    if (category && category !== "all") {
-      where.category = category.toLowerCase();
-    }
-
-    if (type && type !== "all") {
-      where.opportunityType = type.toUpperCase();
-    }
-
-    if (mode && mode !== "all") {
-      where.mode = mode.toUpperCase();
-    }
-
-    if (experience && experience !== "ALL") {
-      where.experienceLevel = { in: [experience.toUpperCase(), "ALL"] };
-    }
-
-    if (education && education !== "ANY") {
-      where.educationLevel = { in: [education.toUpperCase(), "ANY"] };
-    }
-
-    if (verified === "true") {
-      where.verified = true;
-    }
-
-    // Separate compensation filter vs registration fee filter
-    if (comp === "paid") {
-      where.compensationType = "PAID";
-    } else if (comp === "unpaid") {
-      where.compensationType = "UNPAID";
-    } else if (comp === "not_disclosed") {
-      where.compensationType = "NOT_DISCLOSED";
-    }
-
-    if (fee === "free" || paid === "free") {
-      where.feeType = "FREE";
-    } else if (fee === "paid" || paid === "paid") {
-      where.feeType = "PAID";
-    } else if (fee === "not_disclosed") {
-      where.feeType = "NOT_DISCLOSED";
-    }
-
-    if (deadline === "24h") {
-      where.deadline = { gte: now, lte: new Date(now.getTime() + 24 * 60 * 60 * 1000) };
-    } else if (deadline === "7d") {
-      where.deadline = { gte: now, lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) };
-    } else if (deadline === "30d") {
-      where.deadline = { gte: now, lte: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000) };
-    } else if (deadline === "open") {
-      where.deadline = { gte: now };
-    } else if (deadline === "closed") {
-      where.deadline = { lt: now };
-    } else if (deadline !== "all" && searchParams.get("includeExpired") !== "true" && !searchParams.get("ids")) {
-      where.deadline = { gte: now };
-    }
-
-    if (featured === "true") {
-      where.featured = true;
-    }
-
-    if (skills && skills.trim()) {
-      const skillTerm = skills.trim();
-      andClauses.push({
-        OR: [
-          { skills: { contains: skillTerm, mode: "insensitive" } },
-          { title: { contains: skillTerm, mode: "insensitive" } },
-          { description: { contains: skillTerm, mode: "insensitive" } },
-        ],
-      });
-    }
-
-    if (location && location.trim()) {
-      andClauses.push({
-        location: { contains: location.trim(), mode: "insensitive" },
-      });
-    }
-
-    const idsParam = searchParams.get("ids");
-    if (idsParam) {
-      const idList = idsParam.split(",").map((i) => i.trim()).filter(Boolean);
-      if (idList.length > 0) {
-        where.id = { in: idList };
-      }
-    }
-
-    if (q && q.trim()) {
-      const term = q.trim();
-      andClauses.push({
-        OR: [
-          { title: { contains: term, mode: "insensitive" } },
-          { organization: { contains: term, mode: "insensitive" } },
-          { description: { contains: term, mode: "insensitive" } },
-          { skills: { contains: term, mode: "insensitive" } },
-          { location: { contains: term, mode: "insensitive" } },
-          { eligibility: { contains: term, mode: "insensitive" } },
-          { instructor: { contains: term, mode: "insensitive" } },
-          { responsibilities: { contains: term, mode: "insensitive" } },
-        ],
-      });
-    }
-
-    if (andClauses.length > 0) {
-      where.AND = andClauses;
-    }
-
-    let orderBy: any = { createdAt: "desc" };
-    if (sort === "deadline") {
-      orderBy = { deadline: "asc" };
-    } else if (sort === "popular") {
-      orderBy = [{ clicksCount: "desc" }, { viewsCount: "desc" }];
-    } else if (sort === "featured" || sort === "relevance") {
-      orderBy = [{ featured: "desc" }, { clicksCount: "desc" }, { createdAt: "desc" }];
-    }
-
-    const [opportunities, totalCount] = await Promise.all([
-      prisma.opportunity.findMany({
-        where,
-        orderBy,
-        skip: limitParam && !searchParams.get("page") ? 0 : (page - 1) * pageSize,
-        take: pageSize,
-        include: {
-          createdBy: {
-            select: { id: true, name: true, profileImage: true },
-          },
-          _count: {
-            select: {
-              applications: true,
-              registrations: true,
+        const [opportunities, totalCount] = await Promise.all([
+          prisma.opportunity.findMany({
+            where,
+            orderBy,
+            skip: limitParam && !searchParams.get("page") ? 0 : (page - 1) * pageSize,
+            take: pageSize,
+            include: {
+              createdBy: {
+                select: { id: true, name: true, profileImage: true },
+              },
+              _count: {
+                select: {
+                  applications: true,
+                  registrations: true,
+                },
+              },
             },
-          },
+          }),
+          prisma.opportunity.count({ where }),
+        ]);
+
+        return { opportunities, totalCount };
+      },
+    });
+
+    if (!publicRes.data) {
+      return NextResponse.json(
+        {
+          error: "Opportunities service is temporarily unavailable. Please retry.",
+          retryable: true,
+          code: publicRes.errorCode || "DB_UNAVAILABLE",
         },
-      }),
-      prisma.opportunity.count({ where }),
-    ]);
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store", "Retry-After": "15" },
+        }
+      );
+    }
 
     let bookmarkedIds = new Set<string>();
     if (currentUser) {
-      const bookmarks = await prisma.bookmark.findMany({
-        where: { userId: currentUser.id },
-        select: { opportunityId: true },
-      });
-      bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
+      try {
+        const bookmarks = await prisma.bookmark.findMany({
+          where: { userId: currentUser.id },
+          select: { opportunityId: true },
+        });
+        bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
+      } catch {
+        // Optional personalization failure should not take down public listings
+      }
     }
 
-    const enriched = opportunities.map((opp) => ({
+    const enriched = publicRes.data.opportunities.map((opp: any) => ({
       ...opp,
       isBookmarked: bookmarkedIds.has(opp.id),
-      applicationsCount: opp._count.applications,
-      registrationsCount: opp._count.registrations,
+      applicationsCount: opp._count?.applications ?? opp.applicationsCount ?? 0,
+      registrationsCount: opp._count?.registrations ?? opp.registrationsCount ?? 0,
     }));
 
-    return NextResponse.json({
-      opportunities: enriched,
-      count: enriched.length,
-      totalCount,
-      page,
-      pageSize,
-      totalPages: Math.ceil(totalCount / pageSize),
-    });
+    return NextResponse.json(
+      {
+        opportunities: enriched,
+        count: enriched.length,
+        totalCount: publicRes.data.totalCount,
+        page,
+        pageSize,
+        totalPages: Math.ceil(publicRes.data.totalCount / pageSize),
+        dataStatus: publicRes.status,
+        fetchedAt: publicRes.fetchedAt,
+      },
+      {
+        headers: {
+          "Cache-Control": currentUser
+            ? "private, no-store"
+            : publicRes.status === "stale_fallback"
+            ? "no-store"
+            : "public, s-maxage=60, stale-while-revalidate=300",
+        },
+      }
+    );
   } catch (error: any) {
     return NextResponse.json(
-      { error: error.message || "Failed to fetch opportunities" },
-      { status: 500 }
+      { error: error.message || "Failed to fetch opportunities", retryable: true },
+      { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

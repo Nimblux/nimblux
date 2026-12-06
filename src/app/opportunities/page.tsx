@@ -1,13 +1,14 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
 import SearchBar from "@/components/filters/SearchBar";
 import FilterSidebar from "@/components/filters/FilterSidebar";
 import OpportunityCard from "@/components/cards/OpportunityCard";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
+import SavedSearchesStrip from "@/components/opportunities/SavedSearchesStrip";
 import { CATEGORIES } from "@/lib/constants";
-import { getCurrentUser } from "@/lib/auth";
-import { Compass, Inbox, ChevronLeft, ChevronRight, Bookmark } from "lucide-react";
+import { getOpportunitiesDirectoryData } from "@/lib/public-discovery";
+import { Compass, Inbox, ChevronLeft, ChevronRight } from "lucide-react";
 import { generateBreadcrumbSchema } from "@/lib/structured-data";
 
 export const revalidate = 120;
@@ -82,144 +83,31 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
   } = searchParams;
 
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
-  const pageSize = 12;
-  const now = new Date();
-
-  const currentUser = await getCurrentUser();
-
-  const where: any = {
-    status: "APPROVED",
-  };
-  const andClauses: any[] = [];
-
   const effectiveDeadline = deadline || status;
-  if (effectiveDeadline === "24h") {
-    where.deadline = { gte: now, lte: new Date(now.getTime() + 24 * 60 * 60 * 1000) };
-  } else if (effectiveDeadline === "7d") {
-    where.deadline = { gte: now, lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) };
-  } else if (effectiveDeadline === "30d") {
-    where.deadline = { gte: now, lte: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000) };
-  } else if (effectiveDeadline === "open") {
-    where.deadline = { gte: now };
-  } else if (effectiveDeadline === "closed") {
-    where.deadline = { lt: now };
-  }
 
-  if (category && category !== "all") {
-    where.category = category.toLowerCase();
-  }
+  const res = await getOpportunitiesDirectoryData({
+    q,
+    category,
+    mode,
+    paid,
+    comp,
+    fee,
+    skills,
+    location,
+    experience,
+    education,
+    deadline,
+    verified,
+    sort,
+    featured,
+    page,
+    status,
+  });
 
-  if (mode && mode !== "all") {
-    where.mode = mode.toUpperCase();
-  }
-
-  if (experience && experience !== "ALL") {
-    where.experienceLevel = { in: [experience.toUpperCase(), "ALL"] };
-  }
-
-  if (education && education !== "ANY") {
-    where.educationLevel = { in: [education.toUpperCase(), "ANY"] };
-  }
-
-  if (verified === "true") {
-    where.verified = true;
-  }
-
-  if (comp === "paid") {
-    where.compensationType = "PAID";
-  } else if (comp === "unpaid") {
-    where.compensationType = "UNPAID";
-  } else if (comp === "not_disclosed") {
-    where.compensationType = "NOT_DISCLOSED";
-  }
-
-  if (fee === "free" || paid === "free") {
-    where.feeType = "FREE";
-  } else if (fee === "paid" || paid === "paid") {
-    where.feeType = "PAID";
-  } else if (fee === "not_disclosed") {
-    where.feeType = "NOT_DISCLOSED";
-  }
-
-  if (featured === "true") {
-    where.featured = true;
-  }
-
-  if (skills && skills.trim()) {
-    const s = skills.trim();
-    andClauses.push({
-      OR: [
-        { skills: { contains: s, mode: "insensitive" } },
-        { title: { contains: s, mode: "insensitive" } },
-      ],
-    });
-  }
-
-  if (location && location.trim()) {
-    andClauses.push({
-      location: { contains: location.trim(), mode: "insensitive" },
-    });
-  }
-
-  if (q && q.trim()) {
-    const term = q.trim();
-    andClauses.push({
-      OR: [
-        { title: { contains: term, mode: "insensitive" } },
-        { organization: { contains: term, mode: "insensitive" } },
-        { description: { contains: term, mode: "insensitive" } },
-        { skills: { contains: term, mode: "insensitive" } },
-        { location: { contains: term, mode: "insensitive" } },
-        { eligibility: { contains: term, mode: "insensitive" } },
-      ],
-    });
-  }
-
-  if (andClauses.length > 0) {
-    where.AND = andClauses;
-  }
-
-  let orderBy: any = { createdAt: "desc" };
-  if (sort === "deadline") {
-    orderBy = { deadline: "asc" };
-  } else if (sort === "popular") {
-    orderBy = [{ clicksCount: "desc" }, { viewsCount: "desc" }];
-  } else if (sort === "featured" || sort === "relevance") {
-    orderBy = [{ featured: "desc" }, { clicksCount: "desc" }, { createdAt: "desc" }];
-  }
-
-  const [opportunities, totalCount, savedSearches] = await Promise.all([
-    prisma.opportunity.findMany({
-      where,
-      orderBy,
-      skip: (pageNum - 1) * pageSize,
-      take: pageSize,
-      include: {
-        createdBy: {
-          select: { id: true, name: true, profileImage: true },
-        },
-      },
-    }),
-    prisma.opportunity.count({ where }),
-    currentUser
-      ? prisma.savedSearch.findMany({
-          where: { userId: currentUser.id },
-          orderBy: { createdAt: "desc" },
-          take: 5,
-        })
-      : Promise.resolve([]),
-  ]);
-
+  const opportunities = res.data?.opportunities ?? [];
+  const totalCount = res.data?.totalCount ?? 0;
+  const pageSize = res.data?.pageSize ?? 12;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   const activeCategoryMeta = CATEGORIES.find(
     (c) => c.slug.toLowerCase() === category?.toLowerCase()
@@ -236,6 +124,17 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
       if (v && k !== "page") params.set(k, v);
     });
     params.set("page", String(targetPage));
+    return `/opportunities?${params.toString()}`;
+  };
+
+  const buildDeadlineStatusHref = (nextDeadline: "open" | "all") => {
+    const params = new URLSearchParams();
+    Object.entries(searchParams).forEach(([k, v]) => {
+      if (v && k !== "page" && k !== "deadline" && k !== "status") {
+        params.set(k, v);
+      }
+    });
+    params.set("deadline", nextDeadline);
     return `/opportunities?${params.toString()}`;
   };
 
@@ -288,31 +187,8 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
         />
       </div>
 
-      {/* Saved Searches (if signed in & present) */}
-      {savedSearches.length > 0 && (
-        <div className="mb-6 flex items-center flex-wrap gap-2 text-xs">
-          <span className="inline-flex items-center space-x-1 text-[#7E807B] font-mono">
-            <Bookmark className="w-3 h-3 text-[#D8B77A]" />
-            <span>Saved Searches:</span>
-          </span>
-          {savedSearches.map((ss) => {
-            let qs = "";
-            try {
-              const parsed = JSON.parse(ss.filters);
-              qs = new URLSearchParams(parsed).toString();
-            } catch {}
-            return (
-              <Link
-                key={ss.id}
-                href={`/opportunities${qs ? `?${qs}` : ""}`}
-                className="px-2.5 py-1 rounded-lg bg-[#111615] border border-white/[0.08] text-[#A9AAA5] hover:text-[#D8B77A] hover:border-[#D8B77A]/40 transition-colors"
-              >
-                {ss.name}
-              </Link>
-            );
-          })}
-        </div>
-      )}
+      {/* Saved Searches (signed-in users, client-fetched to keep SSR cacheable) */}
+      <SavedSearchesStrip />
 
       {/* Main Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
@@ -342,11 +218,7 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
 
             <div className="flex items-center space-x-2">
               <Link
-                href={`/opportunities?${new URLSearchParams({
-                  ...(category ? { category } : {}),
-                  ...(mode ? { mode } : {}),
-                  deadline: "open",
-                }).toString()}`}
+                href={buildDeadlineStatusHref("open")}
                 className={`px-2.5 py-1 rounded-[6px] transition-colors ${
                   effectiveDeadline === "open"
                     ? "bg-[#D8B77A]/15 text-[#D8B77A] border border-[#D8B77A]/30 font-semibold"
@@ -356,11 +228,7 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
                 Open Only
               </Link>
               <Link
-                href={`/opportunities?${new URLSearchParams({
-                  ...(category ? { category } : {}),
-                  ...(mode ? { mode } : {}),
-                  deadline: "all",
-                }).toString()}`}
+                href={buildDeadlineStatusHref("all")}
                 className={`px-2.5 py-1 rounded-[6px] transition-colors ${
                   effectiveDeadline === "all"
                     ? "bg-[#D8B77A]/15 text-[#D8B77A] border border-[#D8B77A]/30 font-semibold"
@@ -372,7 +240,22 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
             </div>
           </div>
 
-          {opportunities.length === 0 ? (
+          {res.status === "stale_fallback" && (
+            <DiscoveryStatusBanner
+              status={res.status}
+              fetchedAt={res.fetchedAt}
+              retryHref={buildPageHref(pageNum)}
+              sectionName="opportunities"
+            />
+          )}
+
+          {res.status === "unavailable" ? (
+            <DiscoveryStatusBanner
+              status="unavailable"
+              retryHref={buildPageHref(pageNum)}
+              sectionName="opportunities"
+            />
+          ) : opportunities.length === 0 ? (
             <div className="text-center py-20 rounded-[20px] bg-[#111615] border border-white/[0.08] p-8 space-y-3">
               <div className="w-14 h-14 rounded-2xl bg-[#0E1110] border border-white/[0.08] flex items-center justify-center mx-auto text-[#A9AAA5]">
                 <Inbox className="w-6 h-6" />
@@ -396,10 +279,7 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
                 {opportunities.map((opp) => (
                   <OpportunityCard
                     key={opp.id}
-                    opportunity={{
-                      ...opp,
-                      isBookmarked: bookmarkedIds.has(opp.id),
-                    } as any}
+                    opportunity={opp as any}
                   />
                 ))}
               </div>

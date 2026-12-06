@@ -86,6 +86,9 @@ function RegisterForm() {
   };
 
   const handleVerificationSuccess = () => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("nimblux:auth-changed"));
+    }
     router.push(redirect);
     router.refresh();
   };
@@ -102,9 +105,9 @@ function RegisterForm() {
                 <Sparkles className="w-3 h-3" />
                 <span>Builder Community</span>
               </div>
-              <h2 className="text-2xl font-[700] text-[#F5F1E8] leading-snug tracking-tight">
+              <h1 className="text-2xl font-[700] text-[#F5F1E8] leading-snug tracking-tight">
                 Create your student & builder profile.
-              </h2>
+              </h1>
               <p className="text-xs text-[#A9AAA5] leading-relaxed">
                 Join thousands of students applying to vetted internships, competing in global hackathons, and earning verifiable credentials.
               </p>

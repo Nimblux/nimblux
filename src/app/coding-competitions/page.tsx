@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
 export const revalidate = 300;
@@ -22,26 +21,15 @@ export const metadata: Metadata = {
 };
 
 export default async function CodingCompetitionsPage() {
-  const currentUser = await getCurrentUser();
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: {
+  const res = await getClusterOpportunitiesData({
+    cacheKey: "coding-competitions:v1",
+    route: "/coding-competitions",
+    buildWhere: (now) => ({
       category: "competitions",
       status: "APPROVED",
-      deadline: { gte: new Date() },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 12,
+      deadline: { gte: now },
+    }),
   });
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   return (
     <OpportunityLandingPage
@@ -49,8 +37,9 @@ export default async function CodingCompetitionsPage() {
       eyebrow="COMPETITIVE PROGRAMMING • DATA STRUCTURES • ALGORITHMS"
       description="Sharpen your analytical and algorithmic problem-solving abilities. Browse verified university coding sprints, national-level programming contests, and company hiring challenges."
       canonicalUrl="https://www.nimblux.xyz/coding-competitions"
-      opportunities={opportunities}
-      bookmarkedIds={bookmarkedIds}
+      opportunities={res.data ?? []}
+      status={res.status}
+      fetchedAt={res.fetchedAt}
       guideSection={{
         heading: "Mastering Competitive Coding & Technical Contests",
         subheading: "Competitive programming builds rigorous mathematical thinking and rapid debugging under strict time constraints:",

@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
 export const revalidate = 300;
@@ -22,26 +21,15 @@ export const metadata: Metadata = {
 };
 
 export default async function StudentAmbassadorProgramsPage() {
-  const currentUser = await getCurrentUser();
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: {
+  const res = await getClusterOpportunitiesData({
+    cacheKey: "student-ambassador-programs:v1",
+    route: "/student-ambassador-programs",
+    buildWhere: (now) => ({
       category: "campus-opportunities",
       status: "APPROVED",
-      deadline: { gte: new Date() },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 12,
+      deadline: { gte: now },
+    }),
   });
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   return (
     <OpportunityLandingPage
@@ -49,8 +37,9 @@ export default async function StudentAmbassadorProgramsPage() {
       eyebrow="CAMPUS LEADERSHIP • DEVELOPER COMMUNITIES"
       description="Lead developer initiatives at your college or university. Represent global tech companies, organize workshops and hackathons, build collegiate networks, and gain direct mentorship from industry advocates."
       canonicalUrl="https://www.nimblux.xyz/student-ambassador-programs"
-      opportunities={opportunities}
-      bookmarkedIds={bookmarkedIds}
+      opportunities={res.data ?? []}
+      status={res.status}
+      fetchedAt={res.fetchedAt}
       guideSection={{
         heading: "Why Top Tech Companies Value Campus Ambassadors",
         subheading: "Campus ambassadorship is one of the most effective ways to build executive leadership and communication skills before graduation:",

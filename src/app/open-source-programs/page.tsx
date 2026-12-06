@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
 export const revalidate = 300;
@@ -22,31 +21,20 @@ export const metadata: Metadata = {
 };
 
 export default async function OpenSourceProgramsPage() {
-  const currentUser = await getCurrentUser();
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: {
+  const res = await getClusterOpportunitiesData({
+    cacheKey: "open-source-programs:v1",
+    route: "/open-source-programs",
+    buildWhere: (now) => ({
       status: "APPROVED",
-      deadline: { gte: new Date() },
+      deadline: { gte: now },
       OR: [
         { category: "fellowships" },
         { title: { contains: "open source", mode: "insensitive" } },
         { description: { contains: "open source", mode: "insensitive" } },
         { title: { contains: "fellowship", mode: "insensitive" } },
       ],
-    },
-    orderBy: { createdAt: "desc" },
-    take: 12,
+    }),
   });
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   return (
     <OpportunityLandingPage
@@ -54,8 +42,9 @@ export default async function OpenSourceProgramsPage() {
       eyebrow="GLOBAL MENTORSHIP • FUNDED STIPENDS • PRODUCTION CODE"
       description="Contribute to real world software that powers global technology. Browse verified student open-source cohorts, remote fellowships, and funded mentorship programs including Google Summer of Code (GSoC) and LFX Mentorship."
       canonicalUrl="https://www.nimblux.xyz/open-source-programs"
-      opportunities={opportunities}
-      bookmarkedIds={bookmarkedIds}
+      opportunities={res.data ?? []}
+      status={res.status}
+      fetchedAt={res.fetchedAt}
       guideSection={{
         heading: "How to Land a Funded Open Source Mentorship as an Undergraduate",
         subheading: "Open-source fellowships evaluate existing public contributions and your ability to interact respectfully with project maintainers:",

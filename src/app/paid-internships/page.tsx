@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
 export const revalidate = 300;
@@ -22,27 +21,16 @@ export const metadata: Metadata = {
 };
 
 export default async function PaidInternshipsPage() {
-  const currentUser = await getCurrentUser();
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: {
+  const res = await getClusterOpportunitiesData({
+    cacheKey: "paid-internships:v2",
+    route: "/paid-internships",
+    buildWhere: (now) => ({
       category: "internships",
-      isPaid: true,
+      compensationType: "PAID",
       status: "APPROVED",
-      deadline: { gte: new Date() },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 12,
+      deadline: { gte: now },
+    }),
   });
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   return (
     <OpportunityLandingPage
@@ -50,8 +38,9 @@ export default async function PaidInternshipsPage() {
       eyebrow="TRANSPARENT STIPENDS • ZERO SCAMS"
       description="Discover verified engineering, data, design, and product internships with guaranteed monthly stipends. Every opening is screened by our editorial team to ensure fair compensation and real mentorship."
       canonicalUrl="https://www.nimblux.xyz/paid-internships"
-      opportunities={opportunities}
-      bookmarkedIds={bookmarkedIds}
+      opportunities={res.data ?? []}
+      status={res.status}
+      fetchedAt={res.fetchedAt}
       guideSection={{
         heading: "Navigating Paid Internships: What College Students Must Know",
         subheading: "Your skills have real market value. Here is how to evaluate stipend offers and protect yourself from exploitative training programs:",

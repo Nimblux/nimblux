@@ -1,10 +1,11 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
 import OpportunityCard from "@/components/cards/OpportunityCard";
 import HackathonCard from "@/components/cards/HackathonCard";
 import RecommendedOpportunitiesStrip from "@/components/home/RecommendedOpportunitiesStrip";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
+import { getDailyRadarData } from "@/lib/public-discovery";
 import {
   Compass,
   Bell,
@@ -36,73 +37,24 @@ export default async function NimbluxDailyPage({
 }) {
   const now = new Date();
   const archiveDate = searchParams.date ? new Date(searchParams.date) : null;
-  const isValidArchive = archiveDate && !Number.isNaN(archiveDate.getTime());
+  const isValidArchive = Boolean(archiveDate && !Number.isNaN(archiveDate.getTime()));
 
-  const dayStart = isValidArchive
-    ? new Date(archiveDate.getFullYear(), archiveDate.getMonth(), archiveDate.getDate(), 0, 0, 0)
-    : null;
-  const dayEnd = isValidArchive
-    ? new Date(archiveDate.getFullYear(), archiveDate.getMonth(), archiveDate.getDate(), 23, 59, 59)
-    : null;
-
-  const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
-
-  const [
+  const res = await getDailyRadarData(searchParams.date);
+  const {
     closingSoonOpps,
     trendingToday,
     todaysInternshipsAndJobs,
     scholarshipOfDay,
     hackathonOfDay,
     learningResources,
-  ] = await Promise.all([
-    prisma.opportunity.findMany({
-      where: { status: "APPROVED", deadline: { gte: now, lte: threeDaysFromNow } },
-      orderBy: { deadline: "asc" },
-      take: 4,
-    }),
-    prisma.opportunity.findMany({
-      where: {
-        status: "APPROVED",
-        deadline: { gte: now },
-        ...(dayStart && dayEnd ? { createdAt: { gte: dayStart, lte: dayEnd } } : {}),
-      },
-      orderBy: [{ clicksCount: "desc" }, { viewsCount: "desc" }, { createdAt: "desc" }],
-      take: 4,
-    }),
-    prisma.opportunity.findMany({
-      where: {
-        status: "APPROVED",
-        category: { in: ["internships", "jobs"] },
-        deadline: { gte: now },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 4,
-    }),
-    prisma.opportunity.findFirst({
-      where: {
-        status: "APPROVED",
-        category: "scholarships",
-        deadline: { gte: now },
-      },
-      orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-    }),
-    prisma.hackathon.findFirst({
-      where: {
-        status: { in: ["PUBLISHED", "APPROVED"] },
-        endDate: { gte: now },
-      },
-      orderBy: [{ featured: "desc" }, { startDate: "asc" }],
-      include: {
-        _count: { select: { registrations: true, teams: true, submissions: true } },
-      },
-    }),
-    prisma.blogPost.findMany({
-      where: { status: "PUBLISHED" },
-      orderBy: { publishedAt: "desc" },
-      take: 3,
-      select: { id: true, title: true, slug: true, excerpt: true, category: true, readingTimeMin: true },
-    }),
-  ]);
+  } = res.data ?? {
+    closingSoonOpps: [],
+    trendingToday: [],
+    todaysInternshipsAndJobs: [],
+    scholarshipOfDay: null,
+    hackathonOfDay: null,
+    learningResources: [],
+  };
 
   const breadcrumbs = generateBreadcrumbSchema([
     { name: "Home", url: "https://www.nimblux.xyz" },
@@ -187,6 +139,17 @@ export default async function NimbluxDailyPage({
       {/* Personalized Recommendations */}
       <RecommendedOpportunitiesStrip />
 
+      {res.status !== "ok" && (
+        <section className="pt-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+          <DiscoveryStatusBanner
+            status={res.status}
+            fetchedAt={res.fetchedAt}
+            retryHref={searchParams.date ? `/daily?date=${encodeURIComponent(searchParams.date)}` : "/daily"}
+            sectionName="Daily Radar"
+          />
+        </section>
+      )}
+
       {/* Spotlights: Hackathon of the Day + Scholarship of the Day */}
       {(hackathonOfDay || scholarshipOfDay) && (
         <section className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -199,13 +162,13 @@ export default async function NimbluxDailyPage({
               <HackathonCard
                 hackathon={{
                   ...hackathonOfDay,
-                  startDate: hackathonOfDay.startDate.toISOString(),
-                  endDate: hackathonOfDay.endDate.toISOString(),
-                  regEndDate: hackathonOfDay.regEndDate.toISOString(),
-                  submissionDeadline: hackathonOfDay.submissionDeadline.toISOString(),
-                  registrationCount: hackathonOfDay._count.registrations,
-                  teamCount: hackathonOfDay._count.teams,
-                  submissionCount: hackathonOfDay._count.submissions,
+                  startDate: String(hackathonOfDay.startDate),
+                  endDate: String(hackathonOfDay.endDate),
+                  regEndDate: String(hackathonOfDay.regEndDate),
+                  submissionDeadline: String(hackathonOfDay.submissionDeadline),
+                  registrationCount: hackathonOfDay._count?.registrations ?? 0,
+                  teamCount: hackathonOfDay._count?.teams ?? 0,
+                  submissionCount: hackathonOfDay._count?.submissions ?? 0,
                 } as any}
               />
             </div>

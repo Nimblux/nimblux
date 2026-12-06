@@ -1,14 +1,15 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
+import { getBlogIndexPublicData } from "@/lib/public-discovery";
 import { BookOpen, Calendar, Clock, ChevronRight, User, Sparkles, Tag } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { generateBreadcrumbSchema } from "@/lib/structured-data";
 
 export const revalidate = 300;
 
-export const metadata: Metadata = {
+const baseBlogMetadata: Metadata = {
   title: "NIMBLUX Blog — Career Insights, Hackathons & Student Guides",
   description:
     "In-depth guides, opportunity roundups, technical interview blueprints, and hackathon tutorials for engineering students and collegiate builders.",
@@ -28,30 +29,18 @@ interface BlogPageProps {
   searchParams: { category?: string; q?: string };
 }
 
+export function generateMetadata({ searchParams }: BlogPageProps): Metadata {
+  const hasFilters = Boolean((searchParams.category && searchParams.category !== "all") || searchParams.q);
+  return {
+    ...baseBlogMetadata,
+    ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
+  };
+}
+
 export default async function BlogIndexPage({ searchParams }: BlogPageProps) {
   const { category, q } = searchParams;
-
-  const where: any = {
-    status: "PUBLISHED",
-  };
-
-  if (category && category !== "all") {
-    where.category = category.toLowerCase();
-  }
-
-  if (q && q.trim()) {
-    const term = q.trim().toLowerCase();
-    where.OR = [
-      { title: { contains: term, mode: "insensitive" } },
-      { excerpt: { contains: term, mode: "insensitive" } },
-      { tags: { contains: term, mode: "insensitive" } },
-    ];
-  }
-
-  const posts = await prisma.blogPost.findMany({
-    where,
-    orderBy: { publishedAt: "desc" },
-  });
+  const res = await getBlogIndexPublicData(category, q);
+  const posts = res.data ?? [];
 
   const categories = [
     { label: "All Insights", slug: "all" },
@@ -112,7 +101,22 @@ export default async function BlogIndexPage({ searchParams }: BlogPageProps) {
 
       {/* Posts Grid */}
       <section className="py-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        {posts.length === 0 ? (
+        {res.status === "stale_fallback" && (
+          <DiscoveryStatusBanner
+            status="stale_fallback"
+            fetchedAt={res.fetchedAt}
+            retryHref="/blog"
+            sectionName="articles"
+          />
+        )}
+
+        {res.status === "unavailable" ? (
+          <DiscoveryStatusBanner
+            status="unavailable"
+            retryHref="/blog"
+            sectionName="articles"
+          />
+        ) : posts.length === 0 ? (
           <div className="p-12 rounded-[20px] bg-[#111615] border border-white/[0.08] text-center space-y-3">
             <BookOpen className="w-8 h-8 text-[#D8B77A] mx-auto" />
             <h3 className="text-base font-semibold text-[#F5F1E8]">Articles Coming Soon</h3>

@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
 export const revalidate = 300;
@@ -22,13 +21,13 @@ export const metadata: Metadata = {
 };
 
 export default async function AiMlInternshipsPage() {
-  const currentUser = await getCurrentUser();
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: {
+  const res = await getClusterOpportunitiesData({
+    cacheKey: "ai-ml-internships:v1",
+    route: "/ai-ml-internships",
+    buildWhere: (now) => ({
       category: "internships",
       status: "APPROVED",
-      deadline: { gte: new Date() },
+      deadline: { gte: now },
       OR: [
         { title: { contains: "AI", mode: "insensitive" } },
         { title: { contains: "machine learning", mode: "insensitive" } },
@@ -37,19 +36,8 @@ export default async function AiMlInternshipsPage() {
         { title: { contains: "computer vision", mode: "insensitive" } },
         { description: { contains: "machine learning", mode: "insensitive" } },
       ],
-    },
-    orderBy: { createdAt: "desc" },
-    take: 12,
+    }),
   });
-
-  let bookmarkedIds = new Set<string>();
-  if (currentUser) {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: currentUser.id },
-      select: { opportunityId: true },
-    });
-    bookmarkedIds = new Set(bookmarks.map((b) => b.opportunityId));
-  }
 
   return (
     <OpportunityLandingPage
@@ -57,8 +45,9 @@ export default async function AiMlInternshipsPage() {
       eyebrow="GENAI • LLMS • PYTORCH • DATA SCIENCE"
       description="Connect with AI research labs, autonomous systems teams, and machine learning startups. Build LLM fine-tuning pipelines, RAG systems, computer vision models, and data pipelines with mentorship."
       canonicalUrl="https://www.nimblux.xyz/ai-ml-internships"
-      opportunities={opportunities}
-      bookmarkedIds={bookmarkedIds}
+      opportunities={res.data ?? []}
+      status={res.status}
+      fetchedAt={res.fetchedAt}
       guideSection={{
         heading: "Breaking Into AI & Machine Learning as an Undergraduate",
         subheading: "Recruiters receive thousands of generic certificates. Here is what actually distinguishes a high-caliber student ML applicant:",

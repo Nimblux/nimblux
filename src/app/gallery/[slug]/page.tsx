@@ -1,8 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
 import AlbumDetailClient from "@/features/gallery/AlbumDetailClient";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
+import { getPublicGalleryAlbumBySlug } from "@/lib/public-discovery";
 import { generateGalleryAlbumSchema } from "@/lib/structured-data";
 
 export const revalidate = 120;
@@ -12,15 +13,13 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const album = await prisma.galleryAlbum.findFirst({
-    where: {
-      OR: [{ slug: params.slug }, { id: params.slug }],
-      isPublished: true,
-      isArchived: false,
-    },
-  });
+  const res = await getPublicGalleryAlbumBySlug(params.slug);
+  const album = res.data;
 
   if (!album) {
+    if (res.status === "unavailable") {
+      return { title: "Album Temporarily Unavailable" };
+    }
     return { title: "Album Not Found", robots: { index: false, follow: false } };
   }
 
@@ -39,18 +38,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function GalleryAlbumPage({ params }: PageProps) {
-  const album = await prisma.galleryAlbum.findFirst({
-    where: {
-      OR: [{ slug: params.slug }, { id: params.slug }],
-      isPublished: true,
-      isArchived: false,
-    },
-    include: {
-      hackathon: { select: { title: true, slug: true } },
-      photos: { orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }] },
-    },
-  });
+  const res = await getPublicGalleryAlbumBySlug(params.slug);
 
+  if (res.status === "unavailable" && !res.data) {
+    return (
+      <div className="min-h-screen py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+        <DiscoveryStatusBanner
+          status="unavailable"
+          retryHref={`/gallery/${encodeURIComponent(params.slug)}`}
+          sectionName="gallery album"
+        />
+      </div>
+    );
+  }
+
+  const album = res.data;
   if (!album) {
     notFound();
   }
@@ -66,7 +68,17 @@ export default async function GalleryAlbumPage({ params }: PageProps) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }}
         />
       ))}
-      <AlbumDetailClient album={JSON.parse(JSON.stringify(album))} />
+      {res.status === "stale_fallback" && (
+        <div className="pt-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+          <DiscoveryStatusBanner
+            status="stale_fallback"
+            fetchedAt={res.fetchedAt}
+            retryHref={`/gallery/${encodeURIComponent(params.slug)}`}
+            sectionName="gallery album"
+          />
+        </div>
+      )}
+      <AlbumDetailClient album={album} />
     </>
   );
 }

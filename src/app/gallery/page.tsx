@@ -1,7 +1,8 @@
 import React from "react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
 import GalleryClient from "@/features/gallery/GalleryClient";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
+import { getGalleryIndexPublicData } from "@/lib/public-discovery";
 
 export const revalidate = 120;
 
@@ -15,53 +16,38 @@ export const metadata: Metadata = {
 };
 
 export default async function GalleryPage() {
-  const pageSize = 12;
-  const wherePublished = { isPublished: true, isArchived: false };
+  const res = await getGalleryIndexPublicData();
 
-  const [albums, totalCount, recentPhotos] = await Promise.all([
-    prisma.galleryAlbum.findMany({
-      where: wherePublished,
-      orderBy: [{ isFeatured: "desc" }, { eventDate: "desc" }, { createdAt: "desc" }],
-      take: pageSize,
-      include: {
-        _count: { select: { photos: true } },
-        photos: {
-          orderBy: { displayOrder: "asc" },
-          take: 1,
-          select: { thumbnailUrl: true },
-        },
-      },
-    }),
-    prisma.galleryAlbum.count({ where: wherePublished }),
-    prisma.galleryPhoto.findMany({
-      where: { album: wherePublished },
-      orderBy: { createdAt: "desc" },
-      take: 12,
-      include: {
-        album: { select: { title: true, slug: true } },
-      },
-    }),
-  ]);
-
-  const formattedAlbums = albums.map((a) => ({
-    id: a.id,
-    title: a.title,
-    slug: a.slug,
-    description: a.description,
-    category: a.category,
-    eventDate: a.eventDate ? a.eventDate.toISOString() : null,
-    location: a.location,
-    coverImage: a.coverImage || a.photos[0]?.thumbnailUrl || null,
-    isFeatured: a.isFeatured,
-    photoCount: a._count.photos,
-  }));
+  if (res.status === "unavailable" || !res.data) {
+    return (
+      <div className="min-h-screen py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+        <DiscoveryStatusBanner
+          status="unavailable"
+          retryHref="/gallery"
+          sectionName="gallery albums"
+        />
+      </div>
+    );
+  }
 
   return (
-    <GalleryClient
-      initialAlbums={formattedAlbums}
-      initialRecentPhotos={recentPhotos as any}
-      initialTotalPages={Math.max(1, Math.ceil(totalCount / pageSize))}
-      initialTotalCount={totalCount}
-    />
+    <>
+      {res.status === "stale_fallback" && (
+        <div className="pt-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+          <DiscoveryStatusBanner
+            status="stale_fallback"
+            fetchedAt={res.fetchedAt}
+            retryHref="/gallery"
+            sectionName="gallery albums"
+          />
+        </div>
+      )}
+      <GalleryClient
+        initialAlbums={res.data.albums}
+        initialRecentPhotos={res.data.recentPhotos as any}
+        initialTotalPages={res.data.totalPages}
+        initialTotalCount={res.data.totalCount}
+      />
+    </>
   );
 }

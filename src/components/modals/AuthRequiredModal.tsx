@@ -84,6 +84,9 @@ export default function AuthRequiredModal({
         return;
       }
 
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("nimblux:auth-changed"));
+      }
       onAuthenticated(data.user);
       onClose();
     } catch (err: any) {
@@ -123,6 +126,9 @@ export default function AuthRequiredModal({
         return;
       }
 
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("nimblux:auth-changed"));
+      }
       onAuthenticated(data.user);
       onClose();
     } catch (err: any) {
@@ -175,6 +181,9 @@ export default function AuthRequiredModal({
             name={pendingVerificationName}
             onSuccess={(verifiedUser) => {
               setPendingVerificationEmail(null);
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event("nimblux:auth-changed"));
+              }
               onAuthenticated(verifiedUser);
               onClose();
             }}

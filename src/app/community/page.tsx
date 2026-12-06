@@ -1,8 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
-import { Users, Trophy, GraduationCap, Award, ArrowRight, ExternalLink, Code } from "lucide-react";
+import { getCommunityPublicData } from "@/lib/public-discovery";
+import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
+import { Users, Trophy, GraduationCap, ArrowRight, ExternalLink } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/constants";
 
 export const revalidate = 300;
@@ -15,29 +16,20 @@ export const metadata: Metadata = {
 };
 
 export default async function CommunityPage() {
-  const [recentWinners, collegesRaw, totalBuilders, totalCerts] = await Promise.all([
-    prisma.hackathonWinner.findMany({
-      orderBy: { announcedAt: "desc" },
-      take: 6,
-      include: {
-        hackathon: { select: { title: true, slug: true } },
-        team: { select: { name: true } },
-        submission: { select: { title: true, tagline: true } },
-      },
-    }),
-    prisma.user.groupBy({
-      by: ["college"],
-      where: { college: { not: null } },
-      _count: { id: true },
-      orderBy: { _count: { id: "desc" } },
-      take: 8,
-    }),
-    prisma.user.count({ where: { status: "ACTIVE" } }),
-    prisma.issuedCertificate.count({ where: { verificationStatus: "VALID" } }),
-  ]);
+  const res = await getCommunityPublicData();
+  const recentWinners = res.data?.recentWinners ?? [];
+  const collegesRaw = res.data?.collegesRaw ?? [];
+  const totalBuilders = res.data?.totalBuilders ?? 0;
+  const totalCerts = res.data?.totalCerts ?? 0;
 
   return (
     <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-12">
+      <DiscoveryStatusBanner
+        status={res.status}
+        fetchedAt={res.fetchedAt}
+        sectionName="community statistics and campus records"
+        retryHref="/community"
+      />
       <div className="rounded-[20px] bg-[#111615] border border-white/[0.08] p-8 sm:p-10 space-y-4">
         <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-[6px] bg-[#D8B77A]/10 border border-[#D8B77A]/25 text-[#D8B77A] text-[11px] font-mono uppercase font-semibold">
           <Users className="w-3.5 h-3.5" />
@@ -79,6 +71,7 @@ export default async function CommunityPage() {
       </div>
 
       {/* Real Community Stats */}
+      {res.status !== "unavailable" && (
       <div className="grid grid-cols-2 md:grid-cols-3 gap-5">
         <div className="p-6 rounded-2xl bg-[#111615] border border-white/[0.08]">
           <div className="text-3xl font-bold text-[#F5F1E8]">{totalBuilders.toLocaleString()}</div>
@@ -93,6 +86,7 @@ export default async function CommunityPage() {
           <div className="text-xs text-[#A9AAA5] font-mono mt-1">Verified Credentials Issued</div>
         </div>
       </div>
+      )}
 
       {/* Campus Connect */}
       {collegesRaw.length > 0 && (

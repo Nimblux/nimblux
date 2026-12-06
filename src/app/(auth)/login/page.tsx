@@ -53,6 +53,9 @@ function LoginForm() {
         return;
       }
 
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("nimblux:auth-changed"));
+      }
       if (data.user?.role === "ADMIN" && redirect === "/dashboard") {
         router.push("/admin");
       } else {
@@ -67,6 +70,9 @@ function LoginForm() {
   };
 
   const handleVerificationSuccess = (user: any) => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("nimblux:auth-changed"));
+    }
     if (user?.role === "ADMIN" && redirect === "/dashboard") {
       router.push("/admin");
     } else {
@@ -87,9 +93,9 @@ function LoginForm() {
                 <Sparkles className="w-3 h-3" />
                 <span>Member Portal</span>
               </div>
-              <h2 className="text-2xl font-[700] text-[#F5F1E8] leading-snug tracking-tight">
+              <h1 className="text-2xl font-[700] text-[#F5F1E8] leading-snug tracking-tight">
                 Opportunities that shape your future.
-              </h2>
+              </h1>
               <p className="text-xs text-[#A9AAA5] leading-relaxed">
                 Sign in to manage applications, event registrations, and access your verified certificates.
               </p>
@@ -122,9 +128,9 @@ function LoginForm() {
           ) : (
             <>
               <div className="mb-6">
-                <h3 className="font-bold text-xl text-[#F5F1E8] tracking-tight">
+                <h2 className="font-bold text-xl text-[#F5F1E8] tracking-tight">
                   Welcome back
-                </h3>
+                </h2>
                 <p className="text-xs text-[#A9AAA5] mt-1">
                   Enter your credentials to access your account.
                 </p>
