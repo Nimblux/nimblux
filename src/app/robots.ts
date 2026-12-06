@@ -11,7 +11,12 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           "/admin/",
           "/api/",
+          "/ai/",
           "/dashboard/",
+          "/login",
+          "/register",
+          "/forgot-password",
+          "/reset-password",
           "/organizer/opportunities",
           "/organizer/applications",
           "/organizer/registrations",

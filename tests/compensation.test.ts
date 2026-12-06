@@ -54,4 +54,74 @@ describe("Compensation & Registration Fee Separation", () => {
       inferFeeType({ registrationFee: null, isPaid: false })
     ).toBe("NOT_DISCLOSED");
   });
+
+  it("never classifies 'Not-Disclosed' or 'Not Discloser' as PAID even if DB stored PAID", () => {
+    const recro = deriveFinancialDisplay({
+      category: "jobs",
+      salary: "Not-Disclosed",
+      compensationType: "PAID",
+      registrationFee: "Free",
+      isPaid: true,
+    });
+    expect(recro.compensationType).toBe("NOT_DISCLOSED");
+    expect(recro.compensationLabel).toBe("Compensation not disclosed");
+
+    const ibm = deriveFinancialDisplay({
+      category: "jobs",
+      salary: "Not Discloser",
+      compensationType: "PAID",
+      registrationFee: "Free",
+      isPaid: true,
+    });
+    expect(ibm.compensationType).toBe("NOT_DISCLOSED");
+  });
+
+  it("supports consolidated, performance-based, fixed+HRA, and amount-not-stated pay kinds", () => {
+    const iitIndore = deriveFinancialDisplay({
+      category: "jobs",
+      stipend: "₹37,000 / month + 20% HRA",
+      registrationFee: "Free",
+    });
+    expect(iitIndore.compensationType).toBe("PAID");
+    expect(iitIndore.payKind).toBe("FIXED");
+    expect(iitIndore.compensationCurrency).toBe("INR");
+    expect(iitIndore.compensationCadence).toBe("month");
+
+    const consolidated = deriveFinancialDisplay({
+      category: "internships",
+      stipend: "₹20,000 consolidated (see notice)",
+    });
+    expect(consolidated.payKind).toBe("CONSOLIDATED");
+    expect(consolidated.compensationCadence).toBe("consolidated");
+
+    const perf = deriveFinancialDisplay({
+      category: "internships",
+      stipend: "Performance-based incentive",
+    });
+    expect(perf.payKind).toBe("PERFORMANCE_BASED");
+
+    const cmi = deriveFinancialDisplay({
+      category: "internships",
+      stipend: "Fellowship provided; amount not stated",
+    });
+    expect(cmi.payKind).toBe("PAID_AMOUNT_NOT_DISCLOSED");
+  });
+
+  it("formats bare numeric course price with currency and flags incomplete paid courses", () => {
+    const course = deriveFinancialDisplay({
+      category: "courses",
+      price: "199",
+      currency: "INR",
+      registrationFee: "Free",
+      feeType: "FREE",
+      isPaid: true,
+      curriculum: null,
+      description: "Short course note",
+      organization: "CareerLense",
+    });
+    expect(course.feeType).toBe("PAID");
+    expect(course.feeAmount).toBe("₹199");
+    expect(course.feeLabel).toBe("Fee: ₹199");
+    expect(course.isCourseCompleteForFeature).toBe(false);
+  });
 });

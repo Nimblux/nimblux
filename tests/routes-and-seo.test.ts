@@ -10,13 +10,17 @@ import { buildPlaceholderValues } from "@/lib/certificates/service";
 import { BUILT_IN_TEMPLATES, CERTIFICATE_CATEGORIES, CERTIFICATE_PLACEHOLDERS } from "@/lib/certificates/constants";
 
 describe("SEO & Structured Data", () => {
-  it("disallows private dashboards and admin routes while allowing gallery and verification in robots.ts", () => {
+  it("disallows private dashboards, /ai, auth pages, and admin routes while allowing gallery and verification in robots.ts", () => {
     const config = robots();
     const rules = Array.isArray(config.rules) ? config.rules[0] : config.rules;
     expect(rules.allow).toContain("/gallery");
     expect(rules.allow).toContain("/certificates");
+    expect(rules.allow).toContain("/certificates/verify");
     expect(rules.disallow).toContain("/admin/");
     expect(rules.disallow).toContain("/api/");
+    expect(rules.disallow).toContain("/ai/");
+    expect(rules.disallow).toContain("/login");
+    expect(rules.disallow).toContain("/register");
     expect(rules.disallow).toContain("/dashboard/");
     expect(config.sitemap).toBe("https://www.nimblux.xyz/sitemap.xml");
   });
@@ -67,6 +71,40 @@ describe("SEO & Structured Data", () => {
     const job = schemas.find((item) => item["@type"] === "JobPosting");
     expect(job).toBeDefined();
     expect((job as { employmentType: string }).employmentType).toBe("INTERN");
+  });
+
+  it("matches JSON-LD Course offers and JobPosting baseSalary strictly to visible pay/fee truth", () => {
+    const paidCourseSchemas = generateOpportunitySchema({
+      title: "Resume Review Course",
+      slug: "course",
+      category: "courses",
+      description: "Workshop description",
+      organization: "CareerLense",
+      price: "199",
+      currency: "INR",
+      registrationFee: "Free",
+      isPaid: true,
+      deadline: "2026-12-12T00:00:00.000Z",
+      createdAt: "2026-12-01T00:00:00.000Z",
+    });
+    const course = paidCourseSchemas.find((item) => item["@type"] === "Course") as any;
+    expect(course?.offers?.category).toBe("Paid");
+    expect(course?.offers?.price).toBe("199");
+
+    const undisclosedJobSchemas = generateOpportunitySchema({
+      title: "Data Scientist",
+      slug: "ds-recro",
+      category: "jobs",
+      description: "ML role",
+      organization: "Recro",
+      salary: "Not-Disclosed",
+      mode: "HYBRID",
+      location: "Bengaluru",
+      deadline: "2026-12-11T00:00:00.000Z",
+      createdAt: "2026-12-01T00:00:00.000Z",
+    });
+    const undisclosedJob = undisclosedJobSchemas.find((item) => item["@type"] === "JobPosting") as any;
+    expect(undisclosedJob?.baseSalary).toBeUndefined();
   });
 });
 

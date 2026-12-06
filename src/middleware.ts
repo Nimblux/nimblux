@@ -20,6 +20,12 @@ function isNoIndexPath(pathname: string): boolean {
     pathname.startsWith("/api") ||
     pathname.startsWith("/saved") ||
     pathname.startsWith("/profile") ||
+    pathname.startsWith("/applications") ||
+    pathname.startsWith("/ai") && pathname !== "/ai-quiz" ||
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
     pathname === "/organizer"
   ) {
     return true;

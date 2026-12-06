@@ -3,6 +3,8 @@
  * Strictly adhering to Schema.org and Google Search Rich Results guidelines.
  */
 
+import { deriveFinancialDisplay } from "@/lib/compensation";
+
 export interface BreadcrumbItem {
   name: string;
   url: string;
@@ -113,16 +115,22 @@ export function generateOpportunitySchema(opp: any) {
       };
     }
 
-    if (opp.stipend && /\d/.test(opp.stipend)) {
-      jobPosting.baseSalary = {
-        "@type": "MonetaryAmount",
-        currency: "INR",
-        value: {
-          "@type": "QuantitativeValue",
-          value: opp.stipend,
-          unitText: "MONTH",
-        },
-      };
+    const financial = deriveFinancialDisplay(opp);
+    if (financial.compensationType === "PAID") {
+      const rawPay = opp.stipend || opp.salary || "";
+      const nums = rawPay.replace(/,/g, "").match(/\d+(?:\.\d+)?/g);
+      const minVal = typeof opp.minCompensation === "number" && opp.minCompensation > 0 ? opp.minCompensation : nums ? Number(nums[0]) : null;
+      if (minVal && Number.isFinite(minVal) && minVal > 0 && !/lpa/i.test(rawPay)) {
+        jobPosting.baseSalary = {
+          "@type": "MonetaryAmount",
+          currency: financial.compensationCurrency || "INR",
+          value: {
+            "@type": "QuantitativeValue",
+            value: minVal,
+            unitText: (financial.compensationCadence || "MONTH").toUpperCase(),
+          },
+        };
+      }
     }
 
     return [breadcrumbs, jobPosting];
@@ -163,23 +171,30 @@ export function generateOpportunitySchema(opp: any) {
         name: opp.organization,
         logo: opp.logo || undefined,
       },
-      offers: {
+      url: canonicalUrl,
+    };
+
+    const eventFinancial = deriveFinancialDisplay(opp);
+    if (eventFinancial.feeType !== "NOT_DISCLOSED") {
+      const feeNum = eventFinancial.feeAmount?.replace(/,/g, "").match(/\d+(?:\.\d+)?/);
+      eventSchema.offers = {
         "@type": "Offer",
-        price: opp.isPaid ? opp.registrationFee || "0" : "0",
-        priceCurrency: "INR",
+        price: eventFinancial.feeType === "FREE" ? "0" : feeNum ? feeNum[0] : undefined,
+        priceCurrency: opp.currency || "INR",
         availability: isExpired ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
         url: opp.applicationUrl || canonicalUrl,
         validThrough: new Date(opp.deadline).toISOString(),
-      },
-      url: canonicalUrl,
-    };
+      };
+    }
 
     return [breadcrumbs, eventSchema];
   }
 
   // Course / Certification listing
   if (categoryLower === "courses") {
-    const courseSchema = {
+    const courseFinancial = deriveFinancialDisplay(opp);
+    const feeNum = (opp.price || opp.registrationFee || "").replace(/,/g, "").match(/\d+(?:\.\d+)?/);
+    const courseSchema: Record<string, any> = {
       "@context": "https://schema.org",
       "@type": "Course",
       name: opp.title,
@@ -189,14 +204,17 @@ export function generateOpportunitySchema(opp: any) {
         name: opp.organization,
         logo: opp.logo || undefined,
       },
-      offers: {
-        "@type": "Offer",
-        price: opp.isPaid ? opp.registrationFee || "0" : "0",
-        priceCurrency: "INR",
-        category: "Free",
-      },
       url: canonicalUrl,
     };
+
+    if (courseFinancial.feeType !== "NOT_DISCLOSED") {
+      courseSchema.offers = {
+        "@type": "Offer",
+        price: courseFinancial.feeType === "FREE" ? "0" : feeNum ? feeNum[0] : undefined,
+        priceCurrency: opp.currency || "INR",
+        category: courseFinancial.feeType === "FREE" ? "Free" : "Paid",
+      };
+    }
 
     return [breadcrumbs, courseSchema];
   }
