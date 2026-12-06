@@ -11,12 +11,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Missing token or email" }, { status: 400 });
     }
 
+    const orClauses: Array<{ token?: string; email?: string }> = [];
+    if (token && token.trim()) orClauses.push({ token: token.trim() });
+    if (email && email.trim()) orClauses.push({ email: email.toLowerCase().trim() });
+
+    if (orClauses.length === 0) {
+      return NextResponse.json({ error: "Missing token or email" }, { status: 400 });
+    }
+
     const subscriber = await prisma.newsletterSubscriber.findFirst({
       where: {
-        OR: [
-          token ? { token } : {},
-          email ? { email: email.toLowerCase().trim() } : {},
-        ],
+        OR: orClauses,
       },
     });
 

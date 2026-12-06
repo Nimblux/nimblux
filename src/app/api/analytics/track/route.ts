@@ -10,6 +10,8 @@ const ALLOWED_EVENTS = new Set([
   "FILTER",
   "APPLY_CLICK",
   "SAVE_OPPORTUNITY",
+  "CALENDAR_SAVE",
+  "RETURNING_VISIT",
   "SIGNUP",
   "GALLERY_VIEW",
   "CERT_VERIFY",
@@ -34,6 +36,15 @@ export async function POST(req: NextRequest) {
 
     const user = await getCurrentUser().catch(() => null);
 
+    const cleanMetadata =
+      body.metadata && typeof body.metadata === "object"
+        ? Object.fromEntries(
+            Object.entries(body.metadata).filter(
+              ([k]) => !/resume|cv|text|email|phone|mobile|password|token|secret|address/i.test(k)
+            )
+          )
+        : null;
+
     await prisma.analyticsEvent.create({
       data: {
         eventType,
@@ -43,7 +54,7 @@ export async function POST(req: NextRequest) {
         utmSource: typeof body.utmSource === "string" ? body.utmSource.slice(0, 100) : null,
         utmMedium: typeof body.utmMedium === "string" ? body.utmMedium.slice(0, 100) : null,
         utmCampaign: typeof body.utmCampaign === "string" ? body.utmCampaign.slice(0, 100) : null,
-        metadata: body.metadata ? JSON.stringify(body.metadata).slice(0, 1000) : null,
+        metadata: cleanMetadata ? JSON.stringify(cleanMetadata).slice(0, 1000) : null,
       },
     });
 

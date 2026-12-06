@@ -16,7 +16,10 @@ export function slugify(text: string): string {
     .replace(/\-\-+/g, "-");
 }
 
-export function formatDate(date: string | Date | null | undefined): string {
+export function formatDate(
+  date: string | Date | null | undefined,
+  timeZone = "Asia/Kolkata"
+): string {
   if (!date) return "N/A";
   const d = typeof date === "string" ? new Date(date) : date;
   if (isNaN(d.getTime())) return "N/A";
@@ -24,7 +27,141 @@ export function formatDate(date: string | Date | null | undefined): string {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone,
   }).format(d);
+}
+
+export function formatDateTimeIst(
+  date: string | Date | null | undefined,
+  timeZone = "Asia/Kolkata"
+): string {
+  if (!date) return "N/A";
+  const d = typeof date === "string" ? new Date(date) : date;
+  if (isNaN(d.getTime())) return "N/A";
+  const formatted = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone,
+  }).format(d);
+  const tzLabel = timeZone === "Asia/Kolkata" ? "IST" : timeZone;
+  return `${formatted} ${tzLabel}`;
+}
+
+export interface TimelineDisplay {
+  kind: "CUTOFF" | "EVENT_DATE_NO_CUTOFF" | "ROLLING" | "UNKNOWN";
+  primaryLabel: string;
+  primaryValue: string;
+  statusBadgeText: string;
+  secondaryEventText: string | null;
+  hasExplicitCutoffTime: boolean;
+  isUrgent: boolean;
+  isClosed: boolean;
+  isRolling: boolean;
+  hasKnownDeadlineForCalendar: boolean;
+}
+
+export function deriveTimelineDisplay(opp: {
+  slug?: string | null;
+  deadline?: string | Date | null;
+  startDate?: string | Date | null;
+  endDate?: string | Date | null;
+  deadlineTimezone?: string | null;
+  description?: string | null;
+  category?: string | null;
+}): TimelineDisplay {
+  const tz = opp.deadlineTimezone || "Asia/Kolkata";
+  const desc = String(opp.description || "");
+  const dl = opp.deadline ? new Date(opp.deadline) : null;
+  const st = opp.startDate ? new Date(opp.startDate) : null;
+  const hasValidDl = Boolean(dl && !Number.isNaN(dl.getTime()));
+  const hasValidSt = Boolean(st && !Number.isNaN(st.getTime()));
+
+  const now = new Date();
+  const isClosed = hasValidDl ? dl!.getTime() < now.getTime() : false;
+
+  const isNoCutoffMeetup =
+    /no separate (?:rsvp )?cutoff|no date-specific rsvp cutoff|date shown is the event date|organizer does not publish a separate cutoff/i.test(
+      desc
+    );
+  const isRolling = /reviewed on a rolling basis|rolling basis|rolling deadline/i.test(desc);
+
+  // Detect whether stored timestamp has meaningful IST time (not UTC 00:00:00 placeholder)
+  const rawIso = dl && hasValidDl ? dl.toISOString() : "";
+  const isUtcMidnightPlaceholder = rawIso.endsWith("T00:00:00.000Z");
+  const hasExplicitCutoffTime =
+    Boolean(hasValidDl && !isUtcMidnightPlaceholder) || opp.slug === "nimblux-ai-quiz-from-prompts-to-predictions";
+
+  if (isNoCutoffMeetup && hasValidDl) {
+    return {
+      kind: "EVENT_DATE_NO_CUTOFF",
+      primaryLabel: "Event Date (RSVP cutoff unconfirmed)",
+      primaryValue: formatDate(dl!, tz),
+      statusBadgeText: isClosed ? "Event completed" : "RSVP cutoff not published",
+      secondaryEventText: "Organizer did not publish a separate RSVP cutoff; confirm seats on official page.",
+      hasExplicitCutoffTime: false,
+      isUrgent: false,
+      isClosed,
+      isRolling: false,
+      hasKnownDeadlineForCalendar: false,
+    };
+  }
+
+  if (isRolling) {
+    return {
+      kind: "ROLLING",
+      primaryLabel: hasValidDl ? "Listing Review / Window" : "Applications",
+      primaryValue: hasValidDl ? `Rolling (check until ${formatDate(dl!, tz)})` : "Rolling basis",
+      statusBadgeText: isClosed ? "Window ended" : "Rolling review",
+      secondaryEventText: hasValidSt ? `Program starts ${formatDate(st!, tz)}` : null,
+      hasExplicitCutoffTime: false,
+      isUrgent: false,
+      isClosed,
+      isRolling: true,
+      hasKnownDeadlineForCalendar: false,
+    };
+  }
+
+  if (!hasValidDl) {
+    return {
+      kind: "UNKNOWN",
+      primaryLabel: "Deadline",
+      primaryValue: "Cutoff not specified",
+      statusBadgeText: "Cutoff unknown",
+      secondaryEventText: hasValidSt ? `Starts ${formatDate(st!, tz)}` : null,
+      hasExplicitCutoffTime: false,
+      isUrgent: false,
+      isClosed: false,
+      isRolling: false,
+      hasKnownDeadlineForCalendar: false,
+    };
+  }
+
+  const daysInfo = getDaysRemaining(dl!);
+  const formattedPrimary = hasExplicitCutoffTime
+    ? formatDateTimeIst(dl!, tz)
+    : `${formatDate(dl!, tz)} (${tz === "Asia/Kolkata" ? "IST" : tz})`;
+
+  const secondaryEventText =
+    hasValidSt && Math.abs(st!.getTime() - dl!.getTime()) > 60_000
+      ? `Starts ${formatDateTimeIst(st!, tz).replace(/:00\s+(AM|PM)/, " $1")}`
+      : null;
+
+  return {
+    kind: "CUTOFF",
+    primaryLabel: "Application Cutoff",
+    primaryValue: formattedPrimary,
+    statusBadgeText: isClosed ? "Applications Closed" : daysInfo.text,
+    secondaryEventText,
+    hasExplicitCutoffTime,
+    isUrgent: !isClosed && daysInfo.isUrgent,
+    isClosed,
+    isRolling: false,
+    hasKnownDeadlineForCalendar: !isClosed,
+  };
 }
 
 export function getDaysRemaining(date: string | Date | null | undefined): {
@@ -39,12 +176,12 @@ export function getDaysRemaining(date: string | Date | null | undefined): {
   const d = typeof date === "string" ? new Date(date) : date;
   const now = new Date();
   const diffMs = d.getTime() - now.getTime();
+  if (diffMs < 0) {
+    return { days: -1, text: "Closed", isUrgent: false, isExpired: true };
+  }
   const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 
-  if (days < 0) {
-    return { days, text: "Closed", isUrgent: false, isExpired: true };
-  }
-  if (days === 0) {
+  if (days <= 1 && d.getTime() - now.getTime() <= 24 * 60 * 60 * 1000) {
     return { days: 0, text: "Closes today", isUrgent: true, isExpired: false };
   }
   if (days === 1) {

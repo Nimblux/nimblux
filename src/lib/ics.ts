@@ -76,3 +76,38 @@ export function buildGoogleCalendarUrl(ev: CalendarEventInput): string {
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
+
+export function buildDeadlineCalendarEvent(opp: {
+  id: string;
+  slug: string;
+  title: string;
+  organization: string;
+  location?: string | null;
+  deadline: string | Date;
+  hasExplicitCutoffTime?: boolean;
+}): CalendarEventInput | null {
+  const dl = new Date(opp.deadline);
+  if (Number.isNaN(dl.getTime())) return null;
+
+  let startDate: Date;
+  let endDate: Date;
+  if (opp.hasExplicitCutoffTime === false || dl.toISOString().endsWith("T00:00:00.000Z")) {
+    // Anchor date-only notices at 09:00–09:30 AM IST (+05:30)
+    const istDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(dl);
+    startDate = new Date(`${istDate}T09:00:00+05:30`);
+    endDate = new Date(`${istDate}T09:30:00+05:30`);
+  } else {
+    endDate = dl;
+    startDate = new Date(dl.getTime() - 30 * 60 * 1000);
+  }
+
+  return {
+    id: `cutoff-${opp.id}`,
+    title: `Deadline: ${opp.title} (${opp.organization})`,
+    description: `Application / registration cutoff tracked on NIMBLUX. Confirm final terms on the official portal before submission.`,
+    location: opp.location || "Online / NIMBLUX",
+    startDate,
+    endDate,
+    url: `https://www.nimblux.xyz/opportunity/${opp.slug}`,
+  };
+}

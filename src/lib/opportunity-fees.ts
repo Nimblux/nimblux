@@ -10,7 +10,7 @@ export function registrationFeeInput(value: unknown, legacyPaid = false) {
   if (FREE.test(fee)) return { registrationFee: "Free entry", isPaid: false };
   return { registrationFee: fee, isPaid: legacyPaid || PAID.test(fee) };
 }
-export function registrationFeeDisplay(o: { registrationFee?: string | null; price?: string | null; isPaid?: boolean; isExternal?: boolean }) {
+export function registrationFeeDisplay(o: { registrationFee?: string | null; price?: string | null; currency?: string | null; isPaid?: boolean; isExternal?: boolean }) {
   const fee = o.registrationFee?.trim();
   const price = o.price?.trim();
   const raw = price && !UNKNOWN.test(price) ? price : fee;
@@ -20,6 +20,11 @@ export function registrationFeeDisplay(o: { registrationFee?: string | null; pri
     // The legacy external import default was "Free", even if no fee was collected.
     if (o.isExternal && !price && raw.toLowerCase() === "free") return "Fee not confirmed";
     return "Free entry";
+  }
+  if (/^\d[\d,.]*(?:\s*-\s*\d[\d,.]*)?$/.test(raw)) {
+    const code = (o.currency || "INR").toUpperCase();
+    const sym = code === "USD" ? "$" : code === "EUR" ? "€" : code === "GBP" ? "£" : "₹";
+    return `${sym}${raw}`;
   }
   return raw;
 }

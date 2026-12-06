@@ -16,10 +16,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
+import { trackEvent } from "@/lib/analytics";
 
 export default function Footer() {
   const [email, setEmail] = useState("");
-  const [consentGiven, setConsentGiven] = useState(true);
+  const [consentGiven, setConsentGiven] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -48,7 +49,9 @@ export default function Footer() {
       }
 
       setMessage({ type: "success", text: data.message || "Confirmation link sent to your inbox!" });
+      trackEvent("newsletter_subscribe", { source: "footer_digest", frequency: "WEEKLY" });
       setEmail("");
+      setConsentGiven(false);
     } catch (err: any) {
       setMessage({ type: "error", text: err.message || "Subscription failed." });
     } finally {
@@ -66,20 +69,25 @@ export default function Footer() {
               Get verified student opportunities in your inbox.
             </h3>
             <p className="text-[#A9AAA5] text-xs sm:text-sm mt-1.5 leading-relaxed">
-              Weekly digests of internships, hackathons, scholarships, and technical student programs. Zero spam.
+              Weekly digests of verified internships, hackathons, scholarships, and student programs — opt in explicitly and unsubscribe anytime.
             </p>
           </div>
 
           <div className="w-full md:w-auto max-w-md">
             <form onSubmit={handleSubscribe} className="space-y-2">
               <div className="flex items-center gap-2">
+                <label htmlFor="footer-newsletter-email" className="sr-only">
+                  Email address for weekly opportunity digests
+                </label>
                 <input
+                  id="footer-newsletter-email"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter your student or personal email"
-                  className="w-full md:w-72 px-4 py-2.5 rounded-[9px] bg-[#111615] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50 transition-colors"
+                  aria-label="Email address for weekly opportunity digests"
+                  className="w-full md:w-72 px-4 py-2.5 rounded-[9px] bg-[#111615] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A]/60 focus:border-[#D8B77A]/50 transition-colors"
                 />
                 <button
                   type="submit"
@@ -90,12 +98,12 @@ export default function Footer() {
                 </button>
               </div>
 
-              <label className="flex items-start space-x-2 text-[11px] text-[#7E807B] cursor-pointer pt-1">
+              <label className="flex items-start space-x-2 text-[11px] text-[#A9AAA5] cursor-pointer pt-1">
                 <input
                   type="checkbox"
                   checked={consentGiven}
                   onChange={(e) => setConsentGiven(e.target.checked)}
-                  className="mt-0.5 rounded bg-[#111615] border-white/[0.15] text-[#D8B77A] focus:ring-0"
+                  className="mt-0.5 rounded bg-[#111615] border-white/[0.2] text-[#D8B77A] focus:ring-2 focus:ring-[#D8B77A]"
                 />
                 <span>I agree to receive weekly verified opportunity digests from NIMBLUX. Unsubscribe anytime.</span>
               </label>

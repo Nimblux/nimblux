@@ -13,10 +13,11 @@ import {
   MapPin,
   Globe,
 } from "lucide-react";
-import { formatDate, getDaysRemaining, getWorkModeBadge } from "@/lib/utils";
+import { deriveTimelineDisplay, formatDate, getWorkModeBadge } from "@/lib/utils";
 import { formatCurrency } from "@/lib/hackathon";
 import { trackEvent } from "@/lib/analytics";
 import { deriveFinancialDisplay } from "@/lib/compensation";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 
 export interface OpportunityCardData {
   id: string;
@@ -30,11 +31,13 @@ export interface OpportunityCardData {
   banner?: string | null;
   location: string;
   mode: string;
+  eligibility?: string | null;
   stipend?: string | null;
   salary?: string | null;
   registrationFee?: string | null;
   isPaid?: boolean;
   price?: string | null;
+  currency?: string | null;
   hasPrizePool?: boolean;
   totalPrizePool?: string | null;
   prizeCurrency?: string | null;
@@ -44,6 +47,13 @@ export interface OpportunityCardData {
   applicationUrl: string;
   deadline: string | Date;
   startDate?: string | Date | null;
+  endDate?: string | Date | null;
+  deadlineTimezone?: string | null;
+  curriculum?: string | null;
+  instructor?: string | null;
+  benefits?: string | null;
+  requirements?: string | null;
+  officialSourceUrl?: string | null;
   featured?: boolean;
   verified?: boolean;
   lastVerifiedAt?: string | Date | null;
@@ -68,14 +78,23 @@ export default function OpportunityCard({
   onBookmarkToggle,
   compact = false,
 }: OpportunityCardProps) {
-  const [saved, setSaved] = useState(opportunity.isBookmarked || false);
+  const { bookmarkedIds, setLocalBookmark } = useClientSession();
+  const [saved, setSaved] = useState(
+    Boolean(opportunity.isBookmarked || bookmarkedIds.has(opportunity.id))
+  );
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
+  React.useEffect(() => {
+    if (opportunity.isBookmarked || bookmarkedIds.has(opportunity.id)) {
+      setSaved(true);
+    }
+  }, [bookmarkedIds, opportunity.id, opportunity.isBookmarked]);
+
   const oppType = (opportunity.opportunityType || opportunity.category || "OTHER").toUpperCase();
-  const daysInfo = getDaysRemaining(opportunity.deadline);
-  const isExpired = daysInfo.isExpired;
+  const timeline = deriveTimelineDisplay(opportunity);
+  const isExpired = timeline.isClosed && !timeline.isRolling;
   const modeBadge = getWorkModeBadge(opportunity.mode);
 
   const handleBookmark = async (e: React.MouseEvent) => {
@@ -84,6 +103,7 @@ export default function OpportunityCard({
     setSaving(true);
     const nextSaved = !saved;
     setSaved(nextSaved);
+    setLocalBookmark(opportunity.id, nextSaved);
 
     trackEvent("bookmark", {
       opportunity_id: opportunity.id,
@@ -158,15 +178,21 @@ export default function OpportunityCard({
     ? opportunity.skills.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 3)
     : [];
 
+  const financial = deriveFinancialDisplay(opportunity);
+  const isUnverifiedState =
+    !opportunity.verified ||
+    (opportunity.category?.toLowerCase() === "courses" && !financial.isCourseCompleteForFeature);
+
   const getButtonLabel = () => {
     if (isExpired) return "Closed";
-    if (opportunity.isExternal) return "Apply";
-    if (["WORKSHOP", "EVENT", "WEBINAR", "CONFERENCE"].includes(oppType)) return "Register";
+    if (opportunity.isExternal) return "Apply on official site";
     if (["COURSE", "BOOTCAMP"].includes(oppType)) return "Enroll";
-    return "Apply Now";
+    if (["WORKSHOP", "EVENT", "WEBINAR", "CONFERENCE", "WORKSHOPS", "EVENTS"].includes(oppType)) {
+      return "Register on NIMBLUX";
+    }
+    if (opportunity.slug === "nimblux-ai-quiz-from-prompts-to-predictions") return "Register on NIMBLUX";
+    return "Apply on NIMBLUX";
   };
-
-  const financial = deriveFinancialDisplay(opportunity);
 
   // Separate Compensation vs Registration Fee distinctly; never label undisclosed compensation as Unpaid
   const renderCompensation = () => {
@@ -183,7 +209,7 @@ export default function OpportunityCard({
     if (financial.compensationType === "PAID") {
       return (
         <div className="flex flex-col items-start gap-0.5">
-          <span className="text-[#8FA58E] font-medium font-mono text-[12px] truncate max-w-[165px]">
+          <span className="text-[#8FA58E] font-medium font-mono text-[12px] truncate max-w-[175px]">
             {financial.compensationLabel}
           </span>
           <span className="text-[10.5px] font-mono text-[#A9AAA5]">{financial.feeLabel}</span>
@@ -198,17 +224,10 @@ export default function OpportunityCard({
         </div>
       );
     }
-    if (opportunity.price) {
-      return (
-        <span className="text-[#D8B77A] font-medium font-mono text-[12px]">
-          {opportunity.price}
-        </span>
-      );
-    }
     return (
       <div className="flex flex-col items-start gap-0.5">
         <span className="text-[#A9AAA5] font-mono text-[11px]">{financial.feeLabel}</span>
-        {["INTERNSHIP", "JOB", "APPRENTICESHIP", "FELLOWSHIP"].includes(oppType) && (
+        {["INTERNSHIP", "INTERNSHIPS", "JOB", "JOBS", "APPRENTICESHIP", "FELLOWSHIP", "FELLOWSHIPS"].includes(oppType) && (
           <span className="text-[10px] font-mono text-[#7E807B]">Comp. not disclosed</span>
         )}
       </div>
@@ -264,9 +283,13 @@ export default function OpportunityCard({
                 <span className="font-medium text-[13px] text-[#F5F1E8] truncate">
                   {opportunity.organization}
                 </span>
-                {opportunity.verified && (
-                  <span title="Verified by NIMBLUX" className="inline-flex">
+                {!isUnverifiedState ? (
+                  <span title="Source checked by NIMBLUX" className="inline-flex">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#8FA58E] flex-shrink-0" />
+                  </span>
+                ) : (
+                  <span className="inline-flex px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[9px] font-mono uppercase">
+                    Unverified
                   </span>
                 )}
               </div>
@@ -329,6 +352,16 @@ export default function OpportunityCard({
           </p>
         )}
 
+        {/* Eligibility Summary */}
+        {!compact && (
+          <div className="text-[11px] text-[#A9AAA5] line-clamp-1 font-mono bg-[#0E1110]/70 px-2.5 py-1 rounded-[6px] border border-white/[0.05]">
+            <span className="text-[#7E807B]">Eligibility: </span>
+            <span>
+              {opportunity.eligibility?.trim() || "Check official notice for eligibility"}
+            </span>
+          </div>
+        )}
+
         {/* Skills Tags */}
         {skillsList.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -343,14 +376,14 @@ export default function OpportunityCard({
           </div>
         )}
 
-        {/* Source & Last Verified Metadata */}
-        <div className="flex items-center justify-between text-[10.5px] text-[#7E807B] font-mono pt-1">
+        {/* Source & Last Checked Metadata */}
+        <div className="flex items-center justify-between text-[10.5px] text-[#7E807B] font-mono pt-1 gap-2">
           <span className="inline-flex items-center space-x-1 truncate">
-            <Globe className="w-3 h-3 text-[#7E807B]" />
+            <Globe className="w-3 h-3 text-[#7E807B] flex-shrink-0" />
             <span className="truncate">{sourceLabel}</span>
           </span>
           {verifiedDate && (
-            <span className="truncate">Verified {formatDate(verifiedDate)}</span>
+            <span className="truncate">Last checked {formatDate(verifiedDate)}</span>
           )}
         </div>
       </div>
@@ -365,12 +398,16 @@ export default function OpportunityCard({
               className={
                 isExpired
                   ? "text-[#7E807B] line-through"
-                  : daysInfo.isUrgent
+                  : timeline.isUrgent
                   ? "text-rose-400 font-semibold"
+                  : timeline.isRolling
+                  ? "text-[#D8B77A]"
                   : ""
               }
             >
-              {isExpired ? "Applications Closed" : daysInfo.text}
+              {timeline.kind === "EVENT_DATE_NO_CUTOFF"
+                ? `${timeline.statusBadgeText} • ${timeline.primaryValue}`
+                : timeline.statusBadgeText}
             </span>
           </div>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Filter, RotateCcw, Check, BookmarkPlus } from "lucide-react";
 import { CATEGORIES, WORK_MODES } from "@/lib/constants";
@@ -49,6 +49,14 @@ function FilterSidebarInner({
   const [locationInput, setLocationInput] = useState(selectedLocation);
   const [savingSearch, setSavingSearch] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
+
+  useEffect(() => {
+    setSkillInput(selectedSkill);
+  }, [selectedSkill]);
+
+  useEffect(() => {
+    setLocationInput(selectedLocation);
+  }, [selectedLocation]);
 
   const isCategoryRoute = pathname !== "/opportunities" && pathname !== "/";
   const basePath = keyTargetBase(pathname, isCategoryRoute);
@@ -174,13 +182,14 @@ function FilterSidebarInner({
 
       {/* Sort By */}
       <div className="space-y-1.5">
-        <label className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+        <label htmlFor="filter-sort" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
           Sort By
         </label>
         <select
+          id="filter-sort"
           value={selectedSort}
           onChange={(e) => updateParam("sort", e.target.value)}
-          className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus:border-[#D8B77A]/50 cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A] cursor-pointer"
         >
           {ENHANCED_SORT_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value} className="bg-[#090B0B] text-[#F5F1E8]">
@@ -193,7 +202,7 @@ function FilterSidebarInner({
       {/* Skill & Location Inputs */}
       <div className="space-y-2.5">
         <div className="space-y-1">
-          <label className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+          <label htmlFor="filter-skill" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
             Skill Filter
           </label>
           <form
@@ -204,15 +213,16 @@ function FilterSidebarInner({
             className="flex gap-1.5"
           >
             <input
+              id="filter-skill"
               type="text"
               value={skillInput}
               onChange={(e) => setSkillInput(e.target.value)}
               placeholder="e.g. React, Python, ML"
-              className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50"
+              className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A]"
             />
             <button
               type="submit"
-              className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-white/[0.08] text-[11px] text-[#D8B77A] hover:bg-[#181F1C]"
+              className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-white/[0.08] text-[11px] text-[#D8B77A] hover:bg-[#181F1C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
             >
               Go
             </button>
@@ -220,7 +230,7 @@ function FilterSidebarInner({
         </div>
 
         <div className="space-y-1">
-          <label className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+          <label htmlFor="filter-location" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
             Location
           </label>
           <form
@@ -231,15 +241,16 @@ function FilterSidebarInner({
             className="flex gap-1.5"
           >
             <input
+              id="filter-location"
               type="text"
               value={locationInput}
               onChange={(e) => setLocationInput(e.target.value)}
               placeholder="e.g. Bengaluru, Delhi, India"
-              className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50"
+              className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A]"
             />
             <button
               type="submit"
-              className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-white/[0.08] text-[11px] text-[#D8B77A] hover:bg-[#181F1C]"
+              className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-white/[0.08] text-[11px] text-[#D8B77A] hover:bg-[#181F1C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
             >
               Go
             </button>
@@ -286,13 +297,14 @@ function FilterSidebarInner({
 
       {/* Compensation (Stipend / Salary) - Separate from Registration Fee */}
       <div className="space-y-1.5">
-        <label className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+        <label htmlFor="filter-comp" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
           Stipend / Salary
         </label>
         <select
+          id="filter-comp"
           value={selectedComp}
           onChange={(e) => updateParam("comp", e.target.value)}
-          className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus:border-[#D8B77A]/50 cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A] cursor-pointer"
         >
           <option value="all">Any Compensation</option>
           <option value="paid">Paid Stipend / Salary</option>
@@ -335,13 +347,14 @@ function FilterSidebarInner({
       {/* Experience & Education */}
       <div className="grid grid-cols-1 gap-2.5">
         <div className="space-y-1">
-          <label className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+          <label htmlFor="filter-experience" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
             Experience Level
           </label>
           <select
+            id="filter-experience"
             value={selectedExperience}
             onChange={(e) => updateParam("experience", e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none"
+            className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A]"
           >
             <option value="ALL">All Levels</option>
             <option value="ENTRY">Entry / Fresher / Beginner</option>
@@ -351,13 +364,14 @@ function FilterSidebarInner({
         </div>
 
         <div className="space-y-1">
-          <label className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+          <label htmlFor="filter-education" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
             Education Eligibility
           </label>
           <select
+            id="filter-education"
             value={selectedEducation}
             onChange={(e) => updateParam("education", e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none"
+            className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A]"
           >
             <option value="ANY">Any Student / Graduate</option>
             <option value="HIGH_SCHOOL">High School</option>
@@ -371,13 +385,14 @@ function FilterSidebarInner({
       {/* Deadline Window & Verified Only */}
       <div className="space-y-2.5">
         <div className="space-y-1">
-          <label className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+          <label htmlFor="filter-deadline" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
             Deadline
           </label>
           <select
+            id="filter-deadline"
             value={selectedDeadline}
             onChange={(e) => updateParam("deadline", e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none"
+            className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A]"
           >
             <option value="open">All Open Deadlines</option>
             <option value="24h">Closing in 24 Hours</option>

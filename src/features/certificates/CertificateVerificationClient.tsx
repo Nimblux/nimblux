@@ -26,7 +26,7 @@ import {
   formatIssuerHeader,
   formatTeamAndCollegeMetadata,
 } from "@/lib/certificates/constants";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatDateTimeIst } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
 import { exportCertificateLayoutToPngBlob } from "@/lib/certificates/png-export";
 
@@ -277,10 +277,14 @@ export default function CertificateVerificationClient({
         </div>
 
         <form onSubmit={handleLookup} className="space-y-2">
+          <label htmlFor="credential-id-input" className="block text-[11px] font-mono uppercase tracking-wider text-[#A9AAA5]">
+            Credential ID
+          </label>
           <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="flex-1 flex items-center space-x-2.5 px-4 py-2.5 rounded-xl bg-[#090B0B] border border-white/[0.08] focus-within:border-[#D8B77A]/50">
-              <Search className="w-4 h-4 text-[#D8B77A]" />
+            <div className="flex-1 flex items-center space-x-2.5 px-4 py-2.5 rounded-xl bg-[#090B0B] border border-white/[0.08] focus-within:border-[#D8B77A]/70 focus-within:ring-2 focus-within:ring-[#D8B77A]/40">
+              <Search className="w-4 h-4 text-[#D8B77A]" aria-hidden="true" />
               <input
+                id="credential-id-input"
                 type="text"
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
@@ -292,7 +296,7 @@ export default function CertificateVerificationClient({
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center space-x-2 px-6 py-2.5 rounded-xl bg-[#D8B77A] text-[#090B0B] text-xs font-semibold hover:bg-[#E7D5B2] disabled:opacity-60"
+              className="inline-flex items-center justify-center space-x-2 px-6 py-2.5 rounded-xl bg-[#D8B77A] text-[#090B0B] text-xs font-semibold hover:bg-[#E7D5B2] disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8B77A]"
             >
               <span>{loading ? "Verifying..." : "Verify"}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -320,7 +324,7 @@ export default function CertificateVerificationClient({
                 )}
                 {result.verifiedAt && (
                   <div className="text-[10.5px] font-mono opacity-80 mt-0.5">
-                    Checked {new Date(result.verifiedAt).toLocaleString()}
+                    Checked {formatDateTimeIst(result.verifiedAt)}
                   </div>
                 )}
               </div>

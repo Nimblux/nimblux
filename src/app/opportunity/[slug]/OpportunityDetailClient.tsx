@@ -30,12 +30,15 @@ import {
   Bell,
   AlertCircle,
 } from "lucide-react";
-import { formatDate, getDaysRemaining, getWorkModeBadge, getApplicationStageBadge, getRegistrationStatusBadge, slugify } from "@/lib/utils";
+import { deriveTimelineDisplay, formatDate, formatDateTimeIst, getWorkModeBadge, slugify } from "@/lib/utils";
 import { formatCurrency } from "@/lib/hackathon";
 import { CATEGORIES, OPPORTUNITY_TYPES } from "@/lib/constants";
 import { isSafeUrl } from "@/lib/url-safety";
 import { deriveFinancialDisplay } from "@/lib/compensation";
-import { AI_QUIZ_SLUG, AI_QUIZ_URL } from "@/lib/ai-quiz";
+import { AI_QUIZ_SLUG, AI_QUIZ_URL, REGISTRATION_CLOSE, QUIZ_END } from "@/lib/ai-quiz";
+import { buildDeadlineCalendarEvent, buildGoogleCalendarUrl, buildIcsContent } from "@/lib/ics";
+import { trackEvent } from "@/lib/analytics";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 import ShareModal from "@/components/modals/ShareModal";
 import ReportModal from "@/components/modals/ReportModal";
 import OpportunityApplyModal from "@/components/modals/OpportunityApplyModal";
@@ -95,14 +98,15 @@ export default function OpportunityDetailClient({
   initialSaved,
   initialUser,
 }: OpportunityDetailProps) {
+  const { user: sessionUser, bookmarkedIds, setLocalBookmark } = useClientSession();
   const searchParams = useSearchParams();
   const actionParam = searchParams.get("action");
 
-  const [currentUser, setCurrentUser] = useState<any>(initialUser || null);
+  const [currentUser, setCurrentUser] = useState<any>(initialUser || sessionUser || null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [intendedAction, setIntendedAction] = useState<"apply" | "register" | null>(null);
 
-  const [saved, setSaved] = useState(initialSaved);
+  const [saved, setSaved] = useState(initialSaved || bookmarkedIds.has(opportunity.id));
   const [saving, setSaving] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -123,8 +127,46 @@ export default function OpportunityDetailClient({
   const isExternal = Boolean(opportunity.isExternal);
   const isEmployment = ["jobs", "internships"].includes(opportunity.category);
   const isNativeQuiz = opportunity.slug === AI_QUIZ_SLUG && !isExternal;
-  const isExpired = getDaysRemaining(opportunity.deadline).isExpired;
-  const quizLink = <Link href={AI_QUIZ_URL} className="inline-flex items-center justify-center rounded-xl bg-[#D8B77A] px-5 py-3 text-sm font-bold text-[#111411]">Open AI Quiz</Link>;
+  const timeline = deriveTimelineDisplay(opportunity);
+  const isExpired = isNativeQuiz
+    ? Date.now() >= REGISTRATION_CLOSE
+    : timeline.isClosed && !timeline.isRolling;
+  const financial = deriveFinancialDisplay(opportunity);
+  const isCourseUnverified =
+    opportunity.category?.toLowerCase() === "courses" && !financial.isCourseCompleteForFeature;
+  const isUnverifiedListing = !opportunity.verified || isCourseUnverified;
+  const lastCheckedDate = opportunity.lastVerifiedAt || opportunity.updatedAt;
+  const calendarEvent =
+    !isNativeQuiz && timeline.hasKnownDeadlineForCalendar
+      ? buildDeadlineCalendarEvent({
+          id: opportunity.id,
+          slug: opportunity.slug,
+          title: opportunity.title,
+          organization: opportunity.organization,
+          location: opportunity.location,
+          deadline: opportunity.deadline,
+          hasExplicitCutoffTime: timeline.hasExplicitCutoffTime,
+        })
+      : isNativeQuiz && Date.now() < QUIZ_END
+      ? buildDeadlineCalendarEvent({
+          id: opportunity.id,
+          slug: opportunity.slug,
+          title: opportunity.title,
+          organization: opportunity.organization,
+          location: "Online on NIMBLUX",
+          deadline: new Date(REGISTRATION_CLOSE),
+          hasExplicitCutoffTime: true,
+        })
+      : null;
+
+  const quizLink = (
+    <Link
+      href={AI_QUIZ_URL}
+      className="w-full inline-flex items-center justify-center rounded-xl bg-[#D8B77A] hover:bg-[#E7D5B2] px-5 py-3 text-sm font-bold text-[#111411] transition-colors"
+    >
+      {Date.now() < REGISTRATION_CLOSE ? "Register on NIMBLUX (/ai-quiz)" : "Open AI Quiz on NIMBLUX"}
+    </Link>
+  );
 
   const categoryMeta = CATEGORIES.find(
     (c) => c.slug.toLowerCase() === opportunity.category.toLowerCase()
@@ -135,7 +177,6 @@ export default function OpportunityDetailClient({
     dotColor: "bg-[#D8B77A]",
   };
 
-  const daysInfo = getDaysRemaining(opportunity.deadline);
   const modeBadge = getWorkModeBadge(opportunity.mode);
 
   // Check if current user has already applied / registered
@@ -204,17 +245,18 @@ export default function OpportunityDetailClient({
     }
   };
 
-  // If user wasn't passed via SSR initialUser, fetch session
+  // Sync client session and bookmark state from shared provider (no duplicate /api/auth/me calls)
   useEffect(() => {
-    if (!currentUser) {
-      fetch("/api/auth/me")
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.user) setCurrentUser(d.user);
-        })
-        .catch(() => {});
+    if (!initialUser) {
+      setCurrentUser(sessionUser || null);
     }
-  }, []);
+  }, [initialUser, sessionUser]);
+
+  useEffect(() => {
+    if (!initialSaved) {
+      setSaved(bookmarkedIds.has(opportunity.id));
+    }
+  }, [initialSaved, bookmarkedIds, opportunity.id]);
 
   // Automatically handle ?action=apply or ?action=register
   useEffect(() => {
@@ -238,9 +280,14 @@ export default function OpportunityDetailClient({
   }, [actionParam, currentUser, isApplicationFlow]);
 
   const handleBookmark = async () => {
+    if (!currentUser) {
+      setAuthModalOpen(true);
+      return;
+    }
     setSaving(true);
     const nextSaved = !saved;
     setSaved(nextSaved);
+    setLocalBookmark(opportunity.id, nextSaved);
 
     try {
       const res = await fetch("/api/bookmarks", {
@@ -248,16 +295,46 @@ export default function OpportunityDetailClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ opportunityId: opportunity.id }),
       });
-      if (!res.ok) setSaved(saved);
+      if (!res.ok) {
+        setSaved(saved);
+        setLocalBookmark(opportunity.id, saved);
+      }
     } catch {
       setSaved(saved);
+      setLocalBookmark(opportunity.id, saved);
     } finally {
       setSaving(false);
     }
   };
 
   const handleExternalClick = () => {
+    trackEvent("apply_click", {
+      opportunity_id: opportunity.id,
+      title: opportunity.title,
+      organization: opportunity.organization,
+      category: opportunity.category,
+      is_external: true,
+    });
     fetch(`/api/opportunities/${opportunity.id}/click`, { method: "POST" }).catch(() => {});
+  };
+
+  const handleDownloadIcs = () => {
+    if (!calendarEvent) return;
+    const ics = buildIcsContent([calendarEvent]);
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${opportunity.slug}-deadline.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    trackEvent("calendar_save", {
+      opportunity_id: opportunity.id,
+      category: opportunity.category,
+      format: "ics",
+    });
   };
 
   // Primary Action Trigger for Apply
@@ -346,10 +423,15 @@ export default function OpportunityDetailClient({
                   >
                     {opportunity.organization}
                   </Link>
-                  {opportunity.verified && (
+                  {!isUnverifiedListing ? (
                     <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[#8FA58E]/10 text-[#8FA58E] border border-[#8FA58E]/20">
                       <CheckCircle2 className="w-3 h-3" />
-                      <span>Verified</span>
+                      <span>Source Checked</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                      <AlertCircle className="w-3 h-3" />
+                      <span>Unverified</span>
                     </span>
                   )}
                   <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium border font-mono bg-white/[0.05] text-[#F5F1E8] border-white/[0.08]">
@@ -372,48 +454,43 @@ export default function OpportunityDetailClient({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-[12px] bg-[#0E1110] border border-white/[0.06] mb-6">
               <div>
                 <div className="text-[10.5px] font-mono text-[#7E807B] uppercase tracking-wider">
-                  {(() => {
-                    const f = deriveFinancialDisplay(opportunity);
-                    if (opportunity.stipend) return "Stipend";
-                    if (opportunity.salary) return "Salary";
-                    if (f.compensationType === "PAID") return "Compensation";
-                    if (f.compensationType === "UNPAID") return "Compensation";
-                    return "Registration Fee";
-                  })()}
+                  {opportunity.stipend
+                    ? "Stipend"
+                    : opportunity.salary
+                    ? "Salary"
+                    : financial.compensationType === "PAID" || financial.compensationType === "UNPAID"
+                    ? "Compensation"
+                    : "Registration Fee"}
                 </div>
                 <div className="text-xs sm:text-sm font-bold text-[#8FA58E] mt-0.5 font-mono truncate">
-                  {(() => {
-                    const f = deriveFinancialDisplay(opportunity);
-                    return f.compensationType !== "NOT_DISCLOSED"
-                      ? f.compensationLabel
-                      : f.feeLabel;
-                  })()}
+                  {financial.compensationType !== "NOT_DISCLOSED"
+                    ? financial.compensationLabel
+                    : financial.feeLabel}
                 </div>
                 <div className="text-[10px] font-mono text-[#7E807B] mt-0.5 truncate">
-                  {(() => {
-                    const f = deriveFinancialDisplay(opportunity);
-                    return f.compensationType !== "NOT_DISCLOSED"
-                      ? f.feeLabel
-                      : "Comp. not disclosed";
-                  })()}
+                  {financial.compensationType !== "NOT_DISCLOSED"
+                    ? financial.feeLabel
+                    : ["INTERNSHIP", "INTERNSHIPS", "JOB", "JOBS", "APPRENTICESHIP", "FELLOWSHIP", "FELLOWSHIPS"].includes(oppType)
+                    ? "Comp. not disclosed"
+                    : "Pay not specified"}
                 </div>
               </div>
 
               <div>
                 <div className="text-[10.5px] font-mono text-[#7E807B] uppercase tracking-wider">
-                  Deadline
+                  {isNativeQuiz ? "Registration Cutoff" : timeline.primaryLabel}
                 </div>
                 <div className="text-xs sm:text-sm font-bold text-[#F5F1E8] mt-0.5 font-mono truncate">
-                  {formatDate(opportunity.deadline)}
+                  {isNativeQuiz ? formatDateTimeIst(new Date(REGISTRATION_CLOSE - 1000)) : timeline.primaryValue}
                 </div>
               </div>
 
               <div>
                 <div className="text-[10.5px] font-mono text-[#7E807B] uppercase tracking-wider">
-                  Location
+                  Last Checked
                 </div>
-                <div className="text-xs sm:text-sm font-bold text-[#F5F1E8] mt-0.5 truncate">
-                  {opportunity.location}
+                <div className="text-xs sm:text-sm font-bold text-[#F5F1E8] mt-0.5 truncate font-mono">
+                  {lastCheckedDate ? formatDate(lastCheckedDate) : "Not recorded"}
                 </div>
               </div>
 
@@ -423,13 +500,31 @@ export default function OpportunityDetailClient({
                 </div>
                 <div
                   className={`text-xs sm:text-sm font-bold mt-0.5 font-mono ${
-                    daysInfo.isUrgent ? "text-rose-400" : "text-[#D8B77A]"
+                    timeline.isUrgent ? "text-rose-400" : "text-[#D8B77A]"
                   }`}
                 >
-                  {daysInfo.text}
+                  {isNativeQuiz
+                    ? Date.now() < REGISTRATION_CLOSE
+                      ? "Registration Open"
+                      : Date.now() < QUIZ_END
+                      ? "Quiz Window / Live"
+                      : "Quiz Closed"
+                    : timeline.statusBadgeText}
                 </div>
               </div>
             </div>
+
+            {isCourseUnverified && (
+              <div className="p-4 rounded-[12px] bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-start space-x-2.5 mb-6">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-300" />
+                <div className="space-y-1">
+                  <div className="font-semibold">Unverified Paid Course Notice</div>
+                  <p className="text-amber-100/80 leading-relaxed">
+                    This course is flagged as unverified pending complete host verification, syllabus breakdown, learning outcomes, currency clarity, and enrollment/refund terms. Review details carefully before enrolling.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* DUPLICATE APPLICATION PROTECTION ALERT */}
             {userApplication && (
@@ -592,17 +687,17 @@ export default function OpportunityDetailClient({
             </div>
 
             {/* Section: Eligibility */}
-            {opportunity.eligibility && (
-              <div className="space-y-3 pt-6 border-t border-white/[0.06] mt-6">
-                <h2 className="font-bold text-base text-[#F5F1E8] flex items-center space-x-2">
-                  <GraduationCap className="w-4.5 h-4.5 text-[#D8B77A]" />
-                  <span>Eligibility & Criteria</span>
-                </h2>
-                <p className="text-xs sm:text-sm text-[#A9AAA5] leading-relaxed">
-                  {opportunity.eligibility}
-                </p>
-              </div>
-            )}
+            <div className="space-y-3 pt-6 border-t border-white/[0.06] mt-6">
+              <h2 className="font-bold text-base text-[#F5F1E8] flex items-center space-x-2">
+                <GraduationCap className="w-4.5 h-4.5 text-[#D8B77A]" />
+                <span>Eligibility &amp; Criteria</span>
+              </h2>
+              <p className="text-xs sm:text-sm text-[#A9AAA5] leading-relaxed">
+                {isNativeQuiz
+                  ? "Beginner-friendly and open to students and builders from all academic backgrounds. No coding or prior AI experience required."
+                  : opportunity.eligibility?.trim() || "Refer to the official organizer notice for exact academic year, degree, and prerequisite criteria."}
+              </p>
+            </div>
 
             {/* Section: Skills */}
             {skillsList.length > 0 && (
@@ -627,24 +722,37 @@ export default function OpportunityDetailClient({
             <div className="space-y-3 pt-6 border-t border-white/[0.06] mt-6">
               <h2 className="font-bold text-base text-[#F5F1E8] flex items-center space-x-2">
                 <Calendar className="w-4.5 h-4.5 text-[#8FA58E]" />
-                <span>Important Timeline</span>
+                <span>Important Timeline (IST)</span>
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="p-3 rounded-[10px] bg-[#0E1110] border border-white/[0.06]">
-                  <span className="text-[#7E807B] block font-mono text-[11px]">Application Closes:</span>
+                  <span className="text-[#7E807B] block font-mono text-[11px]">
+                    {isNativeQuiz ? "Registration Closes (IST):" : `${timeline.primaryLabel}:`}
+                  </span>
                   <span className="text-xs sm:text-sm font-semibold text-[#F5F1E8] mt-0.5 block font-mono">
-                    {formatDate(opportunity.deadline)}
+                    {isNativeQuiz ? "1 January 2027, 11:59 PM IST" : timeline.primaryValue}
                   </span>
                 </div>
-                {opportunity.startDate && (
+                {(isNativeQuiz || opportunity.startDate) && (
                   <div className="p-3 rounded-[10px] bg-[#0E1110] border border-white/[0.06]">
-                    <span className="text-[#7E807B] block font-mono text-[11px]">Program Start Date:</span>
+                    <span className="text-[#7E807B] block font-mono text-[11px]">
+                      {isNativeQuiz ? "Quiz Attempt Window (IST):" : "Event / Program Start:"}
+                    </span>
                     <span className="text-xs sm:text-sm font-semibold text-[#F5F1E8] mt-0.5 block font-mono">
-                      {formatDate(opportunity.startDate)}
+                      {isNativeQuiz
+                        ? "3 January 2027, 6:00 PM – 9:00 PM IST"
+                        : opportunity.startDate
+                        ? formatDate(opportunity.startDate)
+                        : ""}
                     </span>
                   </div>
                 )}
               </div>
+              {timeline.secondaryEventText && !isNativeQuiz && (
+                <p className="text-[11.5px] text-[#A9AAA5] font-mono">
+                  {timeline.secondaryEventText}
+                </p>
+              )}
             </div>
 
             {/* Section: Additional & Contact */}
@@ -672,13 +780,17 @@ export default function OpportunityDetailClient({
         {/* Right Sticky Sidebar */}
         <div className="lg:col-span-1 space-y-5 lg:sticky lg:top-24">
           <div className="rounded-[18px] bg-[#111615] p-6 border border-white/[0.08] space-y-4 shadow-card">
-            {isExpired && (
+            {isExpired && !isNativeQuiz && (
               <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs flex items-start space-x-2">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold">Applications Closed</div>
+                  <div className="font-semibold">
+                    {timeline.kind === "EVENT_DATE_NO_CUTOFF" ? "Event Completed" : "Applications Closed"}
+                  </div>
                   <div className="text-[11px] text-rose-300/80">
-                    The deadline ({formatDate(opportunity.deadline)}) has passed. This listing is archived for reference.
+                    {timeline.kind === "EVENT_DATE_NO_CUTOFF"
+                      ? `The event date (${formatDate(opportunity.deadline)}) has passed. This listing is archived for reference.`
+                      : `The deadline (${timeline.primaryValue}) has passed. This listing is archived for reference.`}
                   </div>
                 </div>
               </div>
@@ -692,7 +804,7 @@ export default function OpportunityDetailClient({
                 className="w-full flex items-center justify-center space-x-2 py-3 px-6 rounded-[9px] font-semibold text-xs sm:text-sm text-[#7E807B] bg-[#151A18] border border-white/[0.08] cursor-not-allowed text-center"
               >
                 <Lock className="w-4 h-4" />
-                <span>Opportunity Closed</span>
+                <span>Closed</span>
               </button>
             ) : isExternal ? (
               isSafeUrl(opportunity.externalUrl || opportunity.applicationUrl) ? (
@@ -704,7 +816,7 @@ export default function OpportunityDetailClient({
                     onClick={handleExternalClick}
                     className="w-full flex items-center justify-center space-x-2 py-3 px-6 rounded-[9px] font-semibold text-xs sm:text-sm text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all text-center"
                   >
-                    <span>Apply on Official Website</span>
+                    <span>Apply on official site</span>
                     <ExternalLink className="w-4 h-4" />
                   </a>
                   {userApplication ? (
@@ -752,6 +864,19 @@ export default function OpportunityDetailClient({
                   <span>External Link Unavailable</span>
                 </button>
               )
+            ) : ["COURSE", "BOOTCAMP"].includes(oppType) ? (
+              <button
+                type="button"
+                onClick={handleRegisterClick}
+                className="w-full flex items-center justify-center space-x-2 py-3 px-6 rounded-[9px] font-semibold text-xs sm:text-sm text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all text-center"
+              >
+                <Ticket className="w-4 h-4" />
+                <span>
+                  {userRegistration && userRegistration.status !== "CANCELLED"
+                    ? "Enrolled (View Pass)"
+                    : "Enroll"}
+                </span>
+              </button>
             ) : isApplicationFlow ? (
               <button
                 type="button"
@@ -762,9 +887,7 @@ export default function OpportunityDetailClient({
                 <span>
                   {userApplication
                     ? "View Submitted Application"
-                    : currentUser
-                    ? "Apply on NIMBLUX"
-                    : "Apply Now"}
+                    : "Apply on NIMBLUX"}
                 </span>
               </button>
             ) : (
@@ -777,9 +900,7 @@ export default function OpportunityDetailClient({
                 <span>
                   {userRegistration && userRegistration.status !== "CANCELLED"
                     ? "Registered (Manage Pass)"
-                    : currentUser
-                    ? "Register for Free"
-                    : "Register Now"}
+                    : "Register on NIMBLUX"}
                 </span>
               </button>
             )}
@@ -809,7 +930,35 @@ export default function OpportunityDetailClient({
               </button>
             </div>
 
-            {!isExpired && (
+            {calendarEvent && (
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={buildGoogleCalendarUrl(calendarEvent)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    trackEvent("calendar_save", {
+                      opportunity_id: opportunity.id,
+                      category: opportunity.category,
+                      format: "google_calendar",
+                    })
+                  }
+                  className="flex items-center justify-center space-x-1.5 py-2 px-3 rounded-[8px] text-[11px] font-medium bg-[#0E1110] text-[#A9AAA5] border border-white/[0.06] hover:text-[#D8B77A] hover:border-[#D8B77A]/30 transition-colors"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Add to Calendar</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleDownloadIcs}
+                  className="flex items-center justify-center space-x-1.5 py-2 px-3 rounded-[8px] text-[11px] font-medium bg-[#0E1110] text-[#A9AAA5] border border-white/[0.06] hover:text-[#F5F1E8] hover:border-white/[0.15] transition-colors"
+                >
+                  <span>Download .ics</span>
+                </button>
+              </div>
+            )}
+
+            {!isExpired && timeline.hasKnownDeadlineForCalendar && (
               <button
                 type="button"
                 onClick={handleToggleReminder}
@@ -950,10 +1099,14 @@ export default function OpportunityDetailClient({
         <div className="min-w-0">
           <div className="text-xs font-semibold text-[#F5F1E8] truncate">{opportunity.title}</div>
           <div className="text-[10.5px] font-mono text-[#A9AAA5]">
-            {isExpired ? "Applications Closed" : daysInfo.text}
+            {isNativeQuiz ? "Cutoff: 1 Jan 2027, 11:59 PM IST" : timeline.statusBadgeText}
           </div>
         </div>
-        {isNativeQuiz ? quizLink : isExpired ? (
+        {isNativeQuiz ? (
+          <Link href={AI_QUIZ_URL} className="px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0">
+            Open AI Quiz
+          </Link>
+        ) : isExpired ? (
           <span className="px-4 py-2 rounded-lg bg-[#151A18] text-[#7E807B] text-xs font-semibold border border-white/[0.08] flex-shrink-0">
             Closed
           </span>
@@ -965,15 +1118,19 @@ export default function OpportunityDetailClient({
             onClick={handleExternalClick}
             className="px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0"
           >
-            Apply Now
+            Apply on official site
           </a>
         ) : (
           <button
             type="button"
-            onClick={isApplicationFlow ? handleApplyClick : handleRegisterClick}
+            onClick={["COURSE", "BOOTCAMP"].includes(oppType) || !isApplicationFlow ? handleRegisterClick : handleApplyClick}
             className="px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0"
           >
-            {isApplicationFlow ? "Apply Now" : "Register"}
+            {["COURSE", "BOOTCAMP"].includes(oppType)
+              ? "Enroll"
+              : isApplicationFlow
+              ? "Apply on NIMBLUX"
+              : "Register on NIMBLUX"}
           </button>
         )}
       </div>

@@ -10,6 +10,8 @@ export type AnalyticsEventName =
   | "opportunity_view"
   | "apply_click"
   | "bookmark"
+  | "calendar_save"
+  | "returning_visit"
   | "search"
   | "filter_change"
   | "signup"
@@ -24,6 +26,8 @@ const EVENT_TYPE_MAP: Record<string, string> = {
   opportunity_view: "OPPORTUNITY_VIEW",
   apply_click: "APPLY_CLICK",
   bookmark: "SAVE_OPPORTUNITY",
+  calendar_save: "CALENDAR_SAVE",
+  returning_visit: "RETURNING_VISIT",
   search: "SEARCH",
   filter_change: "FILTER",
   signup: "SIGNUP",
@@ -32,6 +36,20 @@ const EVENT_TYPE_MAP: Record<string, string> = {
   cert_verify: "CERT_VERIFY",
   cert_download: "CERT_DOWNLOAD",
 };
+
+const SENSITIVE_META_KEY_RE = /resume|cv|text|email|phone|mobile|password|token|secret|address/i;
+
+export function sanitizeAnalyticsMetadata(params?: Record<string, any>): Record<string, any> | null {
+  if (!params || typeof params !== "object") return null;
+  const clean: Record<string, any> = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (SENSITIVE_META_KEY_RE.test(k)) continue;
+    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+      clean[k] = typeof v === "string" ? v.slice(0, 120) : v;
+    }
+  }
+  return Object.keys(clean).length > 0 ? clean : null;
+}
 
 export function captureUtmParams(): {
   utmSource?: string;
@@ -83,7 +101,7 @@ export function trackEvent(eventName: AnalyticsEventName | string, params?: Reco
           entityType: params?.entity_type || params?.category || null,
           entityId: params?.opportunity_id || params?.album_id || params?.credential_id || null,
           ...utm,
-          metadata: params || null,
+          metadata: sanitizeAnalyticsMetadata(params),
         }),
         keepalive: true,
       }).catch(() => {});
