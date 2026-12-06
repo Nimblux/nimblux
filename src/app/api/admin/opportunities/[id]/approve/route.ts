@@ -24,6 +24,8 @@ export async function POST(
         status: "APPROVED",
         approvedById: admin.id,
         rejectionReason: null,
+        verified: true,
+        lastVerifiedAt: new Date(),
       },
     });
 
@@ -38,14 +40,28 @@ export async function POST(
       },
     });
 
+    const { logAdminAudit } = await import("@/lib/security");
+    const { getClientIp } = await import("@/lib/otp");
+    await logAdminAudit({
+      adminId: admin.id,
+      action: "OPPORTUNITY_APPROVED",
+      targetType: "OPPORTUNITY",
+      targetId: id,
+      details: { title: opportunity.title },
+      ipAddress: getClientIp(req.headers),
+    });
+
     return NextResponse.json({
       success: true,
       opportunity: updated,
       message: "Opportunity approved and published successfully.",
     });
   } catch (error: any) {
-    if (error.message === "FORBIDDEN_ADMIN_REQUIRED" || error.message === "UNAUTHORIZED") {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+    if (error.message === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (error.message === "FORBIDDEN_ADMIN_REQUIRED") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

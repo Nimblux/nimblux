@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { isSafeUrl } from "@/lib/security";
+import { inferCompensationType, inferFeeType } from "@/lib/compensation";
 
 export async function GET(req: NextRequest) {
   try {
@@ -62,17 +63,19 @@ export async function GET(req: NextRequest) {
 
     // Separate compensation filter vs registration fee filter
     if (comp === "paid") {
-      andClauses.push({
-        OR: [{ stipend: { not: null } }, { salary: { not: null } }, { hasPrizePool: true }],
-      });
+      where.compensationType = "PAID";
     } else if (comp === "unpaid") {
-      andClauses.push({ stipend: null, salary: null });
+      where.compensationType = "UNPAID";
+    } else if (comp === "not_disclosed") {
+      where.compensationType = "NOT_DISCLOSED";
     }
 
     if (fee === "free" || paid === "free") {
-      where.isPaid = false;
+      where.feeType = "FREE";
     } else if (fee === "paid" || paid === "paid") {
-      where.isPaid = true;
+      where.feeType = "PAID";
+    } else if (fee === "not_disclosed") {
+      where.feeType = "NOT_DISCLOSED";
     }
 
     if (deadline === "24h") {
@@ -307,8 +310,22 @@ export async function POST(req: NextRequest) {
         skills: skills?.trim() || null,
         stipend: stipend?.trim() || null,
         salary: salary?.trim() || null,
-        registrationFee: registrationFee?.trim() || "Free",
+        registrationFee: registrationFee?.trim() || null,
         isPaid: Boolean(isPaid || (price && price.toLowerCase() !== "free")),
+        compensationType: inferCompensationType({
+          stipend,
+          salary,
+          hasPrizePool: Boolean(hasPrizePool),
+          category: category.toLowerCase().trim(),
+          opportunityType: determinedType,
+        }),
+        feeType: inferFeeType({
+          registrationFee,
+          isPaid: Boolean(isPaid),
+          stipend,
+          salary,
+          hasPrizePool: Boolean(hasPrizePool),
+        }),
         isExternal: resolvedIsExternal,
         externalUrl: resolvedIsExternal ? externalUrl?.trim() || finalAppUrl : null,
         applicationUrl: finalAppUrl,

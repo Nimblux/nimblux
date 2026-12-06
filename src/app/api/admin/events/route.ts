@@ -5,6 +5,7 @@ import { slugify } from "@/lib/utils";
 
 export async function GET() {
   try {
+    await requireAdmin();
     const events = await prisma.event.findMany({
       orderBy: { eventDate: "asc" },
     });
@@ -18,12 +19,20 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const body = await req.json();
     const { title, description, banner, eventDate, location, mode, registrationUrl, organizer, isFeatured } = body;
 
     if (!title || !description || !eventDate || !registrationUrl) {
       return NextResponse.json({ error: "Missing required event fields" }, { status: 400 });
+    }
+
+    const { isSafeUrl } = await import("@/lib/url-safety");
+    if (!isSafeUrl(registrationUrl)) {
+      return NextResponse.json({ error: "Registration URL must be a valid http(s) or relative URL" }, { status: 400 });
+    }
+    if (banner && !isSafeUrl(banner)) {
+      return NextResponse.json({ error: "Banner URL must be a valid http(s) or relative URL" }, { status: 400 });
     }
 
     let baseSlug = slugify(title);
@@ -48,6 +57,17 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    const { logAdminAudit } = await import("@/lib/security");
+    const { getClientIp } = await import("@/lib/otp");
+    await logAdminAudit({
+      adminId: admin.id,
+      action: "EVENT_CREATED",
+      targetType: "EVENT",
+      targetId: event.id,
+      details: { title: event.title },
+      ipAddress: getClientIp(req.headers),
+    });
+
     return NextResponse.json({ success: true, event });
   } catch (error: any) {
     if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -58,7 +78,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { searchParams } = new URL(req.url);
     const eventId = searchParams.get("eventId");
 
@@ -67,6 +87,15 @@ export async function DELETE(req: NextRequest) {
     }
 
     await prisma.event.delete({ where: { id: eventId } });
+    const { logAdminAudit } = await import("@/lib/security");
+    const { getClientIp } = await import("@/lib/otp");
+    await logAdminAudit({
+      adminId: admin.id,
+      action: "EVENT_DELETED",
+      targetType: "EVENT",
+      targetId: eventId,
+      ipAddress: getClientIp(req.headers),
+    });
     return NextResponse.json({ success: true, message: "Event deleted" });
   } catch (error: any) {
     if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -7,7 +7,7 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     const body = await req.json();
     const { reason = "Please refine hackathon information and schedule before resubmission." } = body;
@@ -39,12 +39,25 @@ export async function POST(
       },
     });
 
+    const { logAdminAudit } = await import("@/lib/security");
+    const { getClientIp } = await import("@/lib/otp");
+    await logAdminAudit({
+      adminId: admin.id,
+      action: "HACKATHON_REJECTED",
+      targetType: "HACKATHON",
+      targetId: hackathon.id,
+      details: { reason, title: hackathon.title },
+      ipAddress: getClientIp(req.headers),
+    });
+
     return NextResponse.json({
       success: true,
       hackathon: updated,
       message: "Hackathon marked for revision.",
     });
   } catch (error: any) {
+    if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (error.message === "FORBIDDEN_ADMIN_REQUIRED") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return NextResponse.json(
       { error: error.message || "Failed to reject hackathon." },
       { status: 500 }

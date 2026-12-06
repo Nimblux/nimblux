@@ -79,28 +79,71 @@ export async function POST(
     });
 
     // Create winner records
-    for (const w of winners) {
-      if (w.submissionId && w.title) {
-        await prisma.hackathonWinner.create({
+    const validItems = Array.isArray(winners)
+      ? winners.filter((w: any) => w && typeof w.submissionId === "string" && typeof w.title === "string" && w.title.trim())
+      : [];
+
+    if (validItems.length === 0) {
+      return NextResponse.json({ error: "At least one valid winner entry is required" }, { status: 400 });
+    }
+
+    const submissionIds = Array.from(new Set(validItems.map((w: any) => w.submissionId)));
+    const ownedSubmissions = await prisma.hackathonSubmission.findMany({
+      where: {
+        id: { in: submissionIds },
+        hackathonId: hackathon.id,
+      },
+      select: { id: true, teamId: true },
+    });
+
+    if (ownedSubmissions.length !== submissionIds.length) {
+      return NextResponse.json(
+        { error: "One or more submissions do not belong to this hackathon" },
+        { status: 403 }
+      );
+    }
+
+    const teamIds = Array.from(
+      new Set(validItems.map((w: any) => w.teamId).filter((t: unknown): t is string => typeof t === "string" && t.length > 0))
+    );
+    if (teamIds.length > 0) {
+      const ownedTeams = await prisma.hackathonTeam.findMany({
+        where: { id: { in: teamIds }, hackathonId: hackathon.id },
+        select: { id: true },
+      });
+      if (ownedTeams.length !== teamIds.length) {
+        return NextResponse.json(
+          { error: "One or more teams do not belong to this hackathon" },
+          { status: 403 }
+        );
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.hackathonWinner.deleteMany({
+        where: { hackathonId: hackathon.id },
+      });
+
+      for (const w of validItems) {
+        await tx.hackathonWinner.create({
           data: {
             hackathonId: hackathon.id,
             prizeId: w.prizeId || null,
             submissionId: w.submissionId,
             teamId: w.teamId || null,
-            rank: parseInt(w.rank) || 1,
+            rank: parseInt(String(w.rank), 10) || 1,
             title: w.title.trim(),
             prizeAmount: w.prizeAmount ? String(w.prizeAmount) : null,
             currency: w.currency || hackathon.prizeCurrency || "INR",
           },
         });
 
-        // Update submission status to WINNER
-        await prisma.hackathonSubmission.update({
-          where: { id: w.submissionId },
+        await tx.hackathonSubmission.updateMany({
+          where: { id: w.submissionId, hackathonId: hackathon.id },
           data: { status: "WINNER" },
         });
       }
-    }
+    });
 
     // Mark hackathon as COMPLETED
     await prisma.hackathon.update({

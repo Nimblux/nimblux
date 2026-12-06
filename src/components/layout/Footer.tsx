@@ -220,9 +220,39 @@ export default function Footer() {
           {/* Resources & Guides Column */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
-              Resources & Content
+              AI, Learn &amp; Ecosystem
             </h4>
             <ul className="space-y-2.5 text-xs text-[#A9AAA5]">
+              <li>
+                <Link href="/ai" className="text-[#D8B77A] hover:text-[#E7D5B2] font-medium transition-colors">
+                  NIMBLUX AI Career Hub
+                </Link>
+              </li>
+              <li>
+                <Link href="/learn" className="hover:text-[#F5F1E8] transition-colors">
+                  Learn Tracks &amp; Guides
+                </Link>
+              </li>
+              <li>
+                <Link href="/events" className="hover:text-[#F5F1E8] transition-colors">
+                  Events &amp; Sessions
+                </Link>
+              </li>
+              <li>
+                <Link href="/leaderboard" className="hover:text-[#F5F1E8] transition-colors">
+                  Student Leaderboard
+                </Link>
+              </li>
+              <li>
+                <Link href="/showcase" className="hover:text-[#F5F1E8] transition-colors">
+                  Project Showcase
+                </Link>
+              </li>
+              <li>
+                <Link href="/ambassador" className="hover:text-[#F5F1E8] transition-colors">
+                  Campus Ambassadors
+                </Link>
+              </li>
               <li>
                 <Link href="/guides" className="hover:text-[#F5F1E8] transition-colors">
                   Student Guides
@@ -245,9 +275,23 @@ export default function Footer() {
               </li>
               <li>
                 <Link href="/community" className="hover:text-[#F5F1E8] transition-colors">
-                  Community & Connect
+                  Community &amp; Connect
                 </Link>
               </li>
+              <li>
+                <Link href="/partners" className="text-[#8FA58E] hover:underline font-medium transition-colors">
+                  Partner With Us
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Company & Trust Column */}
+          <div>
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
+              Company &amp; Governance
+            </h4>
+            <ul className="space-y-2.5 text-xs text-[#A9AAA5]">
               <li>
                 <Link href="/submit-opportunity" className="text-[#D8B77A] hover:text-[#E7D5B2] font-medium transition-colors">
                   Post Opportunity
@@ -256,6 +300,11 @@ export default function Footer() {
               <li>
                 <Link href="/organize-hackathon" className="hover:text-[#F5F1E8] transition-colors">
                   Organize Hackathon
+                </Link>
+              </li>
+              <li>
+                <Link href="/organizer/onboarding" className="hover:text-[#F5F1E8] transition-colors">
+                  Become an Organizer
                 </Link>
               </li>
               <li>
@@ -268,15 +317,6 @@ export default function Footer() {
                   Report Listing
                 </Link>
               </li>
-            </ul>
-          </div>
-
-          {/* Company & Trust Column */}
-          <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
-              Company & Trust
-            </h4>
-            <ul className="space-y-2.5 text-xs text-[#A9AAA5]">
               <li>
                 <Link href="/about" className="hover:text-[#F5F1E8] transition-colors">
                   About NIMBLUX

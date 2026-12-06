@@ -7,8 +7,17 @@ export async function GET(
   { params }: { params: { id: string; teamId: string } }
 ) {
   try {
-    const team = await prisma.hackathonTeam.findUnique({
-      where: { id: params.teamId },
+    const viewer = await (await import("@/lib/auth")).getCurrentUser().catch(() => null);
+    const hackathon = await prisma.hackathon.findFirst({
+      where: { OR: [{ id: params.id }, { slug: params.id }] },
+      select: { id: true },
+    });
+    if (!hackathon) {
+      return NextResponse.json({ error: "Hackathon not found" }, { status: 404 });
+    }
+
+    const rawTeam = await prisma.hackathonTeam.findFirst({
+      where: { id: params.teamId, hackathonId: hackathon.id },
       include: {
         members: {
           include: {
@@ -21,6 +30,42 @@ export async function GET(
         submission: true,
       },
     });
+
+    if (!rawTeam) {
+      return NextResponse.json({ error: "Team not found" }, { status: 404 });
+    }
+
+    const canViewPrivate =
+      Boolean(viewer) &&
+      (viewer!.role === "ADMIN" ||
+        viewer!.id === rawTeam.leaderId ||
+        rawTeam.members.some((m) => m.userId === viewer!.id));
+
+    const team = {
+      ...rawTeam,
+      code: canViewPrivate ? rawTeam.code : undefined,
+      leader: canViewPrivate
+        ? rawTeam.leader
+        : { id: rawTeam.leader.id, name: rawTeam.leader.name },
+      members: rawTeam.members.map((m) => ({
+        ...m,
+        user: canViewPrivate
+          ? m.user
+          : {
+              id: m.user.id,
+              name: m.user.name,
+              profileImage: m.user.profileImage,
+              college: m.user.college,
+              skills: m.user.skills,
+              githubUrl: m.user.githubUrl,
+              linkedinUrl: m.user.linkedinUrl,
+            },
+      })),
+      submission:
+        rawTeam.submission && (rawTeam.submission.status !== "DRAFT" || canViewPrivate)
+          ? rawTeam.submission
+          : null,
+    };
 
     if (!team) {
       return NextResponse.json({ error: "Team not found." }, { status: 404 });

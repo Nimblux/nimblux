@@ -3,22 +3,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import {
-  Building2,
-  ShieldCheck,
-  Globe,
-  Mail,
-  MapPin,
-  Linkedin,
-  Twitter,
-  Github,
-  Calendar,
-  Briefcase,
-  Code,
-  Sparkles,
-  ExternalLink,
-  ArrowRight,
-} from "lucide-react";
+import { Building2, ShieldCheck, Globe, Mail, MapPin, Linkedin, Twitter, Github, Calendar, Briefcase, Code, Sparkles, ExternalLink, ArrowRight } from "lucide-react";
+import { safeDecodeURIComponent } from "@/lib/security";
+import { isSafeUrl } from "@/lib/url-safety";
 import OpportunityCard, { OpportunityCardData } from "@/components/cards/OpportunityCard";
 import HackathonCard, { HackathonCardData } from "@/components/cards/HackathonCard";
 
@@ -29,14 +16,20 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const decodedSlug = decodeURIComponent(params.slug).replace(/-/g, " ");
+  const decodedSlug = safeDecodeURIComponent(params.slug).replace(/-/g, " ").trim();
+  const compactSlug = decodedSlug.replace(/\s+/g, " ");
 
   const organizer = await prisma.user.findFirst({
     where: {
       OR: [
         { id: params.slug },
-        { organizationName: { equals: decodedSlug, mode: "insensitive" } },
-        { name: { equals: decodedSlug, mode: "insensitive" } },
+        ...(compactSlug
+          ? [
+              { organizationName: { equals: compactSlug, mode: "insensitive" as const } },
+              { name: { equals: compactSlug, mode: "insensitive" as const } },
+              { organizationName: { contains: compactSlug, mode: "insensitive" as const } },
+            ]
+          : []),
       ],
     },
     select: {
@@ -49,12 +42,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 
   if (!organizer) {
-    return { title: "Organizer Not Found | NIMBLUX" };
+    return { title: "Organizer Not Found " };
   }
 
   const name = organizer.organizationName || organizer.name;
   return {
-    title: `${name} — Organizer Profile | NIMBLUX`,
+    title: `${name} — Organizer Profile `,
     description: organizer.organizationBio || `Discover opportunities and hackathons hosted by ${name} on NIMBLUX.`,
     openGraph: {
       title: `${name} on NIMBLUX`,
@@ -65,14 +58,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function OrganizerPublicProfilePage({ params }: PageProps) {
-  const decodedSlug = decodeURIComponent(params.slug).replace(/-/g, " ");
+  const decodedSlug = safeDecodeURIComponent(params.slug).replace(/-/g, " ").trim();
+  const compactSlug = decodedSlug.replace(/\s+/g, " ");
 
   const organizer = await prisma.user.findFirst({
     where: {
       OR: [
         { id: params.slug },
-        { organizationName: { equals: decodedSlug, mode: "insensitive" } },
-        { name: { equals: decodedSlug, mode: "insensitive" } },
+        ...(compactSlug
+          ? [
+              { organizationName: { equals: compactSlug, mode: "insensitive" as const } },
+              { name: { equals: compactSlug, mode: "insensitive" as const } },
+              { organizationName: { contains: compactSlug, mode: "insensitive" as const } },
+            ]
+          : []),
       ],
     },
     select: {
@@ -119,11 +118,11 @@ export default async function OrganizerPublicProfilePage({ params }: PageProps) 
     },
   });
 
-  // Fetch approved hackathons hosted by this organizer
+  // Fetch published/approved/completed hackathons hosted by this organizer
   const hackathons = await prisma.hackathon.findMany({
     where: {
       createdById: organizer.id,
-      status: "APPROVED",
+      status: { in: ["PUBLISHED", "APPROVED", "COMPLETED"] },
     },
     orderBy: { createdAt: "desc" },
     include: {
@@ -189,7 +188,7 @@ export default async function OrganizerPublicProfilePage({ params }: PageProps) 
                     <span>{organizer.organizationLocation}</span>
                   </span>
                 )}
-                {organizer.organizationWebsite && (
+                {organizer.organizationWebsite && isSafeUrl(organizer.organizationWebsite) && (
                   <a
                     href={organizer.organizationWebsite}
                     target="_blank"
@@ -208,7 +207,7 @@ export default async function OrganizerPublicProfilePage({ params }: PageProps) 
 
           {/* Social Links */}
           <div className="flex items-center space-x-2 self-start">
-            {organizer.organizationLinkedin && (
+            {organizer.organizationLinkedin && isSafeUrl(organizer.organizationLinkedin) && (
               <a
                 href={organizer.organizationLinkedin}
                 target="_blank"
@@ -219,7 +218,7 @@ export default async function OrganizerPublicProfilePage({ params }: PageProps) 
                 <Linkedin className="w-4 h-4" />
               </a>
             )}
-            {organizer.organizationTwitter && (
+            {organizer.organizationTwitter && isSafeUrl(organizer.organizationTwitter) && (
               <a
                 href={organizer.organizationTwitter}
                 target="_blank"
@@ -230,7 +229,7 @@ export default async function OrganizerPublicProfilePage({ params }: PageProps) 
                 <Twitter className="w-4 h-4" />
               </a>
             )}
-            {organizer.organizationGithub && (
+            {organizer.organizationGithub && isSafeUrl(organizer.organizationGithub) && (
               <a
                 href={organizer.organizationGithub}
                 target="_blank"

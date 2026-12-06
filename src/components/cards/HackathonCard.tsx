@@ -119,7 +119,8 @@ export default function HackathonCard({ hackathon, compact = false }: HackathonC
             {hackathon.organizerLogo && !logoError ? (
               <img
                 src={hackathon.organizerLogo}
-                alt={hackathon.organizerName}
+                alt=""
+                aria-hidden="true"
                 className="w-full h-full object-cover rounded-xl"
                 onError={() => setLogoError(true)}
               />

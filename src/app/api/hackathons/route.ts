@@ -46,6 +46,7 @@ export async function GET(req: NextRequest) {
       where.hasPrizePool = true;
     }
 
+    const andClauses: any[] = [];
     const now = new Date();
     if (regStatus === "open") {
       where.isRegistrationOpen = true;
@@ -55,21 +56,26 @@ export async function GET(req: NextRequest) {
       where.isRegistrationOpen = true;
       where.regEndDate = { gte: now, lte: threeDaysFromNow };
     } else if (regStatus === "closed") {
-      where.OR = [
-        { isRegistrationOpen: false },
-        { regEndDate: { lt: now } },
-      ];
+      andClauses.push({
+        OR: [{ isRegistrationOpen: false }, { regEndDate: { lt: now } }],
+      });
     }
 
     if (q && q.trim()) {
-      const term = q.trim().toLowerCase();
-      where.OR = [
-        { title: { contains: term, mode: "insensitive" } },
-        { shortDescription: { contains: term, mode: "insensitive" } },
-        { description: { contains: term, mode: "insensitive" } },
-        { organizerName: { contains: term, mode: "insensitive" } },
-        { location: { contains: term, mode: "insensitive" } },
-      ];
+      const term = q.trim();
+      andClauses.push({
+        OR: [
+          { title: { contains: term, mode: "insensitive" } },
+          { shortDescription: { contains: term, mode: "insensitive" } },
+          { description: { contains: term, mode: "insensitive" } },
+          { organizerName: { contains: term, mode: "insensitive" } },
+          { location: { contains: term, mode: "insensitive" } },
+        ],
+      });
+    }
+
+    if (andClauses.length > 0) {
+      where.AND = andClauses;
     }
 
     let orderBy: any = { createdAt: "desc" };

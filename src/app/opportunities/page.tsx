@@ -113,17 +113,19 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
   }
 
   if (comp === "paid") {
-    andClauses.push({
-      OR: [{ stipend: { not: null } }, { salary: { not: null } }, { hasPrizePool: true }],
-    });
+    where.compensationType = "PAID";
   } else if (comp === "unpaid") {
-    andClauses.push({ stipend: null, salary: null });
+    where.compensationType = "UNPAID";
+  } else if (comp === "not_disclosed") {
+    where.compensationType = "NOT_DISCLOSED";
   }
 
   if (fee === "free" || paid === "free") {
-    where.isPaid = false;
+    where.feeType = "FREE";
   } else if (fee === "paid" || paid === "paid") {
-    where.isPaid = true;
+    where.feeType = "PAID";
+  } else if (fee === "not_disclosed") {
+    where.feeType = "NOT_DISCLOSED";
   }
 
   if (featured === "true") {

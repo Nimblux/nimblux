@@ -15,6 +15,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { formatDate, getRegistrationStatusBadge } from "@/lib/utils";
+import { isSafeUrl } from "@/lib/url-safety";
 
 export default function MyRegistrationsPage() {
   const [loading, setLoading] = useState(true);
@@ -139,7 +140,7 @@ export default function MyRegistrationsPage() {
                   </div>
 
                   {/* Meeting URL if available & registered */}
-                  {!isCancelled && opp?.meetingUrl && (
+                  {!isCancelled && opp?.meetingUrl && isSafeUrl(opp.meetingUrl) && (
                     <div className="p-3 rounded-2xl bg-forest-500/10 border border-forest-500/20 text-xs flex items-center justify-between">
                       <div className="flex items-center space-x-2 text-forest-300 font-mono text-[11px]">
                         <Video className="w-4 h-4" />

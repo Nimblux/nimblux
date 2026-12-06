@@ -22,14 +22,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!opportunity) {
     return {
-      title: "Opportunity Not Found | NIMBLUX",
+      title: "Opportunity Not Found",
       robots: { index: false, follow: false },
     };
   }
 
   const canonicalUrl = `https://www.nimblux.xyz/opportunity/${opportunity.slug}`;
   const isExpired = new Date(opportunity.deadline).getTime() < Date.now();
-  const title = `${opportunity.title} at ${opportunity.organization}${isExpired ? " (Closed)" : ""} | NIMBLUX`;
+  const title = `${opportunity.title} at ${opportunity.organization}${isExpired ? " (Closed)" : ""}`;
   const desc = opportunity.description.slice(0, 160);
 
   return {

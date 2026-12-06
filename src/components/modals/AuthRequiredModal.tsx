@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
+import OtpVerificationCard from "@/components/auth/OtpVerificationCard";
+import { sanitizeRedirectPath } from "@/lib/url-safety";
 
 interface AuthRequiredModalProps {
   isOpen: boolean;
@@ -53,6 +55,10 @@ export default function AuthRequiredModal({
   const [regDegree, setRegDegree] = useState("");
   const [regGradYear, setRegGradYear] = useState("2026");
 
+  // Email verification step when OTP is required
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
+  const [pendingVerificationName, setPendingVerificationName] = useState<string | undefined>(undefined);
+
   if (!isOpen) return null;
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -70,6 +76,12 @@ export default function AuthRequiredModal({
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Failed to sign in.");
+      }
+
+      if (data.requiresVerification) {
+        setPendingVerificationEmail(data.email || loginEmail.trim());
+        setPendingVerificationName(undefined);
+        return;
       }
 
       onAuthenticated(data.user);
@@ -103,6 +115,12 @@ export default function AuthRequiredModal({
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Failed to create account.");
+      }
+
+      if (data.requiresVerification) {
+        setPendingVerificationEmail(data.email || regEmail.trim());
+        setPendingVerificationName(regName.trim() || undefined);
+        return;
       }
 
       onAuthenticated(data.user);
@@ -150,64 +168,82 @@ export default function AuthRequiredModal({
           </div>
         </div>
 
-        {/* Google Sign-In */}
-        <div className="mb-5 space-y-3">
-          <GoogleSignInButton
-            redirectUrl={redirectUrl || (typeof window !== "undefined" ? window.location.pathname : "/dashboard")}
-            onError={(msg) => setError(msg)}
+        {/* Inline Verification vs Auth Forms */}
+        {pendingVerificationEmail ? (
+          <OtpVerificationCard
+            email={pendingVerificationEmail}
+            name={pendingVerificationName}
+            onSuccess={(verifiedUser) => {
+              setPendingVerificationEmail(null);
+              onAuthenticated(verifiedUser);
+              onClose();
+            }}
+            onEditEmail={() => {
+              setPendingVerificationEmail(null);
+              setError("");
+            }}
+            submitButtonText="Verify & Continue"
           />
+        ) : (
+          <>
+            {/* Google Sign-In */}
+            <div className="mb-5 space-y-3">
+              <GoogleSignInButton
+                redirectUrl={sanitizeRedirectPath(redirectUrl, typeof window !== "undefined" ? window.location.pathname : "/dashboard")}
+                onError={(msg) => setError(msg)}
+              />
 
-          <div className="relative flex items-center justify-center">
-            <div className="border-t border-white/[0.08] w-full" />
-            <span className="bg-[#111615] px-3 text-[10.5px] font-mono text-[#7E807B] uppercase tracking-wider">
-              OR
-            </span>
-            <div className="border-t border-white/[0.08] w-full" />
-          </div>
-        </div>
+              <div className="relative flex items-center justify-center">
+                <div className="border-t border-white/[0.08] w-full" />
+                <span className="bg-[#111615] px-3 text-[10.5px] font-mono text-[#7E807B] uppercase tracking-wider">
+                  OR
+                </span>
+                <div className="border-t border-white/[0.08] w-full" />
+              </div>
+            </div>
 
-        {/* Tab Switcher */}
-        <div className="grid grid-cols-2 p-1 rounded-[10px] bg-[#090B0B] border border-white/[0.06] mb-5">
-          <button
-            type="button"
-            onClick={() => {
-              setTab("login");
-              setError("");
-            }}
-            className={`py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
-              tab === "login"
-                ? "bg-[#151A18] text-[#F5F1E8] shadow-sm"
-                : "text-[#A9AAA5] hover:text-[#F5F1E8]"
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab("register");
-              setError("");
-            }}
-            className={`py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
-              tab === "register"
-                ? "bg-[#151A18] text-[#F5F1E8] shadow-sm"
-                : "text-[#A9AAA5] hover:text-[#F5F1E8]"
-            }`}
-          >
-            Create Account
-          </button>
-        </div>
+            {/* Tab Switcher */}
+            <div className="grid grid-cols-2 p-1 rounded-[10px] bg-[#090B0B] border border-white/[0.06] mb-5">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("login");
+                  setError("");
+                }}
+                className={`py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
+                  tab === "login"
+                    ? "bg-[#151A18] text-[#F5F1E8] shadow-sm"
+                    : "text-[#A9AAA5] hover:text-[#F5F1E8]"
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("register");
+                  setError("");
+                }}
+                className={`py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
+                  tab === "register"
+                    ? "bg-[#151A18] text-[#F5F1E8] shadow-sm"
+                    : "text-[#A9AAA5] hover:text-[#F5F1E8]"
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
 
-        {/* Error Alert */}
-        {error && (
-          <div className="mb-4 p-3 rounded-[9px] bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs leading-relaxed">
-            {error}
-          </div>
-        )}
+            {/* Error Alert */}
+            {error && (
+              <div className="mb-4 p-3 rounded-[9px] bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs leading-relaxed">
+                {error}
+              </div>
+            )}
 
-        {/* Login Form */}
-        {tab === "login" ? (
-          <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+            {/* Login Form */}
+            {tab === "login" ? (
+              <form onSubmit={handleLoginSubmit} className="space-y-3.5">
             <div>
               <label className="block text-[11px] font-mono text-[#A9AAA5] mb-1 uppercase tracking-wider">
                 Email Address
@@ -369,16 +405,19 @@ export default function AuthRequiredModal({
             </button>
           </form>
         )}
+          </>
+        )}
 
         {/* Footer Link to full pages */}
         <div className="mt-5 pt-4 border-t border-white/[0.06] text-center">
           {redirectUrl ? (
             <Link
-              href={
-                redirectUrl.startsWith("/login")
-                  ? redirectUrl
-                  : `/login?redirect=${encodeURIComponent(redirectUrl)}`
-              }
+              href={(() => {
+                const safe = sanitizeRedirectPath(redirectUrl, "/dashboard");
+                return safe.startsWith("/login")
+                  ? safe
+                  : `/login?redirect=${encodeURIComponent(safe)}`;
+              })()}
               className="text-[11px] text-[#A9AAA5] hover:text-[#D8B77A] transition-colors inline-flex items-center space-x-1"
             >
               <span>Or open full sign in page</span>

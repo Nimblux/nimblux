@@ -22,14 +22,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!hackathon) {
     return {
-      title: "Hackathon Not Found | NIMBLUX",
+      title: "Hackathon Not Found",
       robots: { index: false, follow: false },
     };
   }
 
   const canonicalUrl = `https://www.nimblux.xyz/hackathon/${hackathon.slug}`;
   const isExpired = new Date(hackathon.endDate).getTime() < Date.now();
-  const title = `${hackathon.title} — Organized by ${hackathon.organizerName}${isExpired ? " (Completed)" : ""} | NIMBLUX`;
+  const title = `${hackathon.title} — Organized by ${hackathon.organizerName}${isExpired ? " (Completed)" : ""}`;
   const desc = hackathon.shortDescription.slice(0, 160);
 
   return {

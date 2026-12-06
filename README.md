@@ -1,47 +1,55 @@
-# NIMBLUX — Technology • Innovation • Community
+# NIMBLUX 2.0
 
-**Website:** [https://www.nimblux.xyz](https://www.nimblux.xyz)  
-**Repository:** [https://github.com/Nimblux/nimblux](https://github.com/Nimblux/nimblux)
+**Discover. Learn. Build. Get Hired.**  
+Official website: [https://www.nimblux.xyz](https://www.nimblux.xyz)  
+Philosophy: *Technology • Innovation • Community*
 
-NIMBLUX is a student-focused technology and career ecosystem providing verified internships, jobs, hackathons, scholarships, competitions, workshops, curated learning resources, event photo galleries, and cryptographically verifiable digital credentials.
+NIMBLUX is an independent AI-powered student ecosystem built with Next.js 14 (App Router), TypeScript, Tailwind CSS, Prisma 5, and PostgreSQL — connecting verified internships, jobs, hackathons, scholarships, learning tracks, project showcases, verifiable digital credentials, and career tools in one platform.
 
-## Tech Stack
+---
 
-- **Framework:** Next.js `14.2.35` (App Router, SSR/ISR, TypeScript strict mode)
-- **Styling & UI:** React 18, Tailwind CSS, dark & gold design tokens (`#090B0B`, `#111615`, `#D8B77A`, `#F5F1E8`), `next/font/google` (`Inter`, `JetBrains_Mono`)
-- **Database & ORM:** PostgreSQL via Prisma (`5.22.0`)
-- **PDF & Credential Engine:** `pdf-lib` + `@pdf-lib/fontkit` (embedded OFL NotoSans/NotoSerif/JetBrainsMono/NotoSansDevanagari TTF fonts + 8 bundled handwritten signature TTFs in `public/fonts/signatures/`), `qrcode`, SHA-256 integrity hashing, clickable PDF URI annotations, PNG export, collision guard, and immutable issuance snapshots
-- **Certificate Signature Studio:** 4 signature modes (`UPLOAD` PNG/JPG/WebP/SVG with background removal & crop, `DRAW` mouse/touch/stylus pad with Undo/Redo & transparent PNG export, `TYPE` across 8 OFL handwritten fonts, and `TEXT_ONLY`), 0–6 direct canvas draggable/resizable blocks, and versioned RBAC Signature Library
-- **Media Storage:** Cloudinary (`nimblux/gallery`, `nimblux/certificates`, and authenticated `nimblux/signatures` with EXIF removal)
-- **Email Delivery:** Nodemailer SMTP with HTML escaping, optional PDF attachments, and delivery status tracking
-- **Validation & Testing:** Zod, Vitest (`6` suites / `36` passing tests), jsQR, pngjs
+## Key Capabilities
 
-## Local Development Setup
+- **Verified Opportunity Discovery (`/opportunities`, `/[category]`, `/events`):** Full-text & `⌘K` command search, clear separation between **Compensation** (`Paid` / `Unpaid` / `Not disclosed`) and **Registration Fee** (`Free` / `Paid` / `Not disclosed`), verified status tracking, and deadline alerts.
+- **Student Career Workspace (`/dashboard/*`):** Unified application timelines distinguishing verified Native applications from Self-Tracked External entries, interactive Deadlines Calendar with `.ics` and Google Calendar exports, and privacy/data export controls.
+- **Independent NIMBLUX AI (`/ai`):** Explainable opportunity matching with strict mandatory eligibility gates, private resume upload (PDF/DOCX/TXT) & analyzer, career assistant, skill gap analyzer, roadmap generator, cover letter & interview coach.
+- **Organizer & Hackathon Studio (`/organizer/*`, `/hackathons`):** Multi-stage candidate pipelines, custom screening form builder (`TEXT`, `TEXTAREA`, `SELECT`, `MULTISELECT`, `URL`, `NUMBER`, `CHECKBOX`, `FILE`), previewable bulk decision updates, CSV exports, team management, weighted judging, and QR-verifiable PDF certificates (`/certificates/verify`).
+- **Ecosystem, Community & Governance:** Student Builder Leaderboard (`/leaderboard`), Verified Referrals Ledger (`/referrals`), Campus Ambassadors (`/ambassador`), Project Showcase (`/showcase`), Learning Tracks (`/learn`), Partnership Portal (`/partners`), and Admin Operations (`/admin/operations` with runtime feature flags & audit logs).
+
+---
+
+## Quick Start
 
 ```bash
 npm install
+cp .env.example .env   # Configure PostgreSQL & required secrets
 npx prisma generate
-npx prisma db push
 npm run dev
 ```
 
-Copy [.env.example](./.env.example) to `.env` and populate your PostgreSQL, JWT, Cloudinary, Google OAuth, and SMTP credentials.
-
-## Verification & Quality Scripts
+Verify builds and test suites:
 
 ```bash
-npm run typecheck   # Strict TypeScript check
-npm run lint        # Next.js ESLint check
-npm test            # Vitest suites (security, certificates, signature modes, QR decoding, gallery, SEO)
-npm run build       # Prisma generate + Next.js production build
+npm run typecheck
+npm run lint
+npm test
+npm run build
 ```
 
-## Key Modules & Routes
+---
 
-- **Opportunity Discovery & Details:** `/opportunities`, `/[category]`, `/opportunity/[slug]`, `/daily`
-- **Hackathons:** `/hackathons`, `/hackathon/[slug]`, `/api/hackathons/[id]/checkin`
-- **Event Gallery (Admin-Only Upload):** `/gallery`, `/gallery/[slug]`, `/admin/gallery`
-- **Certificates & Public Verification:** `/certificates`, `/certificates/verify/[credentialId]`, `/admin/certificates`, `/organizer/certificates`, `/dashboard/certificates`
-- **Student & Organizer Workspaces:** `/dashboard`, `/passport/[id]`, `/organizer`, `/admin`
+## Project Documentation Index
 
-For full audit, P0 regression root-cause analysis, migration, security, SEO, and rollback documentation, see [docs/PRODUCTION_UPGRADE_DELIVERABLES.md](./docs/PRODUCTION_UPGRADE_DELIVERABLES.md).
+- [`PROJECT_AUDIT.md`](file:///d:/Nimblux%20-%20Website/PROJECT_AUDIT.md) — Security, logic & UX audit findings (P0–P3)
+- [`IMPLEMENTATION_PLAN.md`](file:///d:/Nimblux%20-%20Website/IMPLEMENTATION_PLAN.md) — Phased NIMBLUX 2.0 execution roadmap
+- [`ARCHITECTURE.md`](file:///d:/Nimblux%20-%20Website/ARCHITECTURE.md) — System architecture & platform independence principles
+- [`DATABASE_SCHEMA.md`](file:///d:/Nimblux%20-%20Website/DATABASE_SCHEMA.md) — PostgreSQL schema & backward-compatible migrations
+- [`API_DOCUMENTATION.md`](file:///d:/Nimblux%20-%20Website/API_DOCUMENTATION.md) — Backend route contracts & authorization requirements
+- [`SECURITY.md`](file:///d:/Nimblux%20-%20Website/SECURITY.md) — Security controls & RBAC matrix
+- [`AI_ARCHITECTURE.md`](file:///d:/Nimblux%20-%20Website/AI_ARCHITECTURE.md) — Independent NIMBLUX AI design, privacy & matching gates
+- [`SEO_REPORT.md`](file:///d:/Nimblux%20-%20Website/SEO_REPORT.md) — Canonicalization, sitemaps, robots & structured schema
+- [`PERFORMANCE_REPORT.md`](file:///d:/Nimblux%20-%20Website/PERFORMANCE_REPORT.md) — Measured bundle sizes & indexing improvements
+- [`TEST_REPORT.md`](file:///d:/Nimblux%20-%20Website/TEST_REPORT.md) — Automated test & live HTTP verification results
+- [`DEPLOYMENT_GUIDE.md`](file:///d:/Nimblux%20-%20Website/DEPLOYMENT_GUIDE.md) — Production rollout, feature flags & rollback procedure
+- [`ENVIRONMENT_VARIABLES.md`](file:///d:/Nimblux%20-%20Website/ENVIRONMENT_VARIABLES.md) — Required & optional runtime secrets
+- [`CHANGELOG.md`](file:///d:/Nimblux%20-%20Website/CHANGELOG.md) — Release history

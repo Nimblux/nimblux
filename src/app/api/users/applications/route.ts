@@ -10,6 +10,9 @@ export async function GET(req: NextRequest) {
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       include: {
+        statusHistory: {
+          orderBy: { createdAt: "asc" },
+        },
         opportunity: {
           select: {
             id: true,
@@ -23,9 +26,14 @@ export async function GET(req: NextRequest) {
             location: true,
             mode: true,
             deadline: true,
+            decisionDate: true,
+            isExternal: true,
+            applicationUrl: true,
             startDate: true,
             stipend: true,
             salary: true,
+            compensationType: true,
+            feeType: true,
             status: true,
           },
         },

@@ -33,6 +33,8 @@ import {
 import { formatDate, getDaysRemaining, getWorkModeBadge, getApplicationStageBadge, getRegistrationStatusBadge, slugify } from "@/lib/utils";
 import { formatCurrency } from "@/lib/hackathon";
 import { CATEGORIES, OPPORTUNITY_TYPES } from "@/lib/constants";
+import { isSafeUrl } from "@/lib/url-safety";
+import { deriveFinancialDisplay } from "@/lib/compensation";
 import ShareModal from "@/components/modals/ShareModal";
 import ReportModal from "@/components/modals/ReportModal";
 import OpportunityApplyModal from "@/components/modals/OpportunityApplyModal";
@@ -64,6 +66,8 @@ interface OpportunityDetailProps {
     meetingUrl?: string | null;
     agenda?: string | null;
     customQuestions?: string | null;
+    customFormSchema?: string | null;
+    decisionDate?: string | Date | null;
     hasPrizePool?: boolean;
     totalPrizePool?: string | null;
     prizeCurrency?: string | null;
@@ -132,10 +136,14 @@ export default function OpportunityDetailClient({
 
   // Check if current user has already applied / registered
   const checkParticipationStatus = () => {
+    if (!currentUser?.id) {
+      setCheckingStatus(false);
+      return;
+    }
     setCheckingStatus(true);
     if (isApplicationFlow) {
       fetch(`/api/opportunities/${opportunity.id}/apply`)
-        .then((res) => res.json())
+        .then((res) => (res.ok ? res.json() : ({} as Record<string, any>)))
         .then((data) => {
           if (data.application) setUserApplication(data.application);
         })
@@ -143,7 +151,7 @@ export default function OpportunityDetailClient({
         .finally(() => setCheckingStatus(false));
     } else {
       fetch(`/api/opportunities/${opportunity.id}/register`)
-        .then((res) => res.json())
+        .then((res) => (res.ok ? res.json() : ({} as Record<string, any>)))
         .then((data) => {
           if (data.registration) setUserRegistration(data.registration);
         })
@@ -153,13 +161,25 @@ export default function OpportunityDetailClient({
   };
 
   useEffect(() => {
+    if (!currentUser?.id) {
+      setCheckingStatus(false);
+      return;
+    }
     checkParticipationStatus();
     fetch("/api/users/views", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ opportunityId: opportunity.id }),
     }).catch(() => {});
-  }, [opportunity.id, isApplicationFlow]);
+    fetch("/api/users/reminders")
+      .then((r) => (r.ok ? r.json() : { reminders: [] }))
+      .then((d) => {
+        if (Array.isArray(d.reminders)) {
+          setReminderSaved(d.reminders.some((rem: any) => rem.opportunityId === opportunity.id));
+        }
+      })
+      .catch(() => {});
+  }, [opportunity.id, isApplicationFlow, currentUser?.id]);
 
   const handleToggleReminder = async () => {
     if (!currentUser) {
@@ -348,10 +368,30 @@ export default function OpportunityDetailClient({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-[12px] bg-[#0E1110] border border-white/[0.06] mb-6">
               <div>
                 <div className="text-[10.5px] font-mono text-[#7E807B] uppercase tracking-wider">
-                  {opportunity.stipend ? "Stipend" : opportunity.salary ? "Salary" : opportunity.price ? "Fee" : "Compensation"}
+                  {(() => {
+                    const f = deriveFinancialDisplay(opportunity);
+                    if (opportunity.stipend) return "Stipend";
+                    if (opportunity.salary) return "Salary";
+                    if (f.compensationType === "PAID") return "Compensation";
+                    if (f.compensationType === "UNPAID") return "Compensation";
+                    return "Registration Fee";
+                  })()}
                 </div>
                 <div className="text-xs sm:text-sm font-bold text-[#8FA58E] mt-0.5 font-mono truncate">
-                  {opportunity.stipend || opportunity.salary || opportunity.price || opportunity.registrationFee || "Free"}
+                  {(() => {
+                    const f = deriveFinancialDisplay(opportunity);
+                    return f.compensationType !== "NOT_DISCLOSED"
+                      ? f.compensationLabel
+                      : f.feeLabel;
+                  })()}
+                </div>
+                <div className="text-[10px] font-mono text-[#7E807B] mt-0.5 truncate">
+                  {(() => {
+                    const f = deriveFinancialDisplay(opportunity);
+                    return f.compensationType !== "NOT_DISCLOSED"
+                      ? f.feeLabel
+                      : "Comp. not disclosed";
+                  })()}
                 </div>
               </div>
 
@@ -432,7 +472,7 @@ export default function OpportunityDetailClient({
                       You are already registered. 🎟️
                     </div>
                     <div className="text-[11px] text-[#A9AAA5] font-mono mt-0.5">
-                      Status: <span className="text-[#8FA58E] font-bold">{userRegistration.status}</span> • {userRegistration.attended ? "Checked In ✓" : "Pass Confirmed"}
+                      Status: <span className="text-[#8FA58E] font-bold">{userRegistration.status}</span> • {userRegistration.attendanceMarked ? "Checked In ✓" : "Pass Confirmed"}
                     </div>
                   </div>
                 </div>
@@ -651,16 +691,63 @@ export default function OpportunityDetailClient({
                 <span>Opportunity Closed</span>
               </button>
             ) : isExternal ? (
-              <a
-                href={opportunity.externalUrl || opportunity.applicationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={handleExternalClick}
-                className="w-full flex items-center justify-center space-x-2 py-3 px-6 rounded-[9px] font-semibold text-xs sm:text-sm text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all text-center"
-              >
-                <span>Apply on Official Website</span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
+              isSafeUrl(opportunity.externalUrl || opportunity.applicationUrl) ? (
+                <div className="space-y-2.5">
+                  <a
+                    href={opportunity.externalUrl || opportunity.applicationUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={handleExternalClick}
+                    className="w-full flex items-center justify-center space-x-2 py-3 px-6 rounded-[9px] font-semibold text-xs sm:text-sm text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all text-center"
+                  >
+                    <span>Apply on Official Website</span>
+                    <ExternalLink className="w-4 h-4" />
+                  </a>
+                  {userApplication ? (
+                    <Link
+                      href="/dashboard/applications"
+                      className="w-full flex items-center justify-center space-x-2 py-2 px-4 rounded-[9px] text-xs font-medium text-[#8FA58E] bg-[#8FA58E]/10 border border-[#8FA58E]/30 hover:bg-[#8FA58E]/20 transition-all text-center"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Tracked as Submitted Externally • View Status</span>
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!currentUser) {
+                          setAuthModalOpen(true);
+                          return;
+                        }
+                        const res = await fetch(`/api/opportunities/${opportunity.id}/apply`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            name: currentUser.name,
+                            email: currentUser.email,
+                            statusSource: "EXTERNAL_SELF_REPORTED",
+                          }),
+                        });
+                        const d = await res.json();
+                        if (res.ok && d.application) setUserApplication(d.application);
+                      }}
+                      className="w-full flex items-center justify-center space-x-1.5 py-2 px-4 rounded-[9px] text-[11.5px] font-medium text-[#A9AAA5] hover:text-[#F5F1E8] bg-[#151A18] border border-white/[0.08] transition-colors"
+                    >
+                      <Send className="w-3 h-3" />
+                      <span>I Applied Externally — Track Status on NIMBLUX</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full flex items-center justify-center space-x-2 py-3 px-6 rounded-[9px] font-semibold text-xs sm:text-sm text-[#7E807B] bg-[#151A18] border border-white/[0.08] cursor-not-allowed text-center"
+                >
+                  <AlertCircle className="w-4 h-4" />
+                  <span>External Link Unavailable</span>
+                </button>
+              )
             ) : isApplicationFlow ? (
               <button
                 type="button"
@@ -866,7 +953,7 @@ export default function OpportunityDetailClient({
           <span className="px-4 py-2 rounded-lg bg-[#151A18] text-[#7E807B] text-xs font-semibold border border-white/[0.08] flex-shrink-0">
             Closed
           </span>
-        ) : isExternal ? (
+        ) : isExternal && isSafeUrl(opportunity.externalUrl || opportunity.applicationUrl) ? (
           <a
             href={opportunity.externalUrl || opportunity.applicationUrl}
             target="_blank"

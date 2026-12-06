@@ -37,13 +37,10 @@ export async function POST(req: NextRequest) {
 
     // If still no opp found, create or link to first approved or log in details
     if (!targetOppId) {
-      // Find fallback or return descriptive message
-      const fallback = await prisma.opportunity.findFirst({ select: { id: true } });
-      if (fallback) {
-        targetOppId = fallback.id;
-      } else {
-        return NextResponse.json({ error: "Opportunity could not be located." }, { status: 400 });
-      }
+      return NextResponse.json(
+        { error: "A valid target opportunity ID or slug is required to submit a report." },
+        { status: 400 }
+      );
     }
 
     const report = await prisma.report.create({

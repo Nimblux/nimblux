@@ -18,7 +18,7 @@ export async function GET(
       },
       include: {
         createdBy: {
-          select: { id: true, name: true, email: true, profileImage: true, college: true },
+          select: { id: true, name: true, profileImage: true, college: true },
         },
         tracks: {
           orderBy: { createdAt: "asc" },

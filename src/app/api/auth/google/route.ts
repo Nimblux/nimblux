@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
       // Existing user: Link Google ID and update profile image if empty
       if (user.status === "SUSPENDED") {
         return NextResponse.json(
-          { error: "Your account has been suspended. Please contact support@nimblux.com." },
+          { error: "Your account has been suspended. Please contact support@nimblux.xyz." },
           { status: 403 }
         );
       }

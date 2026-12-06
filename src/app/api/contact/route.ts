@@ -22,14 +22,29 @@ export async function POST(req: NextRequest) {
     }
 
     // Prepare email notification to team
-    const emailSubject = `[NIMBLUX Contact] ${subject}: from ${name}`;
+    const { checkRateLimit, escapeHtml } = await import("@/lib/security");
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const rl = checkRateLimit(`contact:${ip}`, 5, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many contact requests. Please wait a few minutes before sending another message." },
+        { status: 429 }
+      );
+    }
+
+    const safeName = escapeHtml(String(name).slice(0, 120));
+    const safeEmail = escapeHtml(String(email).slice(0, 200));
+    const safeSubject = escapeHtml(String(subject).slice(0, 200));
+    const safeMessage = escapeHtml(String(message).slice(0, 5000));
+
+    const emailSubject = `[NIMBLUX Contact] ${String(subject).replace(/[\r\n]+/g, " ").slice(0, 120)}: from ${String(name).replace(/[\r\n]+/g, " ").slice(0, 80)}`;
     const emailBody = `
       <h3>New Inquiry from NIMBLUX Contact Form</h3>
-      <p><strong>Name:</strong> ${name}</p>
-      <p><strong>Email:</strong> ${email}</p>
-      <p><strong>Topic:</strong> ${subject}</p>
+      <p><strong>Name:</strong> ${safeName}</p>
+      <p><strong>Email:</strong> ${safeEmail}</p>
+      <p><strong>Topic:</strong> ${safeSubject}</p>
       <p><strong>Message:</strong></p>
-      <div style="background: #f4f4f4; padding: 12px; border-radius: 6px; white-space: pre-wrap;">${message}</div>
+      <div style="background: #f4f4f4; padding: 12px; border-radius: 6px; white-space: pre-wrap;">${safeMessage}</div>
     `;
 
     // Attempt delivery via SMTP

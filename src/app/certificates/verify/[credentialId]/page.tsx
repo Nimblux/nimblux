@@ -14,7 +14,7 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const code = safeDecodeURIComponent(params.credentialId).trim().toUpperCase();
   return {
-    title: `Verify Credential ${code} | NIMBLUX`,
+    title: `Verify Credential ${code} `,
     description: `Public credential verification portal for NIMBLUX credential ${code}.`,
     robots: { index: false, follow: false },
   };

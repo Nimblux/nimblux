@@ -56,6 +56,19 @@ export default function MyApplicationsPage() {
     }
   };
 
+  const handleUpdateTrackedAppStatus = async (opportunityId: string, status: string) => {
+    const res = await fetch(`/api/opportunities/${opportunityId}/apply`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      setStatusMessage("Self-tracked application milestone updated.");
+      loadData();
+      setTimeout(() => setStatusMessage(""), 2500);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-[50vh] flex items-center justify-center">
@@ -109,6 +122,13 @@ export default function MyApplicationsPage() {
               const opp = app.opportunity;
               const badge = getApplicationStageBadge(app.status);
               const currentStageIndex = APPLICATION_STAGES.findIndex((s) => s.key === app.status);
+              const isExternalSelfReported = app.statusSource === "EXTERNAL_SELF_REPORTED";
+              const decisionDue = app.decisionExpectedAt || opp?.decisionDate;
+              const isDecisionDelayed =
+                Boolean(decisionDue) &&
+                new Date(decisionDue).getTime() < Date.now() &&
+                ["SUBMITTED", "UNDER_REVIEW", "SHORTLISTED"].includes(app.status);
+
               return (
                 <div
                   key={app.id}
@@ -116,7 +136,18 @@ export default function MyApplicationsPage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <div className="text-xs text-[#A9AAA5]">{opp?.organization}</div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="text-xs text-[#A9AAA5]">{opp?.organization}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold border ${
+                            isExternalSelfReported
+                              ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                              : "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                          }`}
+                        >
+                          {isExternalSelfReported ? "External (Self-Tracked)" : "NIMBLUX Verified Native"}
+                        </span>
+                      </div>
                       <Link
                         href={`/opportunity/${opp?.slug}`}
                         className="font-bold text-base text-[#F5F1E8] hover:text-[#D8B77A]"
@@ -125,12 +156,38 @@ export default function MyApplicationsPage() {
                       </Link>
                       <div className="text-[11px] text-[#7E807B] font-mono mt-0.5">
                         Submitted {formatDate(app.createdAt)}
+                        {decisionDue ? ` • Expected decision: ${formatDate(decisionDue)}` : ""}
                       </div>
                     </div>
-                    <span className={`px-3 py-1 rounded-lg text-xs font-mono ${badge.className}`}>
-                      {badge.label}
-                    </span>
+
+                    <div className="flex flex-col items-end gap-2">
+                      <span className={`px-3 py-1 rounded-lg text-xs font-mono ${badge.className}`}>
+                        {badge.label}
+                      </span>
+                      {isExternalSelfReported && (
+                        <select
+                          value={app.status}
+                          onChange={(e) => handleUpdateTrackedAppStatus(opp?.id, e.target.value)}
+                          className="px-2.5 py-1 rounded-lg bg-[#090B0B] border border-white/[0.1] text-[11px] text-[#F5F1E8]"
+                          aria-label={`Update self-tracked status for ${opp?.title}`}
+                        >
+                          <option value="SUBMITTED">Submitted Externally</option>
+                          <option value="UNDER_REVIEW">Under Review</option>
+                          <option value="SHORTLISTED">Shortlisted</option>
+                          <option value="INTERVIEW">Interview Stage</option>
+                          <option value="SELECTED">Selected</option>
+                          <option value="REJECTED">Rejected</option>
+                          <option value="WITHDRAWN">Withdrawn</option>
+                        </select>
+                      )}
+                    </div>
                   </div>
+
+                  {isDecisionDelayed && (
+                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11.5px] text-amber-200 leading-relaxed">
+                      The organizer&apos;s expected decision window has passed without a final response. NIMBLUX never auto-rejects applications — your submission remains open while pending organizer review.
+                    </div>
+                  )}
 
                   {currentStageIndex >= 0 && (
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[10px] font-mono">
@@ -146,6 +203,27 @@ export default function MyApplicationsPage() {
                           {st.label}
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {Array.isArray(app.statusHistory) && app.statusHistory.length > 0 && (
+                    <div className="pt-2 border-t border-white/[0.06] space-y-1.5">
+                      <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#7E807B]">
+                        Milestone Timeline
+                      </div>
+                      <div className="space-y-1">
+                        {app.statusHistory.map((h: any) => (
+                          <div key={h.id} className="flex items-start justify-between gap-2 text-[11px]">
+                            <span className="text-[#F5F1E8]">
+                              <strong className="text-[#D8B77A] font-mono">{h.status}</strong>
+                              {h.note ? ` — ${h.note}` : ""}
+                            </span>
+                            <span className="text-[#7E807B] font-mono flex-shrink-0">
+                              {formatDate(h.createdAt)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

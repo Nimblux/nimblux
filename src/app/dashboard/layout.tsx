@@ -16,6 +16,10 @@ import {
   Send,
   Ticket,
   Award,
+  Sparkles,
+  Calendar,
+  Settings,
+  Gift,
 } from "lucide-react";
 
 export default function DashboardLayout({
@@ -46,14 +50,18 @@ export default function DashboardLayout({
 
   const navItems = [
     { label: "Overview", href: "/dashboard", icon: Compass },
+    { label: "NIMBLUX AI Hub", href: "/ai", icon: Sparkles },
     { label: "My Applications", href: "/dashboard/applications", icon: Send },
     { label: "My Registrations", href: "/dashboard/registrations", icon: Ticket },
     { label: "My Hackathons", href: "/dashboard/hackathons", icon: Trophy },
+    { label: "My Calendar", href: "/dashboard/calendar", icon: Calendar },
     { label: "My Certificates", href: "/dashboard/certificates", icon: Award },
     { label: "My Postings", href: "/dashboard/submissions", icon: Briefcase },
     { label: "Saved Opportunities", href: "/dashboard/saved", icon: Bookmark },
-    { label: "Edit Profile", href: "/dashboard/profile", icon: User },
+    { label: "Referrals & Points", href: "/referrals", icon: Gift },
+    { label: "Profile & Resume", href: "/dashboard/profile", icon: User },
     { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
+    { label: "Settings & Privacy", href: "/dashboard/settings", icon: Settings },
   ];
 
   if (loading) {

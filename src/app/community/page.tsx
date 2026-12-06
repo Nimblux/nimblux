@@ -8,7 +8,7 @@ import { SOCIAL_LINKS } from "@/lib/constants";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Community & Campus Connect | NIMBLUX",
+  title: "Community & Campus Connect ",
   description:
     "Connect with student builders, campus communities, hackathon winners, and verified colleges across NIMBLUX.",
   alternates: { canonical: "https://www.nimblux.xyz/community" },

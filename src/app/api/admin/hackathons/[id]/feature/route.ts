@@ -7,7 +7,7 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     const hackathon = await prisma.hackathon.findUnique({
       where: { id: params.id },
@@ -24,12 +24,25 @@ export async function POST(
       },
     });
 
+    const { logAdminAudit } = await import("@/lib/security");
+    const { getClientIp } = await import("@/lib/otp");
+    await logAdminAudit({
+      adminId: admin.id,
+      action: updated.featured ? "HACKATHON_FEATURED" : "HACKATHON_UNFEATURED",
+      targetType: "HACKATHON",
+      targetId: hackathon.id,
+      details: { featured: updated.featured, title: hackathon.title },
+      ipAddress: getClientIp(req.headers),
+    });
+
     return NextResponse.json({
       success: true,
       featured: updated.featured,
       message: `Hackathon ${updated.featured ? "featured" : "unfeatured"} successfully.`,
     });
   } catch (error: any) {
+    if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (error.message === "FORBIDDEN_ADMIN_REQUIRED") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return NextResponse.json(
       { error: error.message || "Failed to toggle featured status." },
       { status: 500 }

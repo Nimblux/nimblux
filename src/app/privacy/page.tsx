@@ -7,7 +7,7 @@ import { generateBreadcrumbSchema } from "@/lib/structured-data";
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | NIMBLUX",
+  title: "Privacy Policy ",
   description:
     "Review NIMBLUX's Privacy Policy. Understand what student data we collect, how we protect user information, our cookie practices, and zero-sale data commitments.",
   alternates: {

@@ -32,6 +32,19 @@ export default function ProfilePage() {
     portfolioUrl: "",
     phone: "",
     profileImage: "",
+    educationLevel: "UG",
+    currentCourse: "",
+    interests: "",
+    preferredModes: "REMOTE,HYBRID",
+    preferredCategories: "",
+    preferredLocations: "",
+    careerGoals: "",
+    resumeUrl: "",
+    digestFrequency: "WEEKLY",
+    emailNotifications: true,
+    deadlineReminders: true,
+    passportPublic: false,
+    passportSlug: "",
     googleId: null as string | null,
     authProvider: "credentials",
   });
@@ -59,6 +72,19 @@ export default function ProfilePage() {
             portfolioUrl: data.user.portfolioUrl || "",
             phone: data.user.phone || "",
             profileImage: data.user.profileImage || "",
+            educationLevel: data.user.educationLevel || "UG",
+            currentCourse: data.user.currentCourse || "",
+            interests: data.user.interests || "",
+            preferredModes: data.user.preferredModes || "REMOTE,HYBRID",
+            preferredCategories: data.user.preferredCategories || "",
+            preferredLocations: data.user.preferredLocations || "",
+            careerGoals: data.user.careerGoals || "",
+            resumeUrl: data.user.resumeUrl || "",
+            digestFrequency: data.user.digestFrequency || "WEEKLY",
+            emailNotifications: data.user.emailNotifications ?? true,
+            deadlineReminders: data.user.deadlineReminders ?? true,
+            passportPublic: Boolean(data.user.passportPublic),
+            passportSlug: data.user.passportSlug || "",
             googleId: data.user.googleId || null,
             authProvider: data.user.authProvider || "credentials",
           });
@@ -450,6 +476,183 @@ export default function ProfilePage() {
                 placeholder="https://linkedin.com/in/username"
                 className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50 transition-colors"
               />
+            </div>
+
+            <div>
+              <label className="font-semibold text-[#A9AAA5] block mb-1 font-mono uppercase text-[11px]">
+                Portfolio / Website URL
+              </label>
+              <input
+                type="url"
+                name="portfolioUrl"
+                value={formData.portfolioUrl}
+                onChange={handleChange}
+                placeholder="https://yourportfolio.dev"
+                className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50 transition-colors"
+              />
+            </div>
+
+            <div>
+              <label className="font-semibold text-[#A9AAA5] block mb-1 font-mono uppercase text-[11px]">
+                Primary Resume URL
+              </label>
+              <input
+                type="url"
+                name="resumeUrl"
+                value={formData.resumeUrl}
+                onChange={handleChange}
+                placeholder="https://..."
+                className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50 transition-colors"
+              />
+            </div>
+          </div>
+
+          {/* Career Matching & Alert Preferences */}
+          <div className="pt-4 border-t border-white/[0.08] space-y-4">
+            <h3 className="text-sm font-semibold text-[#F5F1E8]">
+              Opportunity Matching &amp; Alert Preferences
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="font-semibold text-[#A9AAA5] block mb-1 font-mono uppercase text-[11px]">
+                  Education Level
+                </label>
+                <select
+                  name="educationLevel"
+                  value={formData.educationLevel}
+                  onChange={handleChange}
+                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] focus:outline-none focus:border-[#D8B77A]/50"
+                >
+                  <option value="HIGH_SCHOOL">High School</option>
+                  <option value="UG">Undergraduate (UG)</option>
+                  <option value="PG">Postgraduate (PG)</option>
+                  <option value="PHD">PhD / Research</option>
+                  <option value="WORKING_PRO">Early Career / Graduate</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="font-semibold text-[#A9AAA5] block mb-1 font-mono uppercase text-[11px]">
+                  Current Specialization / Course
+                </label>
+                <input
+                  type="text"
+                  name="currentCourse"
+                  value={formData.currentCourse}
+                  onChange={handleChange}
+                  placeholder="Computer Science & Engineering"
+                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] placeholder-[#7E807B]"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-[#A9AAA5] block mb-1 font-mono uppercase text-[11px]">
+                  Career Interests (comma separated)
+                </label>
+                <input
+                  type="text"
+                  name="interests"
+                  value={formData.interests}
+                  onChange={handleChange}
+                  placeholder="AI/ML, Backend Engineering, Open Source, Product"
+                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] placeholder-[#7E807B]"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-[#A9AAA5] block mb-1 font-mono uppercase text-[11px]">
+                  Preferred Work Modes
+                </label>
+                <input
+                  type="text"
+                  name="preferredModes"
+                  value={formData.preferredModes}
+                  onChange={handleChange}
+                  placeholder="REMOTE,HYBRID,ONSITE"
+                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] placeholder-[#7E807B]"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-[#A9AAA5] block mb-1 font-mono uppercase text-[11px]">
+                  Preferred Categories
+                </label>
+                <input
+                  type="text"
+                  name="preferredCategories"
+                  value={formData.preferredCategories}
+                  onChange={handleChange}
+                  placeholder="internships, hackathons, scholarships"
+                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] placeholder-[#7E807B]"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-[#A9AAA5] block mb-1 font-mono uppercase text-[11px]">
+                  Preferred Locations
+                </label>
+                <input
+                  type="text"
+                  name="preferredLocations"
+                  value={formData.preferredLocations}
+                  onChange={handleChange}
+                  placeholder="Bengaluru, Remote, Hyderabad"
+                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] placeholder-[#7E807B]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-semibold text-[#A9AAA5] block mb-1 font-mono uppercase text-[11px]">
+                Target Career Goals
+              </label>
+              <textarea
+                name="careerGoals"
+                rows={2}
+                value={formData.careerGoals}
+                onChange={handleChange}
+                placeholder="e.g., Target Summer 2027 backend/ML internships and win 2 national AI hackathons"
+                className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8] placeholder-[#7E807B] resize-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+              <div>
+                <label className="font-semibold text-[#A9AAA5] block mb-1 font-mono uppercase text-[11px]">
+                  Opportunity Digest
+                </label>
+                <select
+                  name="digestFrequency"
+                  value={formData.digestFrequency}
+                  onChange={handleChange}
+                  className="w-full px-3 py-2 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-[#F5F1E8]"
+                >
+                  <option value="DAILY">Daily Digest</option>
+                  <option value="WEEKLY">Weekly Digest</option>
+                  <option value="NONE">Off</option>
+                </select>
+              </div>
+
+              <label className="flex items-center space-x-2.5 p-3 rounded-[10px] bg-[#090B0B] border border-white/[0.08] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.emailNotifications}
+                  onChange={(e) => setFormData({ ...formData, emailNotifications: e.target.checked })}
+                  className="rounded border-white/20 bg-transparent text-[#D8B77A]"
+                />
+                <span className="text-xs text-[#F5F1E8]">Email status alerts</span>
+              </label>
+
+              <label className="flex items-center space-x-2.5 p-3 rounded-[10px] bg-[#090B0B] border border-white/[0.08] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.deadlineReminders}
+                  onChange={(e) => setFormData({ ...formData, deadlineReminders: e.target.checked })}
+                  className="rounded border-white/20 bg-transparent text-[#D8B77A]"
+                />
+                <span className="text-xs text-[#F5F1E8]">Deadline reminders</span>
+              </label>
             </div>
           </div>
 

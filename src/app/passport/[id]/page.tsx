@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { isSafeUrl } from "@/lib/url-safety";
 import { prisma } from "@/lib/prisma";
 import { Award, ShieldCheck, Trophy, ExternalLink, GraduationCap, MapPin } from "lucide-react";
 import { formatDate } from "@/lib/utils";
@@ -129,7 +130,7 @@ export default async function AchievementPassportPage({
         </div>
 
         <div className="flex flex-wrap gap-2 text-xs">
-          {user.githubUrl && (
+          {user.githubUrl && isSafeUrl(user.githubUrl) && (
             <a
               href={user.githubUrl}
               target="_blank"
@@ -139,7 +140,7 @@ export default async function AchievementPassportPage({
               GitHub ↗
             </a>
           )}
-          {user.linkedinUrl && (
+          {user.linkedinUrl && isSafeUrl(user.linkedinUrl) && (
             <a
               href={user.linkedinUrl}
               target="_blank"

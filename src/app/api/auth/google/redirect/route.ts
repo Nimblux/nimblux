@@ -28,17 +28,22 @@ export async function GET(req: NextRequest) {
   } else if (host.includes("localhost") || host.includes("127.0.0.1")) {
     redirectUri = `${proto}://${host}/api/auth/google/callback`;
   } else {
-    const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://nimblux.xyz";
+    const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://www.nimblux.xyz";
     redirectUri = `${configuredOrigin}/api/auth/google/callback`;
   }
 
-  const state = Buffer.from(
-    JSON.stringify({
-      redirect: redirectTarget,
-      redirectUri,
-      timestamp: Date.now(),
-    })
-  ).toString("base64");
+  const crypto = await import("crypto");
+  const { getJwtSecret } = await import("@/lib/security");
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const payload = JSON.stringify({
+    redirect: redirectTarget,
+    redirectUri,
+    nonce,
+    timestamp: Date.now(),
+  });
+  const encodedPayload = Buffer.from(payload).toString("base64url");
+  const sig = crypto.createHmac("sha256", getJwtSecret()).update(encodedPayload).digest("base64url");
+  const state = `${encodedPayload}.${sig}`;
 
   const googleAuthUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   googleAuthUrl.searchParams.set("client_id", clientId);
@@ -49,5 +54,13 @@ export async function GET(req: NextRequest) {
   googleAuthUrl.searchParams.set("prompt", "select_account");
   googleAuthUrl.searchParams.set("state", state);
 
-  return NextResponse.redirect(googleAuthUrl.toString());
+  const response = NextResponse.redirect(googleAuthUrl.toString());
+  response.cookies.set("nimblux_oauth_nonce", nonce, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 15,
+  });
+  return response;
 }

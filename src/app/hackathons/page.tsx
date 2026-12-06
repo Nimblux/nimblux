@@ -7,7 +7,7 @@ import HackathonsClient from "./HackathonsClient";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Hackathons for Builders & Students | NIMBLUX",
+  title: "Hackathons for Builders & Students ",
   description:
     "Discover, organize, and participate in global software hackathons, AI challenges, and student coding competitions on NIMBLUX. Form teams, submit projects, and win prize pools.",
   alternates: {

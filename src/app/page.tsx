@@ -30,16 +30,19 @@ import CategoryCard from "@/components/cards/CategoryCard";
 import HackathonCard from "@/components/cards/HackathonCard";
 import QuickVerifyCertificate from "@/components/home/QuickVerifyCertificate";
 import RecommendedOpportunitiesStrip from "@/components/home/RecommendedOpportunitiesStrip";
+import NewsletterSignupSection from "@/components/home/NewsletterSignupSection";
+import HomeFaqSection from "@/components/home/HomeFaqSection";
 import { CATEGORIES } from "@/lib/constants";
 import { formatDate } from "@/lib/utils";
+import { isSafeUrl } from "@/lib/url-safety";
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/structured-data";
 
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "NIMBLUX — Your Next Big Opportunity Starts Here",
+  title: "NIMBLUX — Your Future Starts With the Right Opportunity",
   description:
-    "Discover verified internships, jobs, hackathons, scholarships and career opportunities — all in one place.",
+    "Discover internships, jobs, hackathons, scholarships, learning opportunities and communities personalized for your career journey.",
   alternates: {
     canonical: "https://www.nimblux.xyz",
   },
@@ -62,6 +65,8 @@ export default async function HomePage() {
     recentOpportunities,
     closingSoonOpportunities,
     featuredInternships,
+    scholarshipsList,
+    freeHackathonOpportunities,
     hackathonsList,
     nimbluxEvents,
     recentWinners,
@@ -93,8 +98,32 @@ export default async function HomePage() {
       take: 4,
     }),
     prisma.opportunity.findMany({
-      where: { status: "APPROVED", category: "internships", deadline: { gte: now } },
+      where: {
+        status: "APPROVED",
+        category: "internships",
+        compensationType: "PAID",
+        deadline: { gte: now },
+      },
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+      take: 4,
+    }),
+    prisma.opportunity.findMany({
+      where: {
+        status: "APPROVED",
+        category: "scholarships",
+        deadline: { gte: now },
+      },
+      orderBy: [{ featured: "desc" }, { deadline: "asc" }],
+      take: 4,
+    }),
+    prisma.opportunity.findMany({
+      where: {
+        status: "APPROVED",
+        category: "hackathons",
+        feeType: "FREE",
+        deadline: { gte: now },
+      },
+      orderBy: [{ featured: "desc" }, { deadline: "asc" }],
       take: 4,
     }),
     prisma.hackathon.findMany({
@@ -227,13 +256,13 @@ export default async function HomePage() {
               <span>TECHNOLOGY • INNOVATION • COMMUNITY</span>
             </div>
 
-            <h1 className="text-[36px] sm:text-[52px] lg:text-[62px] font-bold text-[#F5F1E8] tracking-[-0.035em] leading-[1.04]">
-              Your Next Big Opportunity{" "}
-              <span className="text-[#D8B77A]">Starts Here.</span>
+            <h1 className="text-[36px] sm:text-[50px] lg:text-[58px] font-bold text-[#F5F1E8] tracking-[-0.035em] leading-[1.06]">
+              Your Future Starts With{" "}
+              <span className="text-[#D8B77A]">the Right Opportunity.</span>
             </h1>
 
             <p className="text-[15px] sm:text-[17px] text-[#A9AAA5] leading-relaxed max-w-xl font-normal">
-              Discover verified internships, jobs, hackathons, scholarships and career opportunities — all in one place.
+              Discover internships, jobs, hackathons, scholarships, learning opportunities and communities personalized for your career journey.
             </p>
 
             {/* Primary & Secondary CTAs */}
@@ -246,11 +275,11 @@ export default async function HomePage() {
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
-                href="/hackathons"
+                href="/ai"
                 className="inline-flex items-center space-x-2 px-5 py-3 rounded-[9px] text-[14px] font-medium text-[#F5F1E8] bg-[#151A18] hover:bg-[#181F1C] border border-white/[0.08] hover:border-white/[0.15] transition-all"
               >
-                <Code className="w-4 h-4 text-[#D8B77A]" />
-                <span>Explore Hackathons</span>
+                <Sparkles className="w-4 h-4 text-[#D8B77A]" />
+                <span>Find My AI Matches</span>
               </Link>
             </div>
 
@@ -452,23 +481,23 @@ export default async function HomePage() {
         )}
       </section>
 
-      {/* 5. FEATURED INTERNSHIPS */}
+      {/* 5. PAID INTERNSHIPS */}
       {featuredInternships.length > 0 && (
         <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 border-t border-white/[0.06]">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F1E8] tracking-tight">
-                Featured internships
+                Paid internships
               </h2>
               <p className="mt-1 text-sm text-[#A9AAA5]">
-                Verified engineering, AI/ML, product, and remote student internships.
+                Verified engineering, AI/ML, product, and remote student internships with transparent stipends.
               </p>
             </div>
             <Link
-              href="/internships"
+              href="/internships?comp=paid"
               className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#D8B77A] hover:text-[#E7D5B2]"
             >
-              <span>All internships</span>
+              <span>All paid internships</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -479,6 +508,108 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+
+      {/* 5B. FREE HACKATHONS & SCHOLARSHIPS */}
+      {(freeHackathonOpportunities.length > 0 || scholarshipsList.length > 0) && (
+        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 border-t border-white/[0.06] space-y-12">
+          {freeHackathonOpportunities.length > 0 && (
+            <div>
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
+                <div>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F1E8] tracking-tight">
+                    Free hackathons
+                  </h2>
+                  <p className="mt-1 text-sm text-[#A9AAA5]">
+                    Zero registration fee coding sprints, AI builds, and university challenges.
+                  </p>
+                </div>
+                <Link
+                  href="/hackathons?fee=free"
+                  className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#D8B77A] hover:text-[#E7D5B2]"
+                >
+                  <span>Browse free hackathons</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {freeHackathonOpportunities.map((opp) => (
+                  <OpportunityCard key={opp.id} opportunity={opp as any} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {scholarshipsList.length > 0 && (
+            <div>
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
+                <div>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F1E8] tracking-tight">
+                    Scholarships &amp; grants
+                  </h2>
+                  <p className="mt-1 text-sm text-[#A9AAA5]">
+                    Verified tuition awards, merit fellowships, and academic research support.
+                  </p>
+                </div>
+                <Link
+                  href="/scholarships"
+                  className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#D8B77A] hover:text-[#E7D5B2]"
+                >
+                  <span>All scholarships</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {scholarshipsList.map((opp) => (
+                  <OpportunityCard key={opp.id} opportunity={opp as any} />
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 5C. INDEPENDENT NIMBLUX AI & LEARNING SHOWCASE */}
+      <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 border-t border-white/[0.06]">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+          <div>
+            <div className="inline-flex items-center space-x-1.5 text-[11px] font-mono uppercase tracking-wider text-[#D8B77A] mb-1">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Independent NIMBLUX AI Suite</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F1E8] tracking-tight">
+              AI tools built inside NIMBLUX for your career
+            </h2>
+          </div>
+          <Link
+            href="/ai"
+            className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#D8B77A] hover:text-[#E7D5B2]"
+          >
+            <span>Open NIMBLUX AI Hub</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {[
+            { title: "Explainable AI Matcher", desc: "Transparent fit breakdown with strict eligibility gates across internships, jobs, and scholarships.", href: "/ai?tab=matcher" },
+            { title: "Private Resume Analyzer", desc: "Upload PDF/DOCX/TXT privately inside NIMBLUX for ATS readiness, structure, and keyword gap insights.", href: "/ai?tab=resume" },
+            { title: "Career Roadmap & Skill Gap", desc: "Turn your target engineering or AI role into weekly actionable milestones and project ideas.", href: "/ai?tab=roadmap" },
+            { title: "Learn, Showcase & Ambassadors", desc: "Explore structured tracks, publish student projects, and join campus ambassadors.", href: "/learn" },
+          ].map((tool) => (
+            <Link
+              key={tool.title}
+              href={tool.href}
+              className="p-5 rounded-[15px] bg-[#111615] border border-white/[0.08] hover:border-[#D8B77A]/40 transition-colors flex flex-col justify-between space-y-3"
+            >
+              <div className="space-y-1.5">
+                <h3 className="font-semibold text-sm text-[#F5F1E8]">{tool.title}</h3>
+                <p className="text-xs text-[#A9AAA5] leading-relaxed">{tool.desc}</p>
+              </div>
+              <span className="text-xs font-semibold text-[#D8B77A]">Launch tool →</span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {/* 6. EXPLORE BY CATEGORY */}
       <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 border-t border-white/[0.06]">
@@ -591,14 +722,16 @@ export default async function HomePage() {
                   </div>
                   <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-xs">
                     <span className="text-[#7E807B]">{ev.location}</span>
-                    <a
-                      href={ev.registrationUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#D8B77A] font-semibold hover:underline"
-                    >
-                      Details →
-                    </a>
+                    {isSafeUrl(ev.registrationUrl) && (
+                      <a
+                        href={ev.registrationUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#D8B77A] font-semibold hover:underline"
+                      >
+                        Details →
+                      </a>
+                    )}
                   </div>
                 </div>
               ))}
@@ -864,6 +997,12 @@ export default async function HomePage() {
                 Post an Opportunity →
               </Link>
               <Link
+                href="/partners"
+                className="px-5 py-2.5 rounded-[9px] text-[13px] font-medium text-[#D8B77A] bg-[#0E1110] hover:bg-[#151A18] border border-[#D8B77A]/30 transition-colors"
+              >
+                Partner With Us →
+              </Link>
+              <Link
                 href="/organize-hackathon"
                 className="px-5 py-2.5 rounded-[9px] text-[13px] font-medium text-[#F5F1E8] bg-[#0E1110] hover:bg-[#151A18] border border-white/[0.08] transition-colors"
               >
@@ -873,6 +1012,12 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* 15. NEWSLETTER SIGNUP */}
+      <NewsletterSignupSection />
+
+      {/* 16. FREQUENTLY ASKED QUESTIONS */}
+      <HomeFaqSection />
     </div>
   );
 }

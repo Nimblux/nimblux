@@ -7,7 +7,7 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Coding Competitions & Algorithmic Contests for Students | NIMBLUX",
+  title: "Coding Competitions & Algorithmic Contests for Students ",
   description:
     "Discover collegiate coding contests, algorithmic sprints, ICPC style competitions, and hack challenges. Test your data structures and problem-solving skills.",
   alternates: {

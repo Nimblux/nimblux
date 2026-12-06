@@ -31,10 +31,15 @@ import {
   Info,
   Home,
   Flame,
+  Calendar,
+  Settings,
+  Gift,
   User as UserIcon,
 } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
 import UserAvatar from "@/components/common/UserAvatar";
+import ThemeSwitcher from "@/components/theme/ThemeSwitcher";
+import CommandSearchDialog from "@/components/search/CommandSearchDialog";
 
 interface UserSession {
   id: string;
@@ -211,17 +216,22 @@ export default function TalentNavbar() {
 
   const primaryLinks = [
     { label: "Home", href: "/" },
+    { label: "Events", href: "/events" },
     { label: "Hackathons", href: "/hackathons" },
-    { label: "NIMBLUX Daily", href: "/daily" },
-    { label: "Resources", href: "/blog" },
-    { label: "Certificates", href: "/certificates" },
-    { label: "Gallery", href: "/gallery" },
+    { label: "NIMBLUX AI", href: "/ai" },
+    { label: "Learn", href: "/learn" },
   ];
 
   const moreLinks = [
-    { label: "Student Guides", href: "/guides", icon: BookOpen, desc: "In-depth career & prep playbooks" },
-    { label: "Community", href: "/community", icon: Users, desc: "Campus Connect & achievements" },
-    { label: "Verify Credential", href: "/certificates/verify", icon: ShieldCheck, desc: "Verify any NIMBLUX certificate" },
+    { label: "Community Hub", href: "/community", icon: Users, desc: "Campus circles, meetups & achievements" },
+    { label: "Leaderboard", href: "/leaderboard", icon: Trophy, desc: "Verified points & top builders" },
+    { label: "Student Showcase", href: "/showcase", icon: Code, desc: "Student projects & hackathon builds" },
+    { label: "Campus Ambassadors", href: "/ambassador", icon: Award, desc: "Lead NIMBLUX at your campus" },
+    { label: "NIMBLUX Daily", href: "/daily", icon: Flame, desc: "Today's fresh curated opportunities" },
+    { label: "Certificates", href: "/certificates", icon: ShieldCheck, desc: "Credentials & instant verification" },
+    { label: "Gallery", href: "/gallery", icon: Images, desc: "Events & community moments" },
+    { label: "Resources & Blog", href: "/blog", icon: BookOpen, desc: "Guides, prep & playbooks" },
+    { label: "Partner With Us", href: "/partners", icon: Building2, desc: "Campus & hiring partnerships" },
     { label: "About Us", href: "/about", icon: Info, desc: "Our mission & verification policy" },
   ];
 
@@ -385,6 +395,9 @@ export default function TalentNavbar() {
                 ⌘K
               </kbd>
             </button>
+
+            {/* Theme Switcher */}
+            <ThemeSwitcher compact />
 
             {/* Saved Opportunities Quick Link */}
             <Link
@@ -563,11 +576,36 @@ export default function TalentNavbar() {
                         <span>Saved Opportunities</span>
                       </Link>
                       <Link
+                        href="/dashboard/calendar"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center space-x-2 px-2.5 py-1.5 rounded-[8px] text-[#F5F1E8] hover:bg-white/[0.04] transition-colors"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-[#8FA58E]" />
+                        <span>My Calendar</span>
+                      </Link>
+                      <Link
                         href="/dashboard/profile"
                         onClick={() => setUserMenuOpen(false)}
                         className="flex items-center space-x-2 px-2.5 py-1.5 rounded-[8px] text-[#A9AAA5] hover:text-[#F5F1E8] hover:bg-white/[0.04] transition-colors"
                       >
-                        <span>Profile & Resume</span>
+                        <UserIcon className="w-3.5 h-3.5" />
+                        <span>Profile &amp; Resume</span>
+                      </Link>
+                      <Link
+                        href="/referrals"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center space-x-2 px-2.5 py-1.5 rounded-[8px] text-[#A9AAA5] hover:text-[#F5F1E8] hover:bg-white/[0.04] transition-colors"
+                      >
+                        <Gift className="w-3.5 h-3.5 text-[#D8B77A]" />
+                        <span>Referrals &amp; Points</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/settings"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center space-x-2 px-2.5 py-1.5 rounded-[8px] text-[#A9AAA5] hover:text-[#F5F1E8] hover:bg-white/[0.04] transition-colors"
+                      >
+                        <Settings className="w-3.5 h-3.5" />
+                        <span>Settings &amp; Privacy</span>
                       </Link>
                     </div>
 
@@ -598,16 +636,16 @@ export default function TalentNavbar() {
                 )}
               </div>
             ) : !loading ? (
-              <div className="flex items-center space-x-1.5">
+              <div className="flex items-center space-x-1.5 flex-shrink-0">
                 <Link
                   href="/login"
-                  className="px-2.5 py-1.5 rounded-[8px] text-[12.5px] font-medium text-[#A9AAA5] hover:text-[#F5F1E8] transition-colors"
+                  className="px-2.5 py-1.5 rounded-[8px] text-[12.5px] font-medium whitespace-nowrap text-[#A9AAA5] hover:text-[#F5F1E8] transition-colors"
                 >
                   Log In
                 </Link>
                 <Link
                   href="/register"
-                  className="hidden sm:inline-flex px-3 py-1.5 rounded-[8px] text-[12.5px] font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] transition-colors"
+                  className="hidden sm:inline-flex px-3 py-1.5 rounded-[8px] text-[12.5px] font-semibold whitespace-nowrap text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] transition-colors"
                 >
                   Sign Up
                 </Link>
@@ -709,68 +747,8 @@ export default function TalentNavbar() {
         )}
       </header>
 
-      {/* Global Search Modal */}
-      {searchOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-start justify-center pt-20 px-4"
-          onClick={() => setSearchOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Global Search"
-        >
-          <div
-            className="w-full max-w-xl rounded-2xl bg-[#111615] border border-white/[0.12] shadow-2xl p-4 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <form onSubmit={handleQuickSearch} className="flex items-center space-x-2">
-              <Search className="w-4 h-4 text-[#D8B77A] flex-shrink-0 ml-2" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={quickQuery}
-                onChange={(e) => setQuickQuery(e.target.value)}
-                placeholder="Search internships, hackathons, scholarships, skills..."
-                className="flex-1 bg-transparent py-2 text-sm text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold hover:bg-[#E7D5B2]"
-              >
-                Search
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchOpen(false)}
-                className="p-1.5 text-[#7E807B] hover:text-[#F5F1E8]"
-                aria-label="Close search"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </form>
-
-            <div className="border-t border-white/[0.06] pt-3">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-[#7E807B] mb-2">
-                Popular Searches
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {POPULAR_SEARCHES.map((term) => (
-                  <button
-                    key={term}
-                    type="button"
-                    onClick={() => {
-                      setSearchOpen(false);
-                      router.push(`/opportunities?q=${encodeURIComponent(term)}`);
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#A9AAA5] hover:text-[#F5F1E8] hover:border-[#D8B77A]/40 transition-colors"
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Global Command Search Modal */}
+      <CommandSearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Mobile Bottom Navigation */}
       <nav
@@ -780,11 +758,13 @@ export default function TalentNavbar() {
         {[
           { label: "Home", href: "/", icon: Home },
           { label: "Explore", href: "/opportunities", icon: Compass },
-          { label: "Hackathons", href: "/hackathons", icon: Code },
-          { label: "Daily", href: "/daily", icon: Flame },
+          { label: "AI", href: "/ai", icon: Sparkles },
+          user
+            ? { label: "Applications", href: "/dashboard/applications", icon: Send }
+            : { label: "Hackathons", href: "/hackathons", icon: Code },
           {
-            label: user ? "Workspace" : "Sign In",
-            href: user ? "/dashboard" : "/login",
+            label: user ? "Profile" : "Sign In",
+            href: user ? "/dashboard/profile" : "/login",
             icon: UserIcon,
           },
         ].map((item) => {

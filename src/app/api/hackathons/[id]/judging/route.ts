@@ -128,9 +128,32 @@ export async function POST(
       return NextResponse.json({ error: "Submission not found in this hackathon." }, { status: 404 });
     }
 
-    // Save individual criteria scores
+    const validCriteria = await prisma.hackathonJudgingCriterion.findMany({
+      where: { hackathonId: hackathon.id },
+      select: { id: true, maxScore: true, weight: true },
+    });
+    const criterionMap = new Map<string, { id: string; maxScore: number; weight: number }>(
+      validCriteria.map((c) => [c.id, c])
+    );
+
+    // Save individual criteria scores with strict criterion ownership and range validation
     for (const item of scores) {
       if (item.criterionId && item.score !== undefined) {
+        const criterion = criterionMap.get(item.criterionId);
+        if (!criterion) {
+          return NextResponse.json(
+            { error: `Invalid criterion ID ${item.criterionId} for this hackathon` },
+            { status: 400 }
+          );
+        }
+        const numericScore = Number(item.score);
+        if (!Number.isFinite(numericScore) || numericScore < 0 || numericScore > criterion.maxScore) {
+          return NextResponse.json(
+            { error: `Score for criterion must be between 0 and ${criterion.maxScore}` },
+            { status: 400 }
+          );
+        }
+
         await prisma.hackathonScore.upsert({
           where: {
             submissionId_judgeId_criterionId: {
@@ -140,7 +163,7 @@ export async function POST(
             },
           },
           update: {
-            score: parseFloat(item.score),
+            score: numericScore,
             feedback: feedback || null,
             isFinal: Boolean(isFinal),
           },
@@ -148,7 +171,7 @@ export async function POST(
             submissionId,
             judgeId: user.id,
             criterionId: item.criterionId,
-            score: parseFloat(item.score),
+            score: numericScore,
             feedback: feedback || null,
             isFinal: Boolean(isFinal),
           },
@@ -167,11 +190,13 @@ export async function POST(
 
     allScores.forEach((s) => {
       const weight = s.criterion.weight || 1.0;
-      totalWeightedScore += s.score * weight;
+      const maxScore = s.criterion.maxScore && s.criterion.maxScore > 0 ? s.criterion.maxScore : 10;
+      const pctScore = Math.min(100, Math.max(0, (s.score / maxScore) * 100));
+      totalWeightedScore += pctScore * weight;
       totalWeight += weight;
     });
 
-    const averageNormalizedScore = totalWeight > 0 ? (totalWeightedScore / totalWeight) * 10 : 0;
+    const averageNormalizedScore = totalWeight > 0 ? totalWeightedScore / totalWeight : 0;
     const roundedScore = Math.round(averageNormalizedScore * 10) / 10;
 
     await prisma.hackathonSubmission.update({

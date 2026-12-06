@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Filter, RotateCcw, Check, BookmarkPlus } from "lucide-react";
 import { CATEGORIES, WORK_MODES } from "@/lib/constants";
 
@@ -43,11 +43,19 @@ function FilterSidebarInner({
   selectedSort = "latest",
 }: FilterSidebarProps) {
   const router = useRouter();
+  const pathname = usePathname() || "/opportunities";
   const searchParams = useSearchParams();
   const [skillInput, setSkillInput] = useState(selectedSkill);
   const [locationInput, setLocationInput] = useState(selectedLocation);
   const [savingSearch, setSavingSearch] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
+
+  const isCategoryRoute = pathname !== "/opportunities" && pathname !== "/";
+  const basePath = keyTargetBase(pathname, isCategoryRoute);
+
+  function keyTargetBase(currentPath: string, onCategory: boolean) {
+    return onCategory ? currentPath : "/opportunities";
+  }
 
   const updateParam = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
@@ -57,13 +65,24 @@ function FilterSidebarInner({
     } else {
       params.set(key, value);
     }
-    router.push(`/opportunities?${params.toString()}`);
+    if (key === "category") {
+      if (value === "all" || !value) {
+        router.push(`/opportunities?${params.toString()}`);
+      } else {
+        params.delete("category");
+        const qs = params.toString();
+        router.push(qs ? `/${value}?${qs}` : `/${value}`);
+      }
+      return;
+    }
+    const qs = params.toString();
+    router.push(qs ? `${basePath}?${qs}` : basePath);
   };
 
   const handleReset = () => {
     setSkillInput("");
     setLocationInput("");
-    router.push("/opportunities");
+    router.push(isCategoryRoute ? pathname : "/opportunities");
   };
 
   const handleSaveCurrentSearch = async () => {
@@ -278,6 +297,7 @@ function FilterSidebarInner({
           <option value="all">Any Compensation</option>
           <option value="paid">Paid Stipend / Salary</option>
           <option value="unpaid">Unpaid / Volunteer</option>
+          <option value="not_disclosed">Compensation Not Disclosed</option>
         </select>
       </div>
 

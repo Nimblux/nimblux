@@ -57,7 +57,7 @@ export default function AdminLayout({
           </div>
           <h2 className="text-xl font-bold text-ivory-100">Administrator Access Required</h2>
           <p className="text-xs text-ivory-500 leading-relaxed">
-            You do not have administrative privileges to view the NIMBLUX Moderation Suite. Please log in with an administrator account (e.g. <span className="text-bronze-300 font-mono">admin@nimblux.com</span>).
+            You do not have administrative privileges to view the NIMBLUX Moderation Suite. Please sign in with an authorized administrator account or contact <span className="text-bronze-300 font-mono">support@nimblux.xyz</span>.
           </p>
           <div className="pt-3 flex items-center justify-center space-x-3">
             <Link

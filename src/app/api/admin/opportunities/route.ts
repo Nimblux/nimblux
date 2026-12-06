@@ -22,12 +22,12 @@ export async function GET(req: NextRequest) {
     }
 
     if (q && q.trim()) {
-      const term = q.trim().toLowerCase();
+      const term = q.trim();
       where.OR = [
-        { title: { contains: term } },
-        { organization: { contains: term } },
-        { createdBy: { name: { contains: term } } },
-        { createdBy: { email: { contains: term } } },
+        { title: { contains: term, mode: "insensitive" } },
+        { organization: { contains: term, mode: "insensitive" } },
+        { createdBy: { name: { contains: term, mode: "insensitive" } } },
+        { createdBy: { email: { contains: term, mode: "insensitive" } } },
       ];
     }
 
@@ -46,8 +46,11 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ opportunities });
   } catch (error: any) {
-    if (error.message === "FORBIDDEN_ADMIN_REQUIRED" || error.message === "UNAUTHORIZED") {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+    if (error.message === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (error.message === "FORBIDDEN_ADMIN_REQUIRED") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

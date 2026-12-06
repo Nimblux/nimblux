@@ -7,7 +7,7 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Paid Internships for College Students & Freshers | NIMBLUX",
+  title: "Paid Internships for College Students & Freshers ",
   description:
     "Explore verified paid internships in India and remote. Clear stipend disclosures, direct corporate applications, and zero fees for engineering, BCA, and MCA students.",
   alternates: {

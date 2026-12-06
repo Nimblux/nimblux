@@ -173,6 +173,18 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const existing = await prisma.opportunityRegistration.findUnique({
+      where: {
+        opportunityId_userId: {
+          opportunityId: params.id,
+          userId: user.id,
+        },
+      },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Registration not found." }, { status: 404 });
+    }
+
     const registration = await prisma.opportunityRegistration.update({
       where: {
         opportunityId_userId: {

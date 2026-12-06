@@ -7,7 +7,7 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Online Hackathons for Students in India & Global | NIMBLUX",
+  title: "Online Hackathons for Students in India & Global ",
   description:
     "Participate in verified virtual hackathons. Form teams, build AI and web applications, win cash prize pools, and earn digital certificates from home.",
   alternates: {

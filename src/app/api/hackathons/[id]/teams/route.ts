@@ -127,7 +127,8 @@ export async function GET(
       return NextResponse.json({ error: "Hackathon not found." }, { status: 404 });
     }
 
-    const teams = await prisma.hackathonTeam.findMany({
+    const viewer = await (await import("@/lib/auth")).getCurrentUser().catch(() => null);
+    const rawTeams = await prisma.hackathonTeam.findMany({
       where: { hackathonId: hackathon.id },
       include: {
         members: {
@@ -143,6 +144,23 @@ export async function GET(
         },
       },
       orderBy: { createdAt: "desc" },
+    });
+
+    const teams = rawTeams.map((team) => {
+      const canViewPrivate =
+        Boolean(viewer) &&
+        (viewer!.role === "ADMIN" ||
+          viewer!.id === team.leaderId ||
+          team.members.some((m) => m.userId === viewer!.id));
+
+      return {
+        ...team,
+        code: canViewPrivate ? team.code : undefined,
+        submission:
+          team.submission && (team.submission.status !== "DRAFT" || canViewPrivate)
+            ? team.submission
+            : null,
+      };
     });
 
     return NextResponse.json({ teams, count: teams.length });

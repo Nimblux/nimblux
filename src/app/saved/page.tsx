@@ -36,17 +36,23 @@ export default function SavedOpportunitiesPage() {
 
   const fetchSaved = async () => {
     try {
+      const meRes = await fetch("/api/auth/me");
+      const meData = meRes.ok ? await meRes.json() : { user: null };
+      if (!meData?.user) {
+        setIsGuest(true);
+        loadGuestBookmarks();
+        return;
+      }
       const res = await fetch("/api/bookmarks");
       if (res.ok) {
         const data = await res.json();
         setOpportunities(data.opportunities || []);
         setIsGuest(false);
-      } else if (res.status === 401) {
+      } else {
         setIsGuest(true);
-        // Load from guest local storage
         loadGuestBookmarks();
       }
-    } catch (e) {
+    } catch {
       setIsGuest(true);
       loadGuestBookmarks();
     } finally {

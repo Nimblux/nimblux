@@ -46,10 +46,12 @@ export async function GET(
     });
 
     return NextResponse.json({ registrations });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Failed to fetch registrations";
+    const status = message === "UNAUTHORIZED" ? 401 : message === "FORBIDDEN" ? 403 : 500;
     return NextResponse.json(
-      { error: error.message || "Failed to fetch registrations" },
-      { status: 500 }
+      { error: message },
+      { status }
     );
   }
 }
@@ -77,15 +79,42 @@ export async function PATCH(
     const body = await req.json();
     const { registrationId, status, attendanceMarked, progress } = body;
 
-    if (!registrationId) {
+    if (!registrationId || typeof registrationId !== "string") {
       return NextResponse.json({ error: "Registration ID required" }, { status: 400 });
     }
 
+    const ALLOWED_REG_STATUSES = [
+      "REGISTERED",
+      "CONFIRMED",
+      "CHECKED_IN",
+      "COMPLETED",
+      "CANCELLED",
+    ] as const;
+
+    if (status !== undefined && !ALLOWED_REG_STATUSES.includes(status)) {
+      return NextResponse.json({ error: "Invalid registration status" }, { status: 400 });
+    }
+
+    const existingRegistration = await prisma.opportunityRegistration.findFirst({
+      where: {
+        id: registrationId,
+        opportunityId: params.id,
+      },
+      select: { id: true },
+    });
+
+    if (!existingRegistration) {
+      return NextResponse.json(
+        { error: "Registration not found for this opportunity" },
+        { status: 404 }
+      );
+    }
+
     const updated = await prisma.opportunityRegistration.update({
-      where: { id: registrationId },
+      where: { id: existingRegistration.id },
       data: {
         status: status || undefined,
-        attendanceMarked: attendanceMarked !== undefined ? attendanceMarked : undefined,
+        attendanceMarked: attendanceMarked !== undefined ? Boolean(attendanceMarked) : undefined,
         progress: progress !== undefined ? progress : undefined,
       },
     });
@@ -95,10 +124,12 @@ export async function PATCH(
       registration: updated,
       message: "Registration updated successfully.",
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Failed to update registration";
+    const status = message === "UNAUTHORIZED" ? 401 : message === "FORBIDDEN" ? 403 : 500;
     return NextResponse.json(
-      { error: error.message || "Failed to update registration" },
-      { status: 500 }
+      { error: message },
+      { status }
     );
   }
 }

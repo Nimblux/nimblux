@@ -7,7 +7,7 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Remote Internships for College Students & Freshers | NIMBLUX",
+  title: "Remote Internships for College Students & Freshers ",
   description:
     "Discover verified remote software engineering, web development, data science, and design internships. Work from home with verified stipends and flexible student hours.",
   alternates: {

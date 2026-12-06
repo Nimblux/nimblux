@@ -57,6 +57,16 @@ model User {
   deadlineReminders    Boolean        @default(true)
   passportPublic       Boolean        @default(false)
   passportSlug         String?        @unique
+  currentCourse        String?
+  preferredCategories  String?
+  preferredLocations   String?
+  careerGoals          String?        @db.Text
+  projectLinks         String?        @db.Text
+  aiConsent            Boolean        @default(true)
+  resumeStorageConsent Boolean        @default(true)
+  referralCode         String?        @unique
+  referredByCode       String?
+  pointsBalance        Int            @default(0)
 
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
@@ -91,6 +101,20 @@ model User {
   deadlineRemindersList DeadlineReminder[]
   adminAuditLogs        AdminAuditLog[]
   certificateAssets     CertificateAsset[]
+  studentResumes        StudentResume[]
+  resumeAnalyses        ResumeAnalysis[]
+  aiConversations       AiConversation[]
+  aiUsageLogs           AiUsageLog[]
+  careerRoadmaps        CareerRoadmap[]
+  organizationMemberships OrganizationMember[]
+  ownedCustomForms      CustomFormTemplate[]
+  pointTransactions     PointTransaction[]
+  referralsMade         ReferralAttribution[] @relation("ReferrerAttributions")
+  referredAttribution   ReferralAttribution?  @relation("ReferredAttribution")
+  ambassadorApplication AmbassadorApplication?
+  studentProjects       StudentProject[]
+  paymentOrders         PaymentOrder[]
+  subscriptions         Subscription[]
 }
 
 model Opportunity {
@@ -163,6 +187,25 @@ model Opportunity {
   maxCompensation     Int?
   isNimbluxHosted     Boolean       @default(false)
   certificateIncluded Boolean       @default(false)
+  compensationType    String        @default("NOT_DISCLOSED") // "PAID" | "UNPAID" | "NOT_DISCLOSED"
+  feeType             String        @default("NOT_DISCLOSED") // "FREE" | "PAID" | "NOT_DISCLOSED"
+  subcategory         String?
+  preferredSkills     String?
+  academicYear        String?
+  graduationYear      String?
+  deadlineTimezone    String        @default("Asia/Kolkata")
+  openingDate         DateTime?
+  decisionDate        DateTime?
+  teamParticipation   String        @default("INDIVIDUAL") // "INDIVIDUAL" | "TEAM" | "BOTH"
+  teamMin             Int?
+  teamMax             Int?
+  selectionProcess    String?       @db.Text
+  applicationInstructions String?   @db.Text
+  officialSourceUrl   String?
+  roundFeesJson       String?       @db.Text
+  customFormSchema    String?       @db.Text
+  organizationId      String?
+  organizationRef     Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   
   createdById     String
   createdBy       User          @relation("CreatedOpportunities", fields: [createdById], references: [id], onDelete: Cascade)
@@ -189,6 +232,8 @@ model Opportunity {
   @@index([status, deadline])
   @@index([status, mode])
   @@index([status, isPaid])
+  @@index([status, compensationType])
+  @@index([status, feeType])
 }
 
 model Bookmark {
@@ -626,6 +671,12 @@ model OpportunityApplication {
   notes           String?       @db.Text // Internal organizer/recruiter notes
   rating          Int?          @default(0) // 1-5 star rating
   rejectionReason String?
+  statusSource    String        @default("NATIVE") // "NATIVE" | "EXTERNAL_SELF_REPORTED"
+  externalAppliedAt DateTime?
+  decisionExpectedAt DateTime?
+  formAnswers     String?       @db.Text
+
+  statusHistory   ApplicationStatusHistory[]
 
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -1107,6 +1158,305 @@ model CertificateCorrectionRequest {
   updatedAt        DateTime          @updatedAt
 
   @@index([certificateId, status])
+}
+
+// =======================================================
+// NIMBLUX 2.0 ECOSYSTEM EXTENSIONS (BACKWARD COMPATIBLE)
+// =======================================================
+
+model FeatureFlag {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String?
+  enabled     Boolean  @default(false)
+  phase       String   @default("PHASE_1")
+  requiresEnv String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Organization {
+  id            String               @id @default(cuid())
+  name          String
+  slug          String               @unique
+  type          String               @default("COMPANY") // "COMPANY" | "COLLEGE" | "COMMUNITY" | "NONPROFIT"
+  logo          String?
+  bio           String?              @db.Text
+  website       String?
+  contactEmail  String?
+  location      String?
+  linkedinUrl   String?
+  twitterUrl    String?
+  githubUrl     String?
+  isVerified    Boolean              @default(false)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  members       OrganizationMember[]
+  opportunities Opportunity[]
+}
+
+model OrganizationMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String       @default("COORDINATOR") // "OWNER" | "ADMIN" | "REVIEWER" | "COORDINATOR" | "ANALYST"
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+}
+
+model CustomFormTemplate {
+  id         String   @id @default(cuid())
+  ownerId    String
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name       String
+  category   String?
+  schemaJson String   @db.Text
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([ownerId])
+}
+
+model ApplicationStatusHistory {
+  id            String                 @id @default(cuid())
+  applicationId String
+  application   OpportunityApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  status        String
+  note          String?
+  source        String                 @default("SYSTEM") // "NATIVE" | "ORGANIZER" | "EXTERNAL_SELF_REPORTED" | "SYSTEM"
+  actorId       String?
+  createdAt     DateTime               @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+model StudentResume {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  fileName      String
+  fileUrl       String?
+  mimeType      String?
+  fileSize      Int?
+  parsedText    String           @db.Text
+  extractedJson String?          @db.Text
+  visibility    String           @default("PRIVATE") // "PRIVATE" | "APPLICATIONS_ONLY"
+  isPrimary     Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  analyses      ResumeAnalysis[]
+
+  @@index([userId, isPrimary])
+}
+
+model ResumeAnalysis {
+  id                  String        @id @default(cuid())
+  resumeId            String
+  resume              StudentResume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  userId              String
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetRole          String?
+  overallScore        Int?
+  sectionScoresJson   String        @db.Text
+  missingKeywordsJson String        @db.Text
+  improvementsJson    String        @db.Text
+  atsChecklistJson    String        @db.Text
+  provider            String        @default("LOCAL_DETERMINISTIC")
+  createdAt           DateTime      @default(now())
+
+  @@index([userId, createdAt])
+  @@index([resumeId])
+}
+
+model AiConversation {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  toolType     String   @default("ASSISTANT")
+  messagesJson String   @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model AiUsageLog {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  toolType         String
+  provider         String
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  status           String   @default("SUCCESS")
+  latencyMs        Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([toolType, createdAt])
+}
+
+model CareerRoadmap {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetRole     String
+  timeframeWeeks Int      @default(12)
+  roadmapJson    String   @db.Text
+  progressPct    Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model EmailJob {
+  id             String    @id @default(cuid())
+  recipientEmail String
+  userId         String?
+  templateKey    String
+  subject        String
+  status         String    @default("PENDING") // "PENDING" | "SENT" | "FAILED" | "SKIPPED"
+  idempotencyKey String?   @unique
+  attempts       Int       @default(0)
+  lastError      String?
+  metadataJson   String?   @db.Text
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([recipientEmail])
+}
+
+model PointTransaction {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount     Int
+  reason     String
+  sourceType String
+  sourceId   String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model ReferralAttribution {
+  id             String   @id @default(cuid())
+  referrerId     String
+  referrer       User     @relation("ReferrerAttributions", fields: [referrerId], references: [id], onDelete: Cascade)
+  referredUserId String   @unique
+  referredUser   User     @relation("ReferredAttribution", fields: [referredUserId], references: [id], onDelete: Cascade)
+  referralCode   String
+  status         String   @default("QUALIFIED") // "PENDING" | "QUALIFIED" | "BLOCKED"
+  pointsAwarded  Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@index([referrerId])
+}
+
+model AmbassadorApplication {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  college         String
+  city            String?
+  graduationYear  String?
+  motivation      String    @db.Text
+  socialLinksJson String?   @db.Text
+  status          String    @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED"
+  reviewerNote    String?
+  approvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status])
+}
+
+model StudentProject {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  slug          String   @unique
+  tagline       String
+  description   String   @db.Text
+  techStack     String
+  repoUrl       String?
+  demoUrl       String?
+  videoUrl      String?
+  coverImage    String?
+  hackathonName String?
+  status        String   @default("PUBLISHED") // "DRAFT" | "PUBLISHED" | "ARCHIVED"
+  upvotes       Int      @default(0)
+  featured      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, featured])
+  @@index([userId])
+}
+
+model PartnerInquiry {
+  id               String   @id @default(cuid())
+  organizationName String
+  contactName      String
+  contactEmail     String
+  partnershipType  String   @default("HIRING") // "HIRING" | "HACKATHON" | "CAMPUS" | "SPONSORSHIP"
+  website          String?
+  message          String   @db.Text
+  status           String   @default("NEW") // "NEW" | "IN_REVIEW" | "APPROVED" | "ARCHIVED"
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model PaymentOrder {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planKey           String?
+  purpose           String   @default("SUBSCRIPTION")
+  amountMinor       Int
+  currency          String   @default("INR")
+  provider          String   @default("RAZORPAY")
+  providerOrderId   String?  @unique
+  providerPaymentId String?
+  status            String   @default("CREATED") // "CREATED" | "PAID" | "FAILED" | "REFUNDED"
+  metadataJson      String?  @db.Text
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([userId, status])
+}
+
+model Subscription {
+  id                   String    @id @default(cuid())
+  userId               String
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planKey              String    // "FREE" | "PRO" | "ORGANIZER_PRO"
+  status               String    @default("ACTIVE") // "ACTIVE" | "PAST_DUE" | "CANCELLED" | "EXPIRED"
+  providerSubscriptionId String?
+  currentPeriodStart   DateTime  @default(now())
+  currentPeriodEnd     DateTime?
+  cancelledAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([userId, status])
 }
 
 

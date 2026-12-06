@@ -21,11 +21,12 @@ import {
   Check,
 } from "lucide-react";
 import { getApplicationStageBadge, formatDate } from "@/lib/utils";
+import { parseCustomFormSchema, validateCustomFormAnswers, CustomFormField } from "@/lib/custom-forms";
 
 interface CustomQuestion {
   id: string;
   label: string;
-  type: "text" | "textarea" | "select" | "checkbox" | "url";
+  type: "text" | "textarea" | "select" | "checkbox" | "url" | "multiselect" | "number" | "file";
   options?: string[];
   required?: boolean;
   placeholder?: string;
@@ -41,6 +42,7 @@ interface OpportunityApplyModalProps {
     logo?: string | null;
     opportunityType?: string;
     customQuestions?: string | null;
+    customFormSchema?: string | null;
   };
   onSuccess?: () => void;
   onRequestAuth?: () => void;
@@ -84,8 +86,20 @@ export default function OpportunityApplyModal({
     setError("");
     setSuccess(false);
 
-    // Parse custom questions
-    if (opportunity.customQuestions) {
+    // Parse rich customFormSchema first, falling back to legacy customQuestions
+    const richFields: CustomFormField[] = parseCustomFormSchema(opportunity.customFormSchema);
+    if (richFields.length > 0) {
+      setParsedQuestions(
+        richFields.map((f) => ({
+          id: f.id,
+          label: f.label,
+          type: f.type.toLowerCase() as CustomQuestion["type"],
+          options: f.options,
+          required: f.required,
+          placeholder: f.placeholder,
+        }))
+      );
+    } else if (opportunity.customQuestions) {
       try {
         const parsed =
           typeof opportunity.customQuestions === "string"
@@ -157,20 +171,28 @@ export default function OpportunityApplyModal({
     setLoading(true);
 
     try {
-      // Validate required custom questions
-      for (const q of parsedQuestions) {
-        if (
-          q.required &&
-          (!customAnswers[q.id] || customAnswers[q.id].toString().trim() === "")
-        ) {
-          throw new Error(`Please answer required question: "${q.label}"`);
+      // Validate required custom questions & rich customFormSchema
+      const richFields = parseCustomFormSchema(opportunity.customFormSchema);
+      if (richFields.length > 0) {
+        const validation = validateCustomFormAnswers(richFields, customAnswers);
+        if (!validation.valid) {
+          throw new Error(Object.values(validation.errors)[0] || "Please check screening responses.");
+        }
+      } else {
+        for (const q of parsedQuestions) {
+          if (
+            q.required &&
+            (!customAnswers[q.id] || customAnswers[q.id].toString().trim() === "")
+          ) {
+            throw new Error(`Please answer required question: "${q.label}"`);
+          }
         }
       }
 
       const answersArray = parsedQuestions.map((q) => ({
         questionId: q.id,
         question: q.label,
-        answer: customAnswers[q.id] || "",
+        answer: customAnswers[q.id] ?? "",
       }));
 
       const res = await fetch(`/api/opportunities/${opportunity.id}/apply`, {
@@ -179,6 +201,7 @@ export default function OpportunityApplyModal({
         body: JSON.stringify({
           ...formData,
           answers: answersArray,
+          formAnswers: customAnswers,
         }),
       });
 
@@ -597,13 +620,57 @@ export default function OpportunityApplyModal({
                             </option>
                           ))}
                         </select>
+                      ) : q.type === "checkbox" ? (
+                        <label className="flex items-center space-x-2 text-xs text-[#A9AAA5] cursor-pointer py-1">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(customAnswers[q.id])}
+                            onChange={(e) => handleCustomAnswerChange(q.id, e.target.checked)}
+                          />
+                          <span>Yes / Confirmed</span>
+                        </label>
+                      ) : q.type === "multiselect" && q.options ? (
+                        <div className="flex flex-wrap gap-2 py-1">
+                          {q.options.map((opt) => {
+                            const selectedArr = Array.isArray(customAnswers[q.id]) ? customAnswers[q.id] : [];
+                            const checked = selectedArr.includes(opt);
+                            return (
+                              <label
+                                key={opt}
+                                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer ${
+                                  checked
+                                    ? "bg-[#D8B77A]/15 border-[#D8B77A]/40 text-[#D8B77A]"
+                                    : "bg-[#090B0B] border-white/[0.08] text-[#A9AAA5]"
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => {
+                                    const next = checked
+                                      ? selectedArr.filter((x: string) => x !== opt)
+                                      : [...selectedArr, opt];
+                                    handleCustomAnswerChange(q.id, next);
+                                  }}
+                                />
+                                <span>{opt}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
                       ) : (
                         <input
-                          type={q.type === "url" ? "url" : "text"}
+                          type={
+                            q.type === "url" || q.type === "file"
+                              ? "url"
+                              : q.type === "number"
+                              ? "number"
+                              : "text"
+                          }
                           required={q.required}
                           value={customAnswers[q.id] || ""}
                           onChange={(e) => handleCustomAnswerChange(q.id, e.target.value)}
-                          placeholder={q.placeholder || "Your answer..."}
+                          placeholder={q.placeholder || (q.type === "file" ? "https://..." : "Your answer...")}
                           className="w-full px-3.5 py-2 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50 transition-colors"
                         />
                       )}

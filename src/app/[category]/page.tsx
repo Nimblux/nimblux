@@ -19,6 +19,11 @@ interface CategoryPageProps {
     q?: string;
     mode?: string;
     paid?: string;
+    comp?: string;
+    fee?: string;
+    verified?: string;
+    skills?: string;
+    location?: string;
     sort?: string;
     page?: string;
     status?: string;
@@ -34,14 +39,14 @@ export async function generateMetadata({
   );
 
   if (!categoryMeta) {
-    return { title: "Category Not Found | NIMBLUX" };
+    return { title: "Category Not Found " };
   }
 
   const canonicalUrl = `https://www.nimblux.xyz/${categoryMeta.slug}`;
   const hasFilters = Boolean(searchParams.q || searchParams.mode || searchParams.paid || searchParams.page || searchParams.sort);
 
   return {
-    title: `${categoryMeta.name} for Students | NIMBLUX`,
+    title: `${categoryMeta.name} for Students `,
     description: `${categoryMeta.description} Verified openings, direct applications, and zero fees.`,
     alternates: {
       canonical: canonicalUrl,
@@ -50,7 +55,7 @@ export async function generateMetadata({
       ? { index: false, follow: true }
       : { index: true, follow: true },
     openGraph: {
-      title: `${categoryMeta.name} for Students | NIMBLUX`,
+      title: `${categoryMeta.name} for Students `,
       description: categoryMeta.description,
       url: canonicalUrl,
     },
@@ -68,7 +73,7 @@ export default async function CategoryPage({
     notFound();
   }
 
-  const { q, mode, paid, sort = "latest", page = "1", status = "open" } = searchParams;
+  const { q, mode, paid, comp, fee, verified, skills, location, sort = "latest", page = "1", status = "open" } = searchParams;
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const pageSize = 12;
 
@@ -89,10 +94,30 @@ export default async function CategoryPage({
     where.mode = mode.toUpperCase();
   }
 
-  if (paid === "paid") {
-    where.isPaid = true;
-  } else if (paid === "free") {
-    where.isPaid = false;
+  if (verified === "true") {
+    where.verified = true;
+  }
+
+  if (comp === "paid") {
+    where.compensationType = "PAID";
+  } else if (comp === "unpaid") {
+    where.compensationType = "UNPAID";
+  } else if (comp === "not_disclosed") {
+    where.compensationType = "NOT_DISCLOSED";
+  }
+
+  if (fee === "paid" || paid === "paid") {
+    where.feeType = "PAID";
+  } else if (fee === "free" || paid === "free") {
+    where.feeType = "FREE";
+  }
+
+  if (skills && skills.trim()) {
+    where.skills = { contains: skills.trim(), mode: "insensitive" };
+  }
+
+  if (location && location.trim()) {
+    where.location = { contains: location.trim(), mode: "insensitive" };
   }
 
   if (q && q.trim()) {
@@ -115,7 +140,7 @@ export default async function CategoryPage({
     orderBy = [{ featured: "desc" }, { createdAt: "desc" }];
   }
 
-  const [opportunities, totalCount] = await Promise.all([
+  const [opportunities, totalCount, communityEvents] = await Promise.all([
     prisma.opportunity.findMany({
       where,
       orderBy,
@@ -128,6 +153,9 @@ export default async function CategoryPage({
       },
     }),
     prisma.opportunity.count({ where }),
+    categorySlug === "events"
+      ? prisma.event.findMany({ orderBy: { eventDate: "asc" }, take: 12 })
+      : Promise.resolve([]),
   ]);
 
   const totalPages = Math.ceil(totalCount / pageSize);
@@ -190,6 +218,11 @@ export default async function CategoryPage({
             selectedCategory={categorySlug}
             selectedMode={mode || "all"}
             selectedPaid={paid || "all"}
+            selectedComp={comp || "all"}
+            selectedFee={fee || "all"}
+            selectedSkill={skills || ""}
+            selectedLocation={location || ""}
+            selectedVerified={verified === "true" ? "true" : "all"}
             selectedSort={sort}
           />
         </div>
@@ -225,6 +258,49 @@ export default async function CategoryPage({
               </Link>
             </div>
           </div>
+
+          {communityEvents.length > 0 && (
+            <div className="mb-8 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-semibold text-[#F5F1E8]">
+                  Featured NIMBLUX Community &amp; Live Events
+                </h2>
+                <Link href="/hackathons" className="text-xs font-mono text-[#D8B77A] hover:underline">
+                  View Hackathons →
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {communityEvents.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="p-5 rounded-[14px] bg-[#111615] border border-white/[0.08] flex flex-col justify-between space-y-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-[#8FA58E]">
+                        <span>{ev.organizer}</span>
+                        <span>{ev.mode}</span>
+                      </div>
+                      <h3 className="text-base font-semibold text-[#F5F1E8]">{ev.title}</h3>
+                      <p className="text-xs text-[#A9AAA5] line-clamp-2">{ev.description}</p>
+                    </div>
+                    <div className="flex items-center justify-between pt-2 border-t border-white/[0.06] text-xs font-mono text-[#A9AAA5]">
+                      <span>{new Date(ev.eventDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} • {ev.location}</span>
+                      {/^https?:\/\/|^\//i.test(ev.registrationUrl) && (
+                        <a
+                          href={ev.registrationUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#D8B77A] hover:underline font-semibold"
+                        >
+                          RSVP ↗
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {opportunities.length === 0 ? (
             <div className="text-center py-20 rounded-[20px] bg-[#111615] border border-white/[0.08] p-8 space-y-3">

@@ -8,6 +8,7 @@ import {
   checkOtpSendRateLimits,
   issueOtpRecord,
 } from "@/lib/otp";
+import { checkRateLimit } from "@/lib/security";
 
 export async function POST(req: NextRequest) {
   try {
@@ -20,7 +21,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const ip = getClientIp(req.headers);
+
+    const ipRl = checkRateLimit(`login:ip:${ip}`, 15, 15 * 60 * 1000);
+    const emailRl = checkRateLimit(`login:email:${normalizedEmail}`, 8, 15 * 60 * 1000);
+    if (!ipRl.allowed || !emailRl.allowed) {
+      return NextResponse.json(
+        { error: "Too many sign-in attempts. Please wait a few minutes and try again." },
+        { status: 429 }
+      );
+    }
 
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },

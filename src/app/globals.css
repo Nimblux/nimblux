@@ -175,3 +175,109 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Accessible Light Mode Theme Overrides (handles base + /opacity Tailwind classes) */
+html.light body {
+  background-color: var(--nmx-bg);
+  color: var(--nmx-text-primary);
+}
+
+html.light [class*="bg-[#090B0B]"],
+html.light [class*="bg-charcoal-950"] {
+  background-color: #f8f7f4 !important;
+}
+
+html.light header[class*="bg-[#090B0B]"],
+html.light nav[class*="bg-[#090B0B]"] {
+  background-color: rgba(248, 247, 244, 0.94) !important;
+}
+
+html.light [class*="bg-[#0E1110]"],
+html.light [class*="bg-charcoal-900"] {
+  background-color: #efede6 !important;
+}
+
+html.light [class*="bg-[#111615]"],
+html.light [class*="bg-charcoal-card"] {
+  background-color: #ffffff !important;
+}
+
+html.light [class*="bg-[#111615]/95"] {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+}
+
+html.light [class*="bg-[#151A18]"],
+html.light [class*="bg-charcoal-800"] {
+  background-color: #ece9e0 !important;
+}
+
+html.light [class*="from-[#151A18]"] {
+  --tw-gradient-from: #f5f3ec var(--tw-gradient-from-position) !important;
+}
+
+html.light [class*="to-[#111615]"] {
+  --tw-gradient-to: #ffffff var(--tw-gradient-to-position) !important;
+}
+
+html.light [class*="from-[#090B0B]"] {
+  --tw-gradient-from: rgba(248, 247, 244, 0.85) var(--tw-gradient-from-position) !important;
+}
+
+html.light [class*="bg-white/["] {
+  background-color: rgba(20, 23, 22, 0.05) !important;
+}
+
+html.light [class*="text-[#F5F1E8]"],
+html.light [class*="text-[#FAFAF7]"],
+html.light [class*="text-ivory-100"],
+html.light [class*="text-ivory-200"],
+html.light [class*="text-ivory-300"] {
+  color: #141716 !important;
+}
+
+html.light [class*="text-[#A9AAA5]"],
+html.light [class*="text-ivory-400"] {
+  color: #464b49 !important;
+}
+
+html.light [class*="text-[#7E807B]"],
+html.light [class*="text-ivory-500"] {
+  color: #5e6360 !important;
+}
+
+html.light [class*="text-[#D8B77A]"],
+html.light [class*="text-bronze-300"],
+html.light [class*="text-bronze-400"] {
+  color: #8a5e16 !important;
+}
+
+html.light [class*="text-[#8FA58E]"],
+html.light [class*="text-forest-300"],
+html.light [class*="text-forest-400"] {
+  color: #215e3d !important;
+}
+
+html.light [class*="bg-[#D8B77A]"] {
+  color: #090b0b !important;
+}
+
+html.light [class*="bg-[#D8B77A]/1"] {
+  background-color: rgba(154, 111, 40, 0.12) !important;
+  color: #7c5412 !important;
+}
+
+html.light [class*="border-white/["],
+html.light [class*="border-charcoal-cardBorder"] {
+  border-color: rgba(20, 23, 22, 0.13) !important;
+}
+
+html.light input,
+html.light textarea,
+html.light select,
+html.light option {
+  color: #141716;
+}
+
+html.light option {
+  background-color: #ffffff;
+}

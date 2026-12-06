@@ -108,6 +108,13 @@ export async function PATCH(
 
     const body = await req.json();
 
+    if (body.applicationUrl !== undefined && body.applicationUrl !== null && String(body.applicationUrl).trim()) {
+      const { isSafeUrl } = await import("@/lib/url-safety");
+      if (!isSafeUrl(String(body.applicationUrl))) {
+        return NextResponse.json({ error: "Application URL must use http(s) or relative / path" }, { status: 400 });
+      }
+    }
+
     // If a regular user updates a rejected listing, set it back to PENDING for re-review!
     let statusUpdate = existing.status;
     if (user.role !== "ADMIN" && existing.status === "REJECTED") {

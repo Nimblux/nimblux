@@ -36,6 +36,8 @@ import {
 } from "lucide-react";
 import { formatDate, getStatusBadge, getApplicationStageBadge, getRegistrationStatusBadge } from "@/lib/utils";
 import { APPLICATION_STAGES } from "@/lib/constants";
+import CustomFormBuilder from "@/components/organizer/CustomFormBuilder";
+import { CustomFormField, parseCustomFormSchema } from "@/lib/custom-forms";
 
 export default function OpportunityManagePage() {
   const params = useParams();
@@ -71,6 +73,16 @@ export default function OpportunityManagePage() {
   const [issuingCertificates, setIssuingCertificates] = useState(false);
   const [certSuccessMessage, setCertSuccessMessage] = useState("");
 
+  // Form Builder & Bulk Decisions state
+  const [customFormFields, setCustomFormFields] = useState<CustomFormField[]>([]);
+  const [decisionDateInput, setDecisionDateInput] = useState("");
+  const [savingFormSchema, setSavingFormSchema] = useState(false);
+  const [formSavedBanner, setFormSavedBanner] = useState("");
+  const [bulkTargetStage, setBulkTargetStage] = useState("SHORTLISTED");
+  const [bulkPreviewOpen, setBulkPreviewOpen] = useState(false);
+  const [bulkNote, setBulkNote] = useState("");
+  const [bulkRunning, setBulkRunning] = useState(false);
+
   const fetchData = async () => {
     try {
       const [oppRes, appRes, regRes, annRes] = await Promise.all([
@@ -90,6 +102,10 @@ export default function OpportunityManagePage() {
       const annData = await annRes.json();
 
       setOpportunity(oppData.opportunity);
+      setCustomFormFields(parseCustomFormSchema(oppData.opportunity?.customFormSchema || oppData.opportunity?.customQuestions));
+      if (oppData.opportunity?.decisionDate) {
+        setDecisionDateInput(new Date(oppData.opportunity.decisionDate).toISOString().slice(0, 10));
+      }
       setApplications(appData.applications || []);
       setRegistrations(regData.registrations || []);
       setAnnouncements(annData.announcements || []);
@@ -214,6 +230,76 @@ export default function OpportunityManagePage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const handleExportApplicationsCSV = () => {
+    const headers = ["Name", "Email", "College", "Degree", "Graduation Year", "Status", "Rating", "Submitted At"];
+    const rows = filteredApplications.map((a) => [
+      `"${(a.name || "").replace(/"/g, '""')}"`,
+      `"${(a.email || "").replace(/"/g, '""')}"`,
+      `"${(a.college || "").replace(/"/g, '""')}"`,
+      `"${(a.degree || "").replace(/"/g, '""')}"`,
+      `"${(a.graduationYear || "").replace(/"/g, '""')}"`,
+      `"${a.status}"`,
+      `"${a.rating || 0}"`,
+      `"${new Date(a.createdAt).toISOString()}"`,
+    ]);
+    const csvContent = [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `${opportunity?.slug || "opportunity"}_candidates.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSaveFormBuilder = async () => {
+    setSavingFormSchema(true);
+    setFormSavedBanner("");
+    try {
+      const res = await fetch(`/api/organizer/opportunities/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customFormSchema: customFormFields,
+          decisionDate: decisionDateInput || null,
+        }),
+      });
+      if (res.ok) {
+        setFormSavedBanner("Custom application form schema and decision window saved.");
+        setTimeout(() => setFormSavedBanner(""), 3500);
+      }
+    } finally {
+      setSavingFormSchema(false);
+    }
+  };
+
+  const handleConfirmBulkUpdate = async () => {
+    const targetApps = filteredApplications;
+    if (targetApps.length === 0) return;
+    setBulkRunning(true);
+    try {
+      const res = await fetch(`/api/organizer/opportunities/${id}/applications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          applicationIds: targetApps.map((a) => a.id),
+          status: bulkTargetStage,
+          note: bulkNote,
+          confirmBulk: true,
+        }),
+      });
+      if (res.ok) {
+        setBulkPreviewOpen(false);
+        setBulkNote("");
+        fetchData();
+      }
+    } finally {
+      setBulkRunning(false);
+    }
   };
 
   // Broadcast Announcement
@@ -371,6 +457,18 @@ export default function OpportunityManagePage() {
           <Award className="w-3.5 h-3.5" />
           <span>Issue Certificates</span>
         </button>
+
+        <button
+          onClick={() => setActiveTab("settings")}
+          className={`px-4 py-2 rounded-xl text-xs font-mono font-bold uppercase tracking-wider transition-all flex items-center space-x-2 ${
+            activeTab === "settings"
+              ? "bg-bronze-500/20 text-bronze-300 border border-bronze-500/40"
+              : "text-ivory-500 hover:text-ivory-200"
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          <span>Form Builder ({customFormFields.length})</span>
+        </button>
       </div>
 
       {/* TAB 1: KANBAN CANDIDATE PIPELINE */}
@@ -403,6 +501,26 @@ export default function OpportunityManagePage() {
                   </option>
                 ))}
               </select>
+
+              <button
+                type="button"
+                onClick={handleExportApplicationsCSV}
+                disabled={filteredApplications.length === 0}
+                className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-xs text-ivory-200 hover:text-white disabled:opacity-40"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBulkPreviewOpen(true)}
+                disabled={filteredApplications.length === 0}
+                className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-bronze-500/20 border border-bronze-500/40 text-xs text-bronze-300 font-semibold disabled:opacity-40"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Bulk Update ({filteredApplications.length})</span>
+              </button>
             </div>
           </div>
 
@@ -681,6 +799,131 @@ export default function OpportunityManagePage() {
               <Award className="w-4 h-4" />
               <span>{issuingCertificates ? "Generating..." : "Generate Certificates"}</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: CUSTOM FORM BUILDER & DECISION WINDOW */}
+      {activeTab === "settings" && (
+        <div className="p-6 sm:p-8 rounded-3xl bg-charcoal-card border border-charcoal-cardBorder shadow-card space-y-6">
+          <div>
+            <h2 className="font-serif-heading font-medium text-2xl text-ivory-100">
+              Custom Application Form &amp; Timeline Settings
+            </h2>
+            <p className="text-xs text-ivory-400 mt-1">
+              Build structured screening fields validated both on the client modal and API route, and configure expected decision dates.
+            </p>
+          </div>
+
+          {formSavedBanner && (
+            <div className="p-3 rounded-xl bg-forest-500/15 border border-forest-500/30 text-forest-300 text-xs flex items-center space-x-2">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{formSavedBanner}</span>
+            </div>
+          )}
+
+          <div className="max-w-sm">
+            <label className="text-[11px] font-mono uppercase tracking-wider text-ivory-400 block mb-1.5">
+              Expected Decision Date (Optional)
+            </label>
+            <input
+              type="date"
+              value={decisionDateInput}
+              onChange={(e) => setDecisionDateInput(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-xs text-ivory-100"
+            />
+          </div>
+
+          <CustomFormBuilder fields={customFormFields} onChange={setCustomFormFields} />
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleSaveFormBuilder}
+              disabled={savingFormSchema}
+              className="inline-flex items-center space-x-2 px-6 py-2.5 rounded-xl font-bold text-xs text-charcoal-950 bg-bronze-500 hover:bg-bronze-400 disabled:opacity-50"
+            >
+              <Check className="w-4 h-4" />
+              <span>{savingFormSchema ? "Saving..." : "Save Custom Application Form"}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* BULK DECISION PREVIEW MODAL */}
+      {bulkPreviewOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl bg-charcoal-card border border-charcoal-cardBorder p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-ivory-100">
+                Preview Bulk Candidate Update ({filteredApplications.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setBulkPreviewOpen(false)}
+                className="p-1.5 text-ivory-400 hover:text-ivory-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-ivory-400">
+              Review all {filteredApplications.length} matching candidates before dispatching status updates and email notifications.
+            </p>
+
+            <div className="max-h-40 overflow-y-auto rounded-xl bg-charcoal-900 border border-charcoal-cardBorder p-3 space-y-1.5 text-xs">
+              {filteredApplications.map((a) => (
+                <div key={a.id} className="flex items-center justify-between">
+                  <span className="text-ivory-100 font-medium">{a.name}</span>
+                  <span className="text-ivory-500 font-mono">{a.status} → {bulkTargetStage}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-[11px] font-mono text-ivory-400 block mb-1 uppercase">Target Stage</label>
+                <select
+                  value={bulkTargetStage}
+                  onChange={(e) => setBulkTargetStage(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-xs text-ivory-100"
+                >
+                  {APPLICATION_STAGES.map((st) => (
+                    <option key={st.key} value={st.key}>
+                      {st.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-mono text-ivory-400 block mb-1 uppercase">Notification Note (Optional)</label>
+                <textarea
+                  rows={2}
+                  value={bulkNote}
+                  onChange={(e) => setBulkNote(e.target.value)}
+                  placeholder="Next steps or interview scheduling notes..."
+                  className="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-xs text-ivory-100"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end space-x-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setBulkPreviewOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs text-ivory-400 hover:text-ivory-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmBulkUpdate}
+                disabled={bulkRunning}
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-bronze-500 text-charcoal-950 hover:bg-bronze-400 disabled:opacity-50"
+              >
+                {bulkRunning ? "Applying Updates..." : `Confirm & Notify (${filteredApplications.length})`}
+              </button>
+            </div>
           </div>
         </div>
       )}

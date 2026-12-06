@@ -13,11 +13,38 @@ export async function GET(req: NextRequest) {
 
   if (state) {
     try {
-      const decoded = JSON.parse(Buffer.from(state, "base64").toString("utf-8"));
-      if (decoded.redirect) {
+      const crypto = await import("crypto");
+      const { getJwtSecret } = await import("@/lib/security");
+      let decoded: { redirect?: string; nonce?: string; timestamp?: number } | null = null;
+
+      if (state.includes(".")) {
+        const [encodedPayload, sig] = state.split(".");
+        const expectedSig = crypto
+          .createHmac("sha256", getJwtSecret())
+          .update(encodedPayload)
+          .digest("base64url");
+        if (sig && sig.length === expectedSig.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
+          decoded = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf-8"));
+          const cookieNonce = req.cookies.get("nimblux_oauth_nonce")?.value;
+          if (!decoded?.nonce || !cookieNonce || decoded.nonce !== cookieNonce) {
+            return NextResponse.redirect(new URL("/login?error=oauth_csrf", req.url));
+          }
+          if (decoded.timestamp && Date.now() - decoded.timestamp > 15 * 60 * 1000) {
+            return NextResponse.redirect(new URL("/login?error=oauth_expired", req.url));
+          }
+        } else {
+          return NextResponse.redirect(new URL("/login?error=oauth_invalid_state", req.url));
+        }
+      } else {
+        return NextResponse.redirect(new URL("/login?error=oauth_invalid_state", req.url));
+      }
+
+      if (decoded?.redirect) {
         redirectTarget = sanitizeRedirectPath(decoded.redirect, "/dashboard");
       }
-    } catch {}
+    } catch {
+      return NextResponse.redirect(new URL("/login?error=oauth_invalid_state", req.url));
+    }
   }
 
   if (error || !code) {
@@ -206,6 +233,7 @@ export async function GET(req: NextRequest) {
       maxAge: 60 * 60 * 24 * 7, // 7 days
       path: "/",
     });
+    response.cookies.delete("nimblux_oauth_nonce");
 
     return response;
   } catch (err: any) {

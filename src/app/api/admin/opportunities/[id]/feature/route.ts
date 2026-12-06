@@ -7,7 +7,7 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { id } = params;
 
     const opp = await prisma.opportunity.findUnique({ where: { id } });
@@ -20,8 +20,21 @@ export async function POST(
       data: { featured: !opp.featured },
     });
 
+    const { logAdminAudit } = await import("@/lib/security");
+    const { getClientIp } = await import("@/lib/otp");
+    await logAdminAudit({
+      adminId: admin.id,
+      action: updated.featured ? "OPPORTUNITY_FEATURED" : "OPPORTUNITY_UNFEATURED",
+      targetType: "OPPORTUNITY",
+      targetId: id,
+      details: { featured: updated.featured, title: opp.title },
+      ipAddress: getClientIp(req.headers),
+    });
+
     return NextResponse.json({ success: true, featured: updated.featured });
   } catch (error: any) {
+    if (error.message === "UNAUTHORIZED") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (error.message === "FORBIDDEN_ADMIN_REQUIRED") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

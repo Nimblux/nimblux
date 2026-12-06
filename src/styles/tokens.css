@@ -1,33 +1,35 @@
-:root {
-  /* Core Surfaces */
-  --nmx-bg: #090B0B;
-  --nmx-bg-secondary: #0E1110;
-  --nmx-surface: #111615;
-  --nmx-surface-elevated: #151A18;
-  --nmx-surface-hover: #181F1C;
-
-  /* Brand & Status Accents */
-  --nmx-gold: #D8B77A;
-  --nmx-gold-hover: #E7D5B2;
-  --nmx-gold-muted: rgba(216, 183, 122, 0.14);
-  --nmx-success: #8FA58E;
-  --nmx-success-muted: rgba(143, 165, 142, 0.14);
-
-  /* Typography */
-  --nmx-text-primary: #F5F1E8;
-  --nmx-text-secondary: #A9AAA5;
-  --nmx-text-muted: #7E807B;
-
-  /* Borders & Radii */
+/* NIMBLUX Design System Tokens — Light, Dark & System Themes */
+:root,
+html.dark {
+  --nmx-bg: #090b0b;
+  --nmx-surface: #0e1110;
+  --nmx-card: #111615;
+  --nmx-card-elevated: #151a18;
   --nmx-border: rgba(255, 255, 255, 0.08);
   --nmx-border-strong: rgba(255, 255, 255, 0.14);
-  --nmx-border-gold: rgba(216, 183, 122, 0.30);
+  --nmx-text-primary: #f5f1e8;
+  --nmx-text-secondary: #a9aaa5;
+  --nmx-text-muted: #7e807b;
+  --nmx-accent: #d8b77a;
+  --nmx-accent-hover: #e7d5b2;
+  --nmx-success: #8fa58e;
+  --nmx-nav-bg: rgba(9, 11, 11, 0.88);
+  color-scheme: dark;
+}
 
-  /* Compatibility aliases */
-  --background: var(--nmx-bg);
-  --foreground: var(--nmx-text-primary);
-  --card: var(--nmx-surface);
-  --card-elevated: var(--nmx-surface-elevated);
-  --border: var(--nmx-border);
-  --accent-gold: var(--nmx-gold);
+html.light {
+  --nmx-bg: #f8f7f4;
+  --nmx-surface: #ffffff;
+  --nmx-card: #ffffff;
+  --nmx-card-elevated: #f1efe9;
+  --nmx-border: rgba(15, 23, 22, 0.1);
+  --nmx-border-strong: rgba(15, 23, 22, 0.18);
+  --nmx-text-primary: #141716;
+  --nmx-text-secondary: #4a4e4c;
+  --nmx-text-muted: #6c706d;
+  --nmx-accent: #9a6f28;
+  --nmx-accent-hover: #7c581c;
+  --nmx-success: #2f6b47;
+  --nmx-nav-bg: rgba(248, 247, 244, 0.92);
+  color-scheme: light;
 }

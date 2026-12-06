@@ -7,7 +7,7 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Software Development Internships for Students & Freshers | NIMBLUX",
+  title: "Software Development Internships for Students & Freshers ",
   description:
     "Find frontend, backend, and full-stack software development internships in India and remote. Verified tech stacks including React, Next.js, Python, Java, and Go.",
   alternates: {

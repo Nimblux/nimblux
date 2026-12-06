@@ -7,7 +7,7 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Scholarships for Engineering Students in India (BTech/BE/Diploma) | NIMBLUX",
+  title: "Scholarships for Engineering Students in India (BTech/BE/Diploma) ",
   description:
     "Discover verified merit-based and need-based engineering scholarships in India. Tuition support, female tech scholar grants, and education sponsorships.",
   alternates: {

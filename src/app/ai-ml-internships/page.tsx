@@ -7,7 +7,7 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "AI and ML Internships for College Students | NIMBLUX",
+  title: "AI and ML Internships for College Students ",
   description:
     "Discover verified Artificial Intelligence, Machine Learning, Data Science, and LLM internships. Work with PyTorch, TensorFlow, Hugging Face, and Python on cutting-edge models.",
   alternates: {

@@ -14,6 +14,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Image URL is required." }, { status: 400 });
     }
 
+    const { isSafeUrl } = await import("@/lib/url-safety");
+    if (!isSafeUrl(imageUrl)) {
+      return NextResponse.json({ error: "Image URL must be a valid http(s) or relative path." }, { status: 400 });
+    }
+
     const updatedUser = await prisma.user.update({
       where: { id: user.id },
       data: {

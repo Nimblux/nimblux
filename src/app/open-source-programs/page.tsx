@@ -7,7 +7,7 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Open Source Programs & Fellowships for Students (GSoC, LFX, Hacktoberfest) | NIMBLUX",
+  title: "Open Source Programs & Fellowships for Students (GSoC, LFX, Hacktoberfest) ",
   description:
     "Discover prestigious open-source fellowships, mentorship cohorts, and funded student contributor programs. Learn to contribute to global software infrastructure.",
   alternates: {

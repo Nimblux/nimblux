@@ -7,7 +7,7 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Student Ambassador Programs in India (Google, Microsoft, Tech) | NIMBLUX",
+  title: "Student Ambassador Programs in India (Google, Microsoft, Tech) ",
   description:
     "Discover verified campus ambassador and student leadership programs in India. Represent leading developer communities, organize campus hackathons, and earn mentorship.",
   alternates: {

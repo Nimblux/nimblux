@@ -7,7 +7,7 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Free Online Courses with Certificates for Students (AI, Cloud, Python) | NIMBLUX",
+  title: "Free Online Courses with Certificates for Students (AI, Cloud, Python) ",
   description:
     "Discover verified free technical courses and official certifications from Google, IBM, Harvard CS50, and leading labs. Boost your resume with accredited learning.",
   alternates: {

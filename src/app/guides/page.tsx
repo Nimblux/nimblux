@@ -7,7 +7,7 @@ import { generateBreadcrumbSchema } from "@/lib/structured-data";
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: "Student Career & Hackathon Guides | NIMBLUX",
+  title: "Student Career & Hackathon Guides ",
   description:
     "Comprehensive, step-by-step blueprints for engineering students. Learn how to write technical resumes, build portfolio projects, win hackathons, and pass coding interviews.",
   alternates: {

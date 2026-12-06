@@ -67,7 +67,8 @@ export default function HackathonJudgePortalPage({
     setFeedback(sub.judgeFeedback || "");
     const initialScores: Record<string, number> = {};
     critList.forEach((c: any) => {
-      initialScores[c.id] = sub.existingScores?.[c.id] || 7;
+      const existing = sub.existingScores?.[c.id];
+      initialScores[c.id] = existing !== undefined ? existing : Math.min(7, c.maxScore || 10);
     });
     setScores(initialScores);
   };
@@ -97,6 +98,7 @@ export default function HackathonJudgePortalPage({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           submissionId: selectedSub.id,
+          scores: criteriaScores,
           criteriaScores,
           feedback,
         }),
@@ -223,7 +225,7 @@ export default function HackathonJudgePortalPage({
 
                 {/* Resource Links */}
                 <div className="flex flex-wrap items-center gap-2 pt-2">
-                  {selectedSub.githubUrl && (
+                  {selectedSub.githubUrl && /^https?:\/\//i.test(selectedSub.githubUrl) && (
                     <a
                       href={selectedSub.githubUrl}
                       target="_blank"
@@ -236,7 +238,7 @@ export default function HackathonJudgePortalPage({
                     </a>
                   )}
 
-                  {selectedSub.demoUrl && (
+                  {selectedSub.demoUrl && /^https?:\/\//i.test(selectedSub.demoUrl) && (
                     <a
                       href={selectedSub.demoUrl}
                       target="_blank"
@@ -248,7 +250,7 @@ export default function HackathonJudgePortalPage({
                     </a>
                   )}
 
-                  {selectedSub.videoUrl && (
+                  {selectedSub.videoUrl && /^https?:\/\//i.test(selectedSub.videoUrl) && (
                     <a
                       href={selectedSub.videoUrl}
                       target="_blank"

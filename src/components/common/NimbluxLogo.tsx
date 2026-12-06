@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { useTheme } from "@/components/theme/ThemeProvider";
 
 interface NimbluxLogoProps {
   className?: string;
@@ -21,7 +22,7 @@ export function NimbluxIcon({
 }) {
   const sizeMap = {
     sm: "h-7 w-auto",
-    md: "h-8.5 w-auto",
+    md: "h-[34px] w-auto",
     lg: "h-11 w-auto",
     xl: "h-14 w-auto",
   };
@@ -41,17 +42,19 @@ export default function NimbluxLogo({
   size = "md",
   showTagline = false,
   href = "/",
-  theme = "dark",
+  theme = "auto",
 }: NimbluxLogoProps) {
+  const { resolvedTheme } = useTheme();
   const heightMap = {
-    sm: "h-6.5",
+    sm: "h-[26px]",
     md: "h-8",
     lg: "h-10",
-    xl: "h-13",
+    xl: "h-[52px]",
   };
 
   const currentHeight = heightMap[size] || heightMap.md;
-  const logoSrc = theme === "light" ? "/nimblux-logo-dark.png" : "/nimblux-logo-white.png";
+  const effectiveTheme = theme === "auto" ? resolvedTheme : theme;
+  const logoSrc = effectiveTheme === "light" ? "/nimblux-logo-dark.png" : "/nimblux-logo-white.png";
 
   const content = (
     <div className={`inline-flex items-center group select-none ${className}`}>

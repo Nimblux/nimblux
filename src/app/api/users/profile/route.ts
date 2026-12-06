@@ -34,12 +34,21 @@ export async function GET() {
         interests: true,
         preferredModes: true,
         educationLevel: true,
+        currentCourse: true,
+        preferredCategories: true,
+        preferredLocations: true,
+        careerGoals: true,
+        projectLinks: true,
         resumeUrl: true,
         digestFrequency: true,
         emailNotifications: true,
         deadlineReminders: true,
+        aiConsent: true,
+        resumeStorageConsent: true,
         passportPublic: true,
         passportSlug: true,
+        referralCode: true,
+        pointsBalance: true,
         createdAt: true,
       },
     });
@@ -98,11 +107,32 @@ export async function PATCH(req: NextRequest) {
       digestFrequency,
       emailNotifications,
       deadlineReminders,
+      currentCourse,
+      preferredCategories,
+      preferredLocations,
+      careerGoals,
+      projectLinks,
+      aiConsent,
+      resumeStorageConsent,
       passportPublic,
       passportSlug,
     } = body;
 
     const newImage = (profileImageUrl || profileImage)?.trim() || null;
+
+    const { isSafeUrl } = await import("@/lib/url-safety");
+    const urlChecks: Array<[string, string | null | undefined]> = [
+      ["profile image", newImage],
+      ["GitHub URL", githubUrl],
+      ["LinkedIn URL", linkedinUrl],
+      ["portfolio URL", portfolioUrl],
+      ["resume URL", resumeUrl],
+    ];
+    for (const [label, val] of urlChecks) {
+      if (val && typeof val === "string" && val.trim() && !isSafeUrl(val.trim())) {
+        return NextResponse.json({ error: `Invalid ${label}. Must start with http(s):// or /` }, { status: 400 });
+      }
+    }
 
     let resolvedPassportSlug: string | undefined = undefined;
     if (passportSlug !== undefined) {
@@ -129,10 +159,17 @@ export async function PATCH(req: NextRequest) {
         interests: interests !== undefined ? interests?.trim() || null : undefined,
         preferredModes: preferredModes !== undefined ? preferredModes?.trim() || null : undefined,
         educationLevel: educationLevel !== undefined ? educationLevel?.trim() || null : undefined,
+        currentCourse: currentCourse !== undefined ? currentCourse?.trim() || null : undefined,
+        preferredCategories: preferredCategories !== undefined ? preferredCategories?.trim() || null : undefined,
+        preferredLocations: preferredLocations !== undefined ? preferredLocations?.trim() || null : undefined,
+        careerGoals: careerGoals !== undefined ? careerGoals?.trim() || null : undefined,
+        projectLinks: projectLinks !== undefined ? projectLinks?.trim() || null : undefined,
         resumeUrl: resumeUrl !== undefined ? resumeUrl?.trim() || null : undefined,
         digestFrequency: digestFrequency !== undefined ? String(digestFrequency) : undefined,
         emailNotifications: emailNotifications !== undefined ? Boolean(emailNotifications) : undefined,
         deadlineReminders: deadlineReminders !== undefined ? Boolean(deadlineReminders) : undefined,
+        aiConsent: aiConsent !== undefined ? Boolean(aiConsent) : undefined,
+        resumeStorageConsent: resumeStorageConsent !== undefined ? Boolean(resumeStorageConsent) : undefined,
         passportPublic: passportPublic !== undefined ? Boolean(passportPublic) : undefined,
         passportSlug: resolvedPassportSlug,
       },
@@ -156,12 +193,21 @@ export async function PATCH(req: NextRequest) {
         interests: true,
         preferredModes: true,
         educationLevel: true,
+        currentCourse: true,
+        preferredCategories: true,
+        preferredLocations: true,
+        careerGoals: true,
+        projectLinks: true,
         resumeUrl: true,
         digestFrequency: true,
         emailNotifications: true,
         deadlineReminders: true,
+        aiConsent: true,
+        resumeStorageConsent: true,
         passportPublic: true,
         passportSlug: true,
+        referralCode: true,
+        pointsBalance: true,
       },
     });
 

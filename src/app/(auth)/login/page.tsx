@@ -11,7 +11,11 @@ import OtpVerificationCard from "@/components/auth/OtpVerificationCard";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/dashboard";
+  const rawRedirect = searchParams.get("redirect");
+  const redirect =
+    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") && !rawRedirect.startsWith("/\\")
+      ? rawRedirect
+      : "/dashboard";
   const urlError = searchParams.get("error");
 
   const [step, setStep] = useState<"LOGIN" | "OTP">("LOGIN");

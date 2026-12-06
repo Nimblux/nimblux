@@ -26,18 +26,32 @@ export async function GET() {
   }
 }
 
+import { logAdminAudit } from "@/lib/security";
+import { getClientIp } from "@/lib/otp";
+
 export async function PATCH(req: NextRequest) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { reportId, status } = await req.json();
 
-    if (!reportId || !status) {
-      return NextResponse.json({ error: "Missing reportId or status" }, { status: 400 });
+    const ALLOWED_REPORT_STATUSES = ["OPEN", "UNDER_REVIEW", "RESOLVED", "DISMISSED"];
+
+    if (!reportId || !status || !ALLOWED_REPORT_STATUSES.includes(status)) {
+      return NextResponse.json({ error: "Invalid reportId or status" }, { status: 400 });
     }
 
     const updated = await prisma.report.update({
       where: { id: reportId },
       data: { status },
+    });
+
+    await logAdminAudit({
+      adminId: admin.id,
+      action: "REPORT_STATUS_UPDATED",
+      targetType: "REPORT",
+      targetId: reportId,
+      details: { status },
+      ipAddress: getClientIp(req.headers),
     });
 
     return NextResponse.json({ success: true, report: updated });

@@ -23,6 +23,13 @@ export async function POST(
       return NextResponse.json({ error: "Hackathon not found." }, { status: 404 });
     }
 
+    if (!["PUBLISHED", "APPROVED"].includes(hackathon.status)) {
+      return NextResponse.json(
+        { error: "This hackathon is not open for registration." },
+        { status: 400 }
+      );
+    }
+
     // Check if registration is open
     const now = new Date();
     if (!hackathon.isRegistrationOpen || hackathon.regEndDate < now) {
@@ -138,6 +145,13 @@ export async function GET(
 
     if (!hackathon) {
       return NextResponse.json({ error: "Hackathon not found." }, { status: 404 });
+    }
+
+    if (!["PUBLISHED", "APPROVED"].includes(hackathon.status)) {
+      return NextResponse.json(
+        { error: "This hackathon is not open for registration." },
+        { status: 400 }
+      );
     }
 
     const registration = await prisma.hackathonRegistration.findUnique({

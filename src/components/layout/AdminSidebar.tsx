@@ -53,6 +53,12 @@ export default function AdminSidebar() {
       badge: null,
     },
     {
+      label: "Operations & Flags",
+      href: "/admin/operations",
+      icon: Shield,
+      badge: null,
+    },
+    {
       label: "Moderation Queue",
       href: "/admin/opportunities",
       icon: CheckSquare,

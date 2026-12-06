@@ -18,7 +18,7 @@ import { generateBreadcrumbSchema } from "@/lib/structured-data";
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: "Opportunity Verification & Moderation Policy | NIMBLUX",
+  title: "Opportunity Verification & Moderation Policy ",
   description:
     "Learn about NIMBLUX's 5-step human verification standard. How we vet student internships, detect application scams, verify stipends, and retire expired listings.",
   alternates: {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CheckCircle2, XCircle, ArrowRight, Mail } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Newsletter Subscription Status | NIMBLUX",
+  title: "Newsletter Subscription Status ",
   robots: { index: false, follow: false },
 };
 

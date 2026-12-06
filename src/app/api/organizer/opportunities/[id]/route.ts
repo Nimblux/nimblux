@@ -117,6 +117,16 @@ export async function PATCH(
         customQuestions: body.customQuestions !== undefined
           ? (typeof body.customQuestions === "string" ? body.customQuestions : JSON.stringify(body.customQuestions))
           : undefined,
+        customFormSchema: body.customFormSchema !== undefined
+          ? (typeof body.customFormSchema === "string" ? body.customFormSchema : JSON.stringify(body.customFormSchema))
+          : undefined,
+        decisionDate: body.decisionDate ? new Date(body.decisionDate) : body.decisionDate === null ? null : undefined,
+        selectionProcess: body.selectionProcess !== undefined ? (body.selectionProcess?.trim() || null) : undefined,
+        applicationInstructions: body.applicationInstructions !== undefined ? (body.applicationInstructions?.trim() || null) : undefined,
+        officialSourceUrl: body.officialSourceUrl !== undefined ? (body.officialSourceUrl?.trim() || null) : undefined,
+        teamParticipation: typeof body.teamParticipation === "string" ? body.teamParticipation : undefined,
+        teamMin: body.teamMin !== undefined ? (body.teamMin ? parseInt(String(body.teamMin), 10) : null) : undefined,
+        teamMax: body.teamMax !== undefined ? (body.teamMax ? parseInt(String(body.teamMax), 10) : null) : undefined,
         hasPrizePool: body.hasPrizePool !== undefined ? Boolean(body.hasPrizePool) : undefined,
         totalPrizePool: body.totalPrizePool !== undefined ? (body.totalPrizePool?.trim() || null) : undefined,
         prizeCurrency: typeof body.prizeCurrency === "string" ? body.prizeCurrency.trim() : undefined,

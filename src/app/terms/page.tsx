@@ -7,7 +7,7 @@ import { generateBreadcrumbSchema } from "@/lib/structured-data";
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: "Terms of Service | NIMBLUX",
+  title: "Terms of Service ",
   description:
     "Review the Terms of Service for NIMBLUX. Guidelines for students, job seekers, and hackathon organizers utilizing the platform.",
   alternates: {

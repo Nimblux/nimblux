@@ -64,6 +64,20 @@ export async function PUT(req: NextRequest) {
       organizationGithub,
     } = body;
 
+    const { isSafeUrl } = await import("@/lib/url-safety");
+    for (const [label, val] of [
+      ["logo URL", organizationLogo],
+      ["website URL", organizationWebsite],
+      ["LinkedIn URL", organizationLinkedin],
+      ["Twitter URL", organizationTwitter],
+      ["Instagram URL", organizationInstagram],
+      ["GitHub URL", organizationGithub],
+    ] as Array<[string, string | null | undefined]>) {
+      if (val && typeof val === "string" && val.trim() && !isSafeUrl(val)) {
+        return NextResponse.json({ error: `Invalid ${label}. Must use http(s) or relative / path.` }, { status: 400 });
+      }
+    }
+
     const updated = await prisma.user.update({
       where: { id: user.id },
       data: {

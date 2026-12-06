@@ -16,6 +16,7 @@ import {
 import { formatDate, getDaysRemaining, getWorkModeBadge } from "@/lib/utils";
 import { formatCurrency } from "@/lib/hackathon";
 import { trackEvent } from "@/lib/analytics";
+import { deriveFinancialDisplay } from "@/lib/compensation";
 
 export interface OpportunityCardData {
   id: string;
@@ -51,6 +52,8 @@ export interface OpportunityCardData {
   clicksCount?: number;
   viewsCount?: number;
   skills?: string | null;
+  compensationType?: string | null;
+  feeType?: string | null;
   isBookmarked?: boolean;
 }
 
@@ -163,26 +166,36 @@ export default function OpportunityCard({
     return "Apply Now";
   };
 
+  const financial = deriveFinancialDisplay(opportunity);
+
+  // Separate Compensation vs Registration Fee distinctly; never label undisclosed compensation as Unpaid
   const renderCompensation = () => {
     if (opportunity.hasPrizePool && opportunity.totalPrizePool) {
       return (
-        <span className="text-[#D8B77A] font-medium font-mono text-[12px]">
-          Prize: {formatCurrency(opportunity.totalPrizePool, opportunity.prizeCurrency || "INR")}
-        </span>
+        <div className="flex flex-col items-start gap-0.5">
+          <span className="text-[#D8B77A] font-medium font-mono text-[12px]">
+            Prize: {formatCurrency(opportunity.totalPrizePool, opportunity.prizeCurrency || "INR")}
+          </span>
+          <span className="text-[10.5px] font-mono text-[#A9AAA5]">{financial.feeLabel}</span>
+        </div>
       );
     }
-    if (opportunity.stipend) {
+    if (financial.compensationType === "PAID") {
       return (
-        <span className="text-[#8FA58E] font-medium font-mono text-[12px] truncate max-w-[150px]">
-          {opportunity.stipend}
-        </span>
+        <div className="flex flex-col items-start gap-0.5">
+          <span className="text-[#8FA58E] font-medium font-mono text-[12px] truncate max-w-[165px]">
+            {financial.compensationLabel}
+          </span>
+          <span className="text-[10.5px] font-mono text-[#A9AAA5]">{financial.feeLabel}</span>
+        </div>
       );
     }
-    if (opportunity.salary) {
+    if (financial.compensationType === "UNPAID") {
       return (
-        <span className="text-[#8FA58E] font-medium font-mono text-[12px] truncate max-w-[150px]">
-          {opportunity.salary}
-        </span>
+        <div className="flex flex-col items-start gap-0.5">
+          <span className="text-[#A9AAA5] font-medium font-mono text-[11.5px]">Unpaid</span>
+          <span className="text-[10.5px] font-mono text-[#7E807B]">{financial.feeLabel}</span>
+        </div>
       );
     }
     if (opportunity.price) {
@@ -193,9 +206,12 @@ export default function OpportunityCard({
       );
     }
     return (
-      <span className="text-[#A9AAA5] font-mono text-[11px]">
-        {opportunity.registrationFee || "Free Entry"}
-      </span>
+      <div className="flex flex-col items-start gap-0.5">
+        <span className="text-[#A9AAA5] font-mono text-[11px]">{financial.feeLabel}</span>
+        {["INTERNSHIP", "JOB", "APPRENTICESHIP", "FELLOWSHIP"].includes(oppType) && (
+          <span className="text-[10px] font-mono text-[#7E807B]">Comp. not disclosed</span>
+        )}
+      </div>
     );
   };
 
@@ -230,7 +246,8 @@ export default function OpportunityCard({
               {opportunity.logo && !logoError ? (
                 <img
                   src={opportunity.logo}
-                  alt={opportunity.organization}
+                  alt=""
+                  aria-hidden="true"
                   loading="lazy"
                   className="w-full h-full object-cover rounded-[7px]"
                   onError={() => setLogoError(true)}
