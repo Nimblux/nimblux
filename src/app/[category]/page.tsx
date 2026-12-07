@@ -2,6 +2,16 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CATEGORIES } from "@/lib/constants";
+import {
+  normalizeCompParam,
+  normalizeDeadlineParam,
+  normalizeEducationParam,
+  normalizeExperienceParam,
+  normalizeFeeParam,
+  normalizeModeParam,
+  normalizeSortParam,
+  normalizeVerifiedParam,
+} from "@/lib/opportunity-filters";
 import OpportunityCard from "@/components/cards/OpportunityCard";
 import FilterSidebar from "@/components/filters/FilterSidebar";
 import SearchBar from "@/components/filters/SearchBar";
@@ -24,6 +34,9 @@ interface CategoryPageProps {
     verified?: string;
     skills?: string;
     location?: string;
+    experience?: string;
+    education?: string;
+    deadline?: string;
     sort?: string;
     page?: string;
     status?: string;
@@ -52,6 +65,9 @@ export async function generateMetadata({
       searchParams.verified ||
       searchParams.skills ||
       searchParams.location ||
+      searchParams.experience ||
+      searchParams.education ||
+      searchParams.deadline ||
       searchParams.page ||
       searchParams.sort ||
       searchParams.status
@@ -87,8 +103,31 @@ export default async function CategoryPage({
     notFound();
   }
 
-  const { q, mode, paid, comp, fee, verified, skills, location, sort = "latest", page = "1", status = "open" } = searchParams;
+  const {
+    q,
+    mode,
+    paid,
+    comp,
+    fee,
+    verified,
+    skills,
+    location,
+    experience,
+    education,
+    deadline,
+    sort = "latest",
+    page = "1",
+    status = "open",
+  } = searchParams;
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const effectiveDeadline = normalizeDeadlineParam(deadline, status);
+  const normalizedMode = normalizeModeParam(mode);
+  const normalizedComp = normalizeCompParam(comp);
+  const normalizedFee = normalizeFeeParam(fee, paid);
+  const normalizedExperience = normalizeExperienceParam(experience);
+  const normalizedEducation = normalizeEducationParam(education);
+  const normalizedVerified = normalizeVerifiedParam(verified);
+  const normalizedSort = normalizeSortParam(sort);
 
   const res = await getCategoryDirectoryData(categorySlug, searchParams);
   const opportunities = res.data?.opportunities ?? [];
@@ -160,7 +199,7 @@ export default async function CategoryPage({
         <SearchBar
           initialQuery={q}
           initialCategory={categorySlug}
-          initialMode={mode}
+          initialMode={normalizedMode}
         />
       </div>
 
@@ -169,14 +208,17 @@ export default async function CategoryPage({
         <div className="lg:col-span-1">
           <FilterSidebar
             selectedCategory={categorySlug}
-            selectedMode={mode || "all"}
+            selectedMode={normalizedMode}
             selectedPaid={paid || "all"}
-            selectedComp={comp || "all"}
-            selectedFee={fee || "all"}
+            selectedComp={normalizedComp}
+            selectedFee={normalizedFee}
+            selectedExperience={normalizedExperience}
+            selectedEducation={normalizedEducation}
+            selectedDeadline={effectiveDeadline}
             selectedSkill={skills || ""}
             selectedLocation={location || ""}
-            selectedVerified={verified === "true" ? "true" : "all"}
-            selectedSort={sort}
+            selectedVerified={normalizedVerified}
+            selectedSort={normalizedSort}
           />
         </div>
 
@@ -189,26 +231,26 @@ export default async function CategoryPage({
             </div>
             
             <div className="flex items-center space-x-3">
-              <Link
-                href={buildCategoryHref({ status: "open", page: undefined })}
-                className={`px-2.5 py-1 rounded-[6px] transition-colors ${
-                  status === "open"
-                    ? "bg-[#D8B77A]/15 text-[#D8B77A] border border-[#D8B77A]/30 font-semibold"
-                    : "text-[#7E807B] hover:text-[#F5F1E8]"
-                }`}
-              >
-                Open Only
-              </Link>
-              <Link
-                href={buildCategoryHref({ status: "all", page: undefined })}
-                className={`px-2.5 py-1 rounded-[6px] transition-colors ${
-                  status === "all"
-                    ? "bg-[#D8B77A]/15 text-[#D8B77A] border border-[#D8B77A]/30 font-semibold"
-                    : "text-[#7E807B] hover:text-[#F5F1E8]"
-                }`}
-              >
-                Include Past / Closed
-              </Link>
+                <Link
+                  href={buildCategoryHref({ status: "open", deadline: undefined, page: undefined })}
+                  className={`px-2.5 py-1 rounded-[6px] transition-colors ${
+                    effectiveDeadline === "open"
+                      ? "bg-[#D8B77A]/15 text-[#D8B77A] border border-[#D8B77A]/30 font-semibold"
+                      : "text-[#7E807B] hover:text-[#F5F1E8]"
+                  }`}
+                >
+                  Open Only
+                </Link>
+                <Link
+                  href={buildCategoryHref({ status: undefined, deadline: "all", page: undefined })}
+                  className={`px-2.5 py-1 rounded-[6px] transition-colors ${
+                    effectiveDeadline === "all"
+                      ? "bg-[#D8B77A]/15 text-[#D8B77A] border border-[#D8B77A]/30 font-semibold"
+                      : "text-[#7E807B] hover:text-[#F5F1E8]"
+                  }`}
+                >
+                  Include Past / Closed
+                </Link>
             </div>
           </div>
 
@@ -283,14 +325,14 @@ export default async function CategoryPage({
                 No active opportunities found in this category
               </h3>
               <p className="text-xs text-[#A9AAA5] max-w-md mx-auto leading-relaxed">
-                {status === "open"
+                {effectiveDeadline === "open"
                   ? "Check past listings for reference or come back for new verified openings."
                   : "Our moderation team reviews opportunities continuously. You can submit an opening or check back shortly."}
               </p>
               <div className="flex flex-wrap justify-center gap-3 pt-2">
-                {status === "open" && (
+                {effectiveDeadline === "open" && (
                   <Link
-                    href={`/${categorySlug}?status=all`}
+                    href={`/${categorySlug}?deadline=all`}
                     className="inline-flex items-center rounded-[9px] border border-white/15 px-5 py-2.5 text-xs font-semibold text-[#F5F1E8] hover:border-[#D8B77A]"
                   >
                     Browse past listings
@@ -318,9 +360,9 @@ export default async function CategoryPage({
               {/* Server-Side Pagination */}
               {totalPages > 1 && (
                 <div className="flex items-center justify-center space-x-2 pt-10">
-                  {pageNum > 1 && (
-                    <Link
-                      href={buildCategoryHref({ page: String(pageNum - 1) })}
+                    {pageNum > 1 && (
+                      <Link
+                        href={buildCategoryHref({ page: pageNum - 1 <= 1 ? undefined : String(pageNum - 1) })}
                       className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-[8px] bg-[#111615] border border-white/[0.08] text-xs text-[#F5F1E8] hover:bg-[#151A18] transition-colors"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />

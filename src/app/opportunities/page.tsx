@@ -7,6 +7,17 @@ import OpportunityCard from "@/components/cards/OpportunityCard";
 import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
 import SavedSearchesStrip from "@/components/opportunities/SavedSearchesStrip";
 import { CATEGORIES } from "@/lib/constants";
+import {
+  normalizeCategoryParam,
+  normalizeCompParam,
+  normalizeDeadlineParam,
+  normalizeEducationParam,
+  normalizeExperienceParam,
+  normalizeFeeParam,
+  normalizeModeParam,
+  normalizeSortParam,
+  normalizeVerifiedParam,
+} from "@/lib/opportunity-filters";
 import { getOpportunitiesDirectoryData } from "@/lib/public-discovery";
 import { Compass, Inbox, ChevronLeft, ChevronRight } from "lucide-react";
 import { generateBreadcrumbSchema } from "@/lib/structured-data";
@@ -83,7 +94,15 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
   } = searchParams;
 
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
-  const effectiveDeadline = deadline || status;
+  const effectiveDeadline = normalizeDeadlineParam(deadline, status);
+  const normalizedCategory = normalizeCategoryParam(category);
+  const normalizedMode = normalizeModeParam(mode);
+  const normalizedComp = normalizeCompParam(comp);
+  const normalizedFee = normalizeFeeParam(fee, paid);
+  const normalizedExperience = normalizeExperienceParam(experience);
+  const normalizedEducation = normalizeEducationParam(education);
+  const normalizedVerified = normalizeVerifiedParam(verified);
+  const normalizedSort = normalizeSortParam(sort);
 
   const res = await getOpportunitiesDirectoryData({
     q,
@@ -123,8 +142,11 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
     Object.entries(searchParams).forEach(([k, v]) => {
       if (v && k !== "page") params.set(k, v);
     });
-    params.set("page", String(targetPage));
-    return `/opportunities?${params.toString()}`;
+    if (targetPage > 1) {
+      params.set("page", String(targetPage));
+    }
+    const qs = params.toString();
+    return qs ? `/opportunities?${qs}` : "/opportunities";
   };
 
   const buildDeadlineStatusHref = (nextDeadline: "open" | "all") => {
@@ -182,8 +204,8 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
       <div className="mb-5">
         <SearchBar
           initialQuery={q}
-          initialCategory={category}
-          initialMode={mode}
+          initialCategory={normalizedCategory}
+          initialMode={normalizedMode}
         />
       </div>
 
@@ -194,18 +216,18 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
         <div className="lg:col-span-1">
           <FilterSidebar
-            selectedCategory={category || "all"}
-            selectedMode={mode || "all"}
+            selectedCategory={normalizedCategory}
+            selectedMode={normalizedMode}
             selectedPaid={paid || "all"}
-            selectedComp={comp || "all"}
-            selectedFee={fee || (paid === "free" || paid === "paid" ? paid : "all")}
-            selectedExperience={experience || "ALL"}
-            selectedEducation={education || "ANY"}
-            selectedDeadline={effectiveDeadline || "open"}
-            selectedVerified={verified || "all"}
+            selectedComp={normalizedComp}
+            selectedFee={normalizedFee}
+            selectedExperience={normalizedExperience}
+            selectedEducation={normalizedEducation}
+            selectedDeadline={effectiveDeadline}
+            selectedVerified={normalizedVerified}
             selectedSkill={skills || ""}
             selectedLocation={location || ""}
-            selectedSort={sort}
+            selectedSort={normalizedSort}
           />
         </div>
 
