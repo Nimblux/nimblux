@@ -33,8 +33,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/verification-policy`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.85 },
     { url: `${baseUrl}/privacy`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "yearly", priority: 0.5 },
     { url: `${baseUrl}/terms`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "yearly", priority: 0.5 },
-    { url: `${baseUrl}/submit-opportunity`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.75 },
-    { url: `${baseUrl}/organize-hackathon`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.75 },
   ];
 
   const clusterLandingPages: MetadataRoute.Sitemap = [

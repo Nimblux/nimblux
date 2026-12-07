@@ -1,5 +1,26 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { NextRequest } from "next/server";
 import robots from "@/app/robots";
+import sitemap from "@/app/sitemap";
+import { middleware } from "@/middleware";
+import { metadata as partnersMeta } from "@/app/partners/page";
+import { metadata as leaderboardMeta } from "@/app/leaderboard/page";
+import { metadata as ambassadorMeta } from "@/app/ambassador/page";
+import { metadata as showcaseMeta } from "@/app/showcase/page";
+import { metadata as submitMeta } from "@/app/submit-opportunity/page";
+import { metadata as organizeMeta } from "@/app/organize-hackathon/page";
+import { AI_QUIZ_LISTING_URL, AI_QUIZ_URL } from "@/lib/ai-quiz";
+
+vi.mock("@/lib/public-discovery", () => ({
+  getResilientSitemapDynamicRoutes: vi.fn(async () => ({
+    status: "ok",
+    fetchedAt: "2026-12-07T10:00:00.000Z",
+    data: [
+      { url: "https://www.nimblux.xyz" + AI_QUIZ_LISTING_URL },
+      { url: "https://www.nimblux.xyz/opportunity/sample-internship" },
+    ],
+  })),
+}));
 import {
   generateWebsiteSchema,
   generateOrganizationSchema,
@@ -130,5 +151,51 @@ describe("Certificate Ecosystem Constants & Placeholder Builder", () => {
     expect(values.team_name).toBe("Team Quantum");
     expect(values.verification_url).toContain("/certificates/verify/NMX-2026-TEST0001");
     expect(values.signatory_designation).toBe("Authorized Signatory");
+  });
+
+  it("assigns self-referencing canonicals to public informational pages and noindex to auth-gated studios", () => {
+    expect(partnersMeta.alternates?.canonical).toBe("https://www.nimblux.xyz/partners");
+    expect(leaderboardMeta.alternates?.canonical).toBe("https://www.nimblux.xyz/leaderboard");
+    expect(ambassadorMeta.alternates?.canonical).toBe("https://www.nimblux.xyz/ambassador");
+    expect(showcaseMeta.alternates?.canonical).toBe("https://www.nimblux.xyz/showcase");
+
+    expect(partnersMeta.robots).toEqual({ index: true, follow: true });
+    expect(submitMeta.robots).toEqual({ index: false, follow: false });
+    expect(organizeMeta.robots).toEqual({ index: false, follow: false });
+    expect(submitMeta.alternates?.canonical).toBeUndefined();
+    expect(organizeMeta.alternates?.canonical).toBeUndefined();
+  });
+
+  it("sets X-Robots-Tag noindex on auth-gated pages, redirects apex domain with 308, and keeps sitemap aligned", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const apexReq = new NextRequest("https://nimblux.xyz/partners", {
+        headers: { host: "nimblux.xyz" },
+      });
+      const apexRes = middleware(apexReq);
+      expect(apexRes.status).toBe(308);
+      expect(apexRes.headers.get("location")).toBe("https://www.nimblux.xyz/partners");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    const submitReq = new NextRequest("https://www.nimblux.xyz/submit-opportunity");
+    const submitRes = middleware(submitReq);
+    expect(submitRes.headers.get("X-Robots-Tag")).toContain("noindex");
+
+    const organizeReq = new NextRequest("https://www.nimblux.xyz/organize-hackathon");
+    const organizeRes = middleware(organizeReq);
+    expect(organizeRes.headers.get("X-Robots-Tag")).toContain("noindex");
+
+    const entries = await sitemap();
+    const urls = entries.map((e) => e.url);
+    expect(urls).toContain("https://www.nimblux.xyz/partners");
+    expect(urls).toContain("https://www.nimblux.xyz/leaderboard");
+    expect(urls).toContain("https://www.nimblux.xyz/ambassador");
+    expect(urls).toContain("https://www.nimblux.xyz/showcase");
+    expect(urls).toContain("https://www.nimblux.xyz" + AI_QUIZ_URL);
+    expect(urls).not.toContain("https://www.nimblux.xyz/submit-opportunity");
+    expect(urls).not.toContain("https://www.nimblux.xyz/organize-hackathon");
+    expect(urls).not.toContain("https://www.nimblux.xyz" + AI_QUIZ_LISTING_URL);
   });
 });

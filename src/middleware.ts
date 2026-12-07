@@ -26,7 +26,9 @@ function isNoIndexPath(pathname: string): boolean {
     pathname === "/register" ||
     pathname === "/forgot-password" ||
     pathname === "/reset-password" ||
-    pathname === "/organizer"
+    pathname === "/organizer" ||
+    pathname === "/submit-opportunity" ||
+    pathname === "/organize-hackathon"
   ) {
     return true;
   }
