@@ -223,6 +223,7 @@ export default async function CategoryPage({
         </div>
 
         <div className="lg:col-span-3">
+          <h2 className="sr-only">{categoryMeta.name} listings</h2>
           {/* Results Summary Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 pb-3 border-b border-white/[0.08] text-xs text-[#A9AAA5] font-mono gap-3">
             <div>

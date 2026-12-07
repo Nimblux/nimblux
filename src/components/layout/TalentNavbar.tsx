@@ -213,13 +213,12 @@ export default function TalentNavbar() {
   ];
 
   const moreLinks = [
-    { label: "Community Hub", href: "/community", icon: Users, desc: "Campus circles, meetups & achievements" },
     { label: "Leaderboard", href: "/leaderboard", icon: Trophy, desc: "Verified points & top builders" },
     { label: "Student Showcase", href: "/showcase", icon: Code, desc: "Student projects & hackathon builds" },
     { label: "Campus Ambassadors", href: "/ambassador", icon: Award, desc: "Lead NIMBLUX at your campus" },
     { label: "NIMBLUX Daily", href: "/daily", icon: Flame, desc: "Today's fresh curated opportunities" },
     { label: "Certificates", href: "/certificates", icon: ShieldCheck, desc: "Credentials & instant verification" },
-    { label: "Gallery", href: "/gallery", icon: Images, desc: "Events & community moments" },
+    { label: "Gallery", href: "/gallery", icon: Images, desc: "Events & highlights" },
     { label: "Resources & Blog", href: "/blog", icon: BookOpen, desc: "Guides, prep & playbooks" },
     { label: "Partner With Us", href: "/partners", icon: Building2, desc: "Campus & hiring partnerships" },
     { label: "About Us", href: "/about", icon: Info, desc: "Our mission & verification policy" },
@@ -321,7 +320,7 @@ export default function TalentNavbar() {
                 );
               })}
 
-            {/* More Dropdown (Community, Guides, About Us) */}
+            {/* More Dropdown (Ecosystem, Guides, About Us) */}
             <div className="relative" ref={moreRef}>
               <button
                 type="button"
@@ -331,12 +330,12 @@ export default function TalentNavbar() {
                 }}
                 aria-expanded={moreDropdownOpen}
                 className={`inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-[8px] text-[13.5px] font-medium transition-colors ${
-                  moreDropdownOpen || pathname === "/community" || pathname === "/about"
+                  moreDropdownOpen || pathname === "/about"
                     ? "text-[#F5F1E8] bg-white/[0.06]"
                     : "text-[#A9AAA5] hover:text-[#F5F1E8] hover:bg-white/[0.04]"
                 }`}
               >
-                <span>Community</span>
+                <span>Explore More</span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 transition-transform duration-150 ${
                     moreDropdownOpen ? "rotate-180 text-[#D8B77A]" : ""
@@ -695,7 +694,7 @@ export default function TalentNavbar() {
 
             <div className="space-y-1 pt-2 border-t border-white/[0.06]">
               <div className="text-[11px] font-mono text-[#7E807B] uppercase tracking-wider px-2 py-1">
-                Platform & Community
+                Platform &amp; Resources
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {moreLinks.map((item) => (

@@ -389,7 +389,7 @@ export default function OpportunityCard({
       </div>
 
       {/* Footer Info & Action Button */}
-      <div className="px-5 py-3 bg-[#0E1110]/80 border-t border-white/[0.06] flex items-center justify-between gap-2">
+      <div className="px-5 py-3 bg-[#0E1110]/80 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-col min-w-0">
           {renderCompensation()}
           <div className="flex items-center space-x-1 font-mono text-[10.5px] text-[#7E807B] mt-0.5">

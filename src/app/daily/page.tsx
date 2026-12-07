@@ -266,10 +266,10 @@ export default async function NimbluxDailyPage({
               Join a Hackathon
             </Link>
             <Link
-              href="/community"
+              href="/opportunities"
               className="px-4 py-2 rounded-lg bg-[#151A18] border border-white/[0.08] text-xs text-[#F5F1E8]"
             >
-              Community Hub
+              Explore Opportunities
             </Link>
           </div>
         </div>

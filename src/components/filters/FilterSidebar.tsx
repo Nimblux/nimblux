@@ -167,7 +167,10 @@ function FilterSidebarInner({
     Boolean(searchParams?.get("q")?.trim());
 
   return (
-    <aside className="w-full lg:w-72 bg-[#111615] rounded-2xl p-5 border border-white/[0.08] space-y-5 shadow-card">
+    <aside
+      aria-label="Opportunity filters"
+      className="w-full bg-[#111615] rounded-2xl p-5 border border-white/[0.08] space-y-5 shadow-card"
+    >
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
         <div className="flex items-center space-x-2 text-[#F5F1E8] font-bold text-xs font-mono uppercase tracking-wider">

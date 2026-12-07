@@ -35,7 +35,7 @@ export default function QuickVerifyCertificate() {
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
-        <div className="flex items-center space-x-2 px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] focus-within:border-[#D8B77A]/50 min-w-[240px]">
+        <div className="flex items-center space-x-2 px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] focus-within:border-[#D8B77A]/50 min-w-0 w-full sm:w-auto sm:min-w-[240px]">
           <Search className="w-4 h-4 text-[#D8B77A] flex-shrink-0" />
           <input
             type="text"
