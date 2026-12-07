@@ -54,6 +54,7 @@ const POPULAR_SUGGESTIONS = [
   { label: "Remote Internships", href: "/remote-internships" },
   { label: "AI ML Internships", href: "/ai-ml-internships" },
   { label: "Online Hackathons", href: "/online-hackathons" },
+  { label: "Free Hackathons for Beginners", href: "/free-hackathons-for-first-and-second-year-students-india" },
   { label: "Engineering Scholarships", href: "/engineering-scholarships" },
   { label: "Campus Ambassador", href: "/student-ambassador-programs" },
 ];

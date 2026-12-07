@@ -1,4 +1,5 @@
 import { MetadataRoute } from "next";
+import { AI_QUIZ_LISTING_URL, AI_QUIZ_URL } from "@/lib/ai-quiz";
 import { CATEGORIES } from "@/lib/constants";
 import { getResilientSitemapDynamicRoutes } from "@/lib/public-discovery";
 
@@ -13,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${baseUrl}`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "daily", priority: 1.0 },
     { url: `${baseUrl}/opportunities`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "daily", priority: 0.95 },
+    { url: `${baseUrl}${AI_QUIZ_URL}` },
     { url: `${baseUrl}/hackathons`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "daily", priority: 0.95 },
     { url: `${baseUrl}/gallery`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "weekly", priority: 0.85 },
     { url: `${baseUrl}/certificates`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.8 },
@@ -68,7 +70,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...staticRoutes,
     ...clusterLandingPages,
     ...categoryRoutes,
-    ...dynamicRoutes,
+    ...dynamicRoutes.filter(({ url }) => url !== `${baseUrl}${AI_QUIZ_LISTING_URL}`),
   ];
   const unique = new Map<string, MetadataRoute.Sitemap[number]>();
   for (const route of routes) {

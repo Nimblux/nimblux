@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import OpportunityDetailClient from "./OpportunityDetailClient";
 import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
 import { getPublicOpportunityBySlug } from "@/lib/public-discovery";
+import { AI_QUIZ_SLUG, AI_QUIZ_URL } from "@/lib/ai-quiz";
 import { generateOpportunitySchema } from "@/lib/structured-data";
 
 export const revalidate = 600;
@@ -30,7 +31,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
 
-  const canonicalUrl = `https://www.nimblux.xyz/opportunity/${opportunity.slug}`;
+  const canonicalPath = opportunity.slug === AI_QUIZ_SLUG
+    ? AI_QUIZ_URL
+    : `/opportunity/${opportunity.slug}`;
+  const canonicalUrl = `https://www.nimblux.xyz${canonicalPath}`;
   const isExpired = new Date(opportunity.deadline).getTime() < Date.now();
   const title = `${opportunity.title} at ${opportunity.organization}${isExpired ? " (Closed)" : ""}`;
   const desc = opportunity.description.slice(0, 160);
