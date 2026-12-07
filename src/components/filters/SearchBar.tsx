@@ -184,7 +184,7 @@ function SearchBarInner({
           </div>
 
           {/* Category Select */}
-          <div className="flex items-center space-x-2 px-2.5 py-2 sm:py-2.5 bg-[#090B0B]/70 rounded-[10px] border border-white/[0.06] focus-within:border-[#D8B77A] focus-within:ring-2 focus-within:ring-[#D8B77A]/80 transition-colors md:w-36">
+          <div className="flex items-center space-x-2 px-2.5 py-2 sm:py-2.5 bg-[#090B0B]/70 rounded-[10px] border border-white/[0.06] focus-within:border-[#D8B77A] focus-within:ring-2 focus-within:ring-[#D8B77A]/80 transition-colors md:w-40 flex-shrink-0">
             <Compass className="w-4 h-4 text-[#A9AAA5] flex-shrink-0" aria-hidden="true" />
             <select
               value={normalizeCategoryParam(category)}
@@ -204,7 +204,7 @@ function SearchBarInner({
           </div>
 
           {/* Mode Select */}
-          <div className="flex items-center space-x-2 px-2.5 py-2 sm:py-2.5 bg-[#090B0B]/70 rounded-[10px] border border-white/[0.06] focus-within:border-[#D8B77A] focus-within:ring-2 focus-within:ring-[#D8B77A]/80 transition-colors md:w-[120px] flex-shrink-0">
+          <div className="flex items-center space-x-2 px-2.5 py-2 sm:py-2.5 bg-[#090B0B]/70 rounded-[10px] border border-white/[0.06] focus-within:border-[#D8B77A] focus-within:ring-2 focus-within:ring-[#D8B77A]/80 transition-colors md:w-[138px] flex-shrink-0">
             <MapPin className="w-4 h-4 text-[#A9AAA5] flex-shrink-0" aria-hidden="true" />
             <select
               value={normalizeModeParam(mode)}

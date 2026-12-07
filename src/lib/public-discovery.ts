@@ -56,7 +56,13 @@ export function buildOpportunityListWhere(params: {
   };
   const andClauses: Prisma.OpportunityWhereInput[] = [];
 
-  const effectiveDeadline = deadline || status;
+  const effectiveDeadline = (deadline || status || "open").trim().toLowerCase();
+  const normalizedComp = (comp || "").trim().toLowerCase();
+  const normalizedFee = (fee || "").trim().toLowerCase();
+  const normalizedPaid = (paid || "").trim().toLowerCase();
+  const normalizedVerified = (verified || "").trim().toLowerCase();
+  const normalizedFeatured = (featured || "").trim().toLowerCase();
+
   if (effectiveDeadline === "24h") {
     where.deadline = { gte: now, lte: new Date(now.getTime() + DAY_MS) };
   } else if (effectiveDeadline === "7d") {
@@ -71,30 +77,53 @@ export function buildOpportunityListWhere(params: {
     where.deadline = { gte: now };
   }
 
-  if (category && category !== "all") {
-    where.category = category.toLowerCase();
+  if (category && category.trim().toLowerCase() !== "all") {
+    where.category = category.trim().toLowerCase();
   }
-  if (type && type !== "all") {
-    where.opportunityType = type.toUpperCase();
+  if (type && type.trim().toLowerCase() !== "all") {
+    where.opportunityType = type.trim().toUpperCase();
   }
-  if (mode && mode !== "all") {
-    where.mode = mode.toUpperCase();
+  if (mode && mode.trim().toLowerCase() !== "all") {
+    where.mode = mode.trim().toUpperCase();
   }
-  if (experience && experience !== "ALL") {
-    where.experienceLevel = { in: [experience.toUpperCase(), "ALL"] };
+  if (experience && experience.trim().toUpperCase() !== "ALL") {
+    where.experienceLevel = { in: [experience.trim().toUpperCase(), "ALL"] };
   }
-  if (education && education !== "ANY") {
-    where.educationLevel = { in: [education.toUpperCase(), "ANY"] };
+  if (education && education.trim().toUpperCase() !== "ANY") {
+    where.educationLevel = { in: [education.trim().toUpperCase(), "ANY"] };
   }
-  if (verified === "true") {
+  if (normalizedVerified === "true") {
     where.verified = true;
   }
 
-  if (comp === "paid") {
+  const NON_PAID_TEXT_VALUES = [
+    "",
+    "0",
+    "unpaid",
+    "volunteer",
+    "voluntary",
+    "no stipend",
+    "not-disclosed",
+    "not disclosed",
+    "not discloser",
+    "undisclosed",
+    "not specified",
+    "not stated",
+    "not listed",
+    "none",
+    "n/a",
+    "na",
+    "tbd",
+    "tba",
+  ];
+
+  if (normalizedComp === "paid") {
     andClauses.push({
       OR: [
         { compensationType: "PAID" },
         { minCompensation: { gt: 0 } },
+        { stipend: { not: null, notIn: NON_PAID_TEXT_VALUES, mode: "insensitive" } },
+        { salary: { not: null, notIn: NON_PAID_TEXT_VALUES, mode: "insensitive" } },
       ],
       AND: [
         {
@@ -129,9 +158,9 @@ export function buildOpportunityListWhere(params: {
         },
       ],
     });
-  } else if (comp === "unpaid") {
+  } else if (normalizedComp === "unpaid") {
     where.compensationType = "UNPAID";
-  } else if (comp === "not_disclosed") {
+  } else if (normalizedComp === "not_disclosed") {
     andClauses.push({
       OR: [
         { compensationType: "NOT_DISCLOSED" },
@@ -145,7 +174,7 @@ export function buildOpportunityListWhere(params: {
     });
   }
 
-  if (fee === "free" || paid === "free") {
+  if (normalizedFee === "free" || normalizedPaid === "free") {
     andClauses.push({
       feeType: "FREE",
       registrationFee: { not: null },
@@ -186,7 +215,7 @@ export function buildOpportunityListWhere(params: {
         { price: { equals: "Free", mode: "insensitive" } },
       ],
     });
-  } else if (fee === "paid" || paid === "paid") {
+  } else if (normalizedFee === "paid" || normalizedPaid === "paid") {
     andClauses.push({
       OR: [
         { feeType: "PAID" },
@@ -198,7 +227,7 @@ export function buildOpportunityListWhere(params: {
         },
       ],
     });
-  } else if (fee === "not_disclosed") {
+  } else if (normalizedFee === "not_disclosed") {
     andClauses.push({
       OR: [
         { feeType: "NOT_DISCLOSED" },
@@ -220,7 +249,7 @@ export function buildOpportunityListWhere(params: {
     });
   }
 
-  if (featured === "true") {
+  if (normalizedFeatured === "true") {
     where.featured = true;
   }
 
@@ -269,13 +298,14 @@ export function buildOpportunityListWhere(params: {
 }
 
 export function buildOpportunityOrderBy(sort = "latest") {
-  if (sort === "deadline") {
+  const normSort = (sort || "latest").trim().toLowerCase();
+  if (normSort === "deadline") {
     return { deadline: "asc" as const };
   }
-  if (sort === "popular") {
+  if (normSort === "popular") {
     return [{ clicksCount: "desc" as const }, { viewsCount: "desc" as const }];
   }
-  if (sort === "featured" || sort === "relevance") {
+  if (normSort === "featured" || normSort === "relevance") {
     return [{ featured: "desc" as const }, { clicksCount: "desc" as const }, { createdAt: "desc" as const }];
   }
   return { createdAt: "desc" as const };

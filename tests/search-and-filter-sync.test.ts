@@ -208,6 +208,29 @@ describe("Task 1: Search & Filter URL Synchronization", () => {
     });
     expect(catState).toEqual({ query: "", category: "internships", mode: "REMOTE" });
 
+    // 4b. Direct link with mixed/uppercase URL casing stays in sync across controls and search
+    navMock.pathname = "/opportunities";
+    navMock.search = "category=Internships&mode=Remote&comp=Paid&deadline=Open";
+    const mixedCasingHtml = renderToStaticMarkup(React.createElement(SearchBar));
+    expect(mixedCasingHtml).toMatch(/<option value="internships"[^>]*selected="">Internships<\/option>/);
+    expect(mixedCasingHtml).toMatch(/<option value="REMOTE"[^>]*selected="">Remote<\/option>/);
+    const mixedSidebarHtml = renderToStaticMarkup(React.createElement(FilterSidebar));
+    expect(mixedSidebarHtml).toMatch(/<option value="paid"[^>]*selected="">Paid Stipend \/ Salary<\/option>/);
+    expect(mixedSidebarHtml).toMatch(/<option value="open"[^>]*selected="">All Open Deadlines<\/option>/);
+    const searchAfterMixed = buildSearchNavigationUrl({
+      pathname: "/opportunities",
+      searchParams: new URLSearchParams(navMock.search),
+      query: "InternDoor",
+      category: "internships",
+      mode: "REMOTE",
+    });
+    const mixedParams = new URLSearchParams(searchAfterMixed.split("?")[1] || "");
+    expect(mixedParams.get("q")).toBe("InternDoor");
+    expect(mixedParams.get("category")).toBe("internships");
+    expect(mixedParams.get("mode")?.toLowerCase()).toBe("remote");
+    expect(mixedParams.get("comp")).toBe("Paid");
+    expect(mixedParams.get("deadline")).toBe("Open");
+
     // 5. Pagination links on page 2 point to page 1 without ?page=1
     navMock.getOpportunitiesDirectoryData.mockResolvedValue({
       status: "ok",
