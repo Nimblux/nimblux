@@ -295,6 +295,10 @@ export async function POST(req: NextRequest) {
           opportunityType: determinedType,
         }),
         feeType: inferFeeType({
+          category: category.toLowerCase().trim(),
+          opportunityType: determinedType,
+          description: body.description || "",
+          isExternal: resolvedIsExternal,
           registrationFee: isNativeQuiz ? "Free entry" : price || registrationFee,
           isPaid: Boolean(isPaid || (price && price.toLowerCase() !== "free")),
           stipend,

@@ -132,7 +132,7 @@ model Opportunity {
   skills          String?       // Comma-separated skills
   stipend         String?
   salary          String?
-  registrationFee String?       @default("Free")
+  registrationFee String?
   isPaid          Boolean       @default(false)
   applicationUrl  String
   deadline        DateTime

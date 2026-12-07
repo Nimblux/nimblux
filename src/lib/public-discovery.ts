@@ -92,7 +92,10 @@ export function buildOpportunityListWhere(params: {
 
   if (comp === "paid") {
     andClauses.push({
-      compensationType: "PAID",
+      OR: [
+        { compensationType: "PAID" },
+        { minCompensation: { gt: 0 } },
+      ],
       AND: [
         {
           OR: [
@@ -103,6 +106,7 @@ export function buildOpportunityListWhere(params: {
                   { salary: { contains: "not-disclosed", mode: "insensitive" } },
                   { salary: { contains: "not disclosed", mode: "insensitive" } },
                   { salary: { contains: "not discloser", mode: "insensitive" } },
+                  { salary: { equals: "unpaid", mode: "insensitive" } },
                 ],
               },
             },
@@ -117,6 +121,7 @@ export function buildOpportunityListWhere(params: {
                   { stipend: { contains: "not-disclosed", mode: "insensitive" } },
                   { stipend: { contains: "not disclosed", mode: "insensitive" } },
                   { stipend: { contains: "not discloser", mode: "insensitive" } },
+                  { stipend: { equals: "unpaid", mode: "insensitive" } },
                 ],
               },
             },
@@ -143,17 +148,43 @@ export function buildOpportunityListWhere(params: {
   if (fee === "free" || paid === "free") {
     andClauses.push({
       feeType: "FREE",
+      registrationFee: { not: null },
+      AND: [
+        { registrationFee: { not: "" } },
+        { NOT: { registrationFee: { contains: "not disclosed", mode: "insensitive" } } },
+        { NOT: { registrationFee: { contains: "not confirmed", mode: "insensitive" } } },
+        { NOT: { registrationFee: { contains: "not stated", mode: "insensitive" } } },
+        { NOT: { registrationFee: { contains: "not listed", mode: "insensitive" } } },
+        { NOT: { description: { contains: "does not state a fee", mode: "insensitive" } } },
+        { NOT: { description: { contains: "no fee is stated", mode: "insensitive" } } },
+        { NOT: { description: { contains: "fee is not stated", mode: "insensitive" } } },
+        { NOT: { description: { contains: "fee not disclosed", mode: "insensitive" } } },
+        { NOT: { description: { contains: "for current tickets", mode: "insensitive" } } },
+        { NOT: { description: { contains: "for fee categories", mode: "insensitive" } } },
+        {
+          NOT: {
+            AND: [
+              { isExternal: true },
+              { category: { in: ["events", "workshops", "conferences", "webinars"] } },
+              { registrationFee: { equals: "Free", mode: "insensitive" } },
+              { OR: [{ price: null }, { price: "" }] },
+            ],
+          },
+        },
+        {
+          NOT: {
+            AND: [
+              { category: { in: ["courses", "events", "workshops", "conferences", "webinars", "hackathons", "competitions"] } },
+              { isPaid: true },
+            ],
+          },
+        },
+      ],
       OR: [
         { price: null },
         { price: "" },
         { price: { equals: "Free", mode: "insensitive" } },
       ],
-      NOT: {
-        AND: [
-          { category: { in: ["courses", "events", "workshops", "conferences"] } },
-          { isPaid: true },
-        ],
-      },
     });
   } else if (fee === "paid" || paid === "paid") {
     andClauses.push({
@@ -161,14 +192,32 @@ export function buildOpportunityListWhere(params: {
         { feeType: "PAID" },
         {
           AND: [
-            { category: { in: ["courses", "events", "workshops", "conferences"] } },
+            { category: { in: ["courses", "events", "workshops", "conferences", "webinars", "hackathons", "competitions"] } },
             { isPaid: true },
           ],
         },
       ],
     });
   } else if (fee === "not_disclosed") {
-    where.feeType = "NOT_DISCLOSED";
+    andClauses.push({
+      OR: [
+        { feeType: "NOT_DISCLOSED" },
+        { registrationFee: null },
+        { registrationFee: "" },
+        { registrationFee: { contains: "not disclosed", mode: "insensitive" } },
+        { registrationFee: { contains: "not confirmed", mode: "insensitive" } },
+        { description: { contains: "does not state a fee", mode: "insensitive" } },
+        { description: { contains: "no fee is stated", mode: "insensitive" } },
+        {
+          AND: [
+            { isExternal: true },
+            { category: { in: ["events", "workshops", "conferences", "webinars"] } },
+            { registrationFee: { equals: "Free", mode: "insensitive" } },
+            { OR: [{ price: null }, { price: "" }] },
+          ],
+        },
+      ],
+    });
   }
 
   if (featured === "true") {
@@ -571,21 +620,23 @@ export async function getOpportunitiesDirectoryData(params: DirectoryQueryParams
 export async function getCategoryDirectoryData(categorySlug: string, params: DirectoryQueryParams) {
   const pageNum = Math.max(1, parseInt(params.page || "1", 10) || 1);
   const pageSize = 12;
-  const sort = params.sort || "latest";
-  const status = params.status || "open";
+  const sort = (params.sort || "latest").toLowerCase();
+  const effectiveDeadline = (params.deadline || params.status || "open").toLowerCase();
 
   const canonicalKeyObj = {
     category: categorySlug.toLowerCase(),
     q: params.q?.trim().toLowerCase() || "",
     mode: params.mode?.toUpperCase() || "all",
     paid: params.paid || "",
-    comp: params.comp || "all",
-    fee: params.fee || "all",
+    comp: params.comp?.toLowerCase() || "all",
+    fee: params.fee?.toLowerCase() || "all",
+    experience: params.experience?.toUpperCase() || "ALL",
+    education: params.education?.toUpperCase() || "ANY",
     verified: params.verified || "all",
     skills: params.skills?.trim().toLowerCase() || "",
     location: params.location?.trim().toLowerCase() || "",
     sort,
-    status,
+    deadline: effectiveDeadline,
     page: pageNum,
   };
   const cacheKey = `public:category:${JSON.stringify(canonicalKeyObj)}`;
@@ -599,7 +650,8 @@ export async function getCategoryDirectoryData(categorySlug: string, params: Dir
       const where = buildOpportunityListWhere({
         ...params,
         category: categorySlug,
-        status,
+        deadline: effectiveDeadline,
+        status: effectiveDeadline,
         now: new Date(),
       });
       const orderBy = buildOpportunityOrderBy(sort);

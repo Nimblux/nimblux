@@ -124,4 +124,72 @@ describe("Compensation & Registration Fee Separation", () => {
     expect(course.feeLabel).toBe("Fee: ₹199");
     expect(course.isCourseCompleteForFeature).toBe(false);
   });
+
+  it("handles IIT Mandi fixed stipend + HRA, Tata Memorial salary range, and AAIF Chennai undisclosed fee", () => {
+    const iitMandi = deriveFinancialDisplay({
+      category: "jobs",
+      opportunityType: "Fellowship",
+      stipend: "₹37,000 / month + applicable HRA",
+      compensationType: "PAID",
+      minCompensation: 37000,
+      maxCompensation: null,
+      currency: "INR",
+    });
+    expect(iitMandi.compensationType).toBe("PAID");
+    expect(iitMandi.payKind).toBe("FIXED");
+    expect(iitMandi.compensationLabel).toBe("₹37,000 / month + applicable HRA");
+    expect(iitMandi.compensationConditions).toBe("plus applicable HRA");
+
+    const tmh = deriveFinancialDisplay({
+      category: "jobs",
+      opportunityType: "Job",
+      salary: "₹30,000–₹40,000 / month",
+      compensationType: "PAID",
+      minCompensation: 30000,
+      maxCompensation: 40000,
+      currency: "INR",
+    });
+    expect(tmh.compensationType).toBe("PAID");
+    expect(tmh.payKind).toBe("RANGE");
+    expect(tmh.compensationLabel).toBe("₹30,000–₹40,000 / month");
+
+    // AAIF Chennai Meetup had legacy schema default registrationFee="Free" & feeType="FREE"
+    // without an explicit free-entry confirmation in its copy
+    const aaifLegacy = deriveFinancialDisplay({
+      category: "events",
+      opportunityType: "Event",
+      isExternal: true,
+      registrationFee: "Free",
+      feeType: "FREE",
+      description:
+        "Join AI Agents Made Simple meetup in Chennai. Register via Luma; host approval required.",
+    });
+    expect(aaifLegacy.feeType).toBe("NOT_DISCLOSED");
+    expect(aaifLegacy.feeLabel).toBe("Fee not disclosed");
+
+    const aaifNull = deriveFinancialDisplay({
+      category: "events",
+      opportunityType: "Event",
+      isExternal: true,
+      registrationFee: null,
+      feeType: "NOT_DISCLOSED",
+      description:
+        "Register on Luma. Luma registration page does not publish an entry fee.",
+    });
+    expect(aaifNull.feeType).toBe("NOT_DISCLOSED");
+    expect(aaifNull.feeLabel).toBe("Fee not disclosed");
+  });
+
+  it("keeps explicitly confirmed free events formatted as free registration", () => {
+    const freeMeetup = deriveFinancialDisplay({
+      category: "events",
+      opportunityType: "Event",
+      isExternal: true,
+      registrationFee: "Free",
+      feeType: "FREE",
+      description: "Free entry meetup for students in Bengaluru. Open for all.",
+    });
+    expect(freeMeetup.feeType).toBe("FREE");
+    expect(freeMeetup.feeLabel).toBe("Free registration");
+  });
 });

@@ -208,8 +208,8 @@ export default function OpportunityCard({
     }
     if (financial.compensationType === "PAID") {
       return (
-        <div className="flex flex-col items-start gap-0.5">
-          <span className="text-[#8FA58E] font-medium font-mono text-[12px] truncate max-w-[175px]">
+        <div className="flex flex-col items-start gap-0.5 min-w-0">
+          <span className="text-[#8FA58E] font-medium font-mono text-[12px] leading-snug break-words">
             {financial.compensationLabel}
           </span>
           <span className="text-[10.5px] font-mono text-[#A9AAA5]">{financial.feeLabel}</span>

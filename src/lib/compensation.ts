@@ -40,6 +40,7 @@ export interface OpportunityFinancialInput {
   sourceName?: string | null;
   officialSourceUrl?: string | null;
   verified?: boolean | null;
+  isExternal?: boolean | null;
 }
 
 export interface DerivedFinancialBadges {
@@ -62,11 +63,17 @@ function cleanText(val?: string | null): string {
 }
 
 const UNDISCLOSED_TEXT_RE =
-  /^(?:not[- ]?disclos(?:ed|er)|undisclosed|unknown|tbd|tba|n\/?a|na|varies|none|not specified|not stated)$/i;
+  /^(?:not[- ]?disclos(?:ed|er)|undisclosed|unknown|tbd|tba|n\/?a|na|varies|none|not specified|not stated|fee not (?:listed|published|announced|confirmed|disclosed)(?:\s+by\s+organizer)?|check (?:with )?(?:the )?organi[sz]er)$/i;
 const FREE_TEXT_RE = /^(?:free(?:\s+(?:entry|registration|to attend))?|0|rs\.?\s*0|inr\s*0|₹\s*0|\$\s*0|none|no fee)$/i;
+const EXPLICIT_FREE_DESCRIPTION_RE =
+  /\b(?:free entry|free registration|free admission|free to attend|no registration fee|no entry fee|admission is free|at no cost)\b/i;
+const NO_FEE_DISCLOSED_IN_TEXT_RE =
+  /\b(?:organizer does not (?:state|specify|publish) a fee|does not state a fee|no fee is stated|fee (?:is )?(?:not|isn't) (?:stated|disclosed|specified|listed|confirmed)|check (?:with )?(?:the )?organi[sz]er(?:'s)? checkout|confirm fees with|for fee categories)\b/i;
 const PERFORMANCE_TEXT_RE = /\b(?:performance[- ]?based|commission|incentive[- ]?based|stipend based on performance)\b/i;
 const CONSOLIDATED_TEXT_RE = /\bconsolidated\b/i;
 const PAID_AMOUNT_NOT_STATED_RE = /\b(?:amount not stated|amount not published|amount undisclosed|fellowship provided;\s*amount not stated)\b/i;
+const REGISTRATION_CATEGORIES = new Set(["courses", "events", "workshops", "conferences", "webinars", "hackathons", "competitions"]);
+const EVENT_LIKE_CATEGORIES = new Set(["events", "workshops", "conferences", "webinars"]);
 
 export function formatMoneyWithCurrency(raw: string, currency?: string | null): string {
   const trimmed = cleanText(raw);
@@ -173,27 +180,52 @@ export function inferFeeType(input: OpportunityFinancialInput): FeeType {
     return "PAID";
   }
 
-  if (input.feeType === "FREE" || input.feeType === "PAID") {
-    return input.feeType;
-  }
-
+  const categoryLower = cleanText(input.category || input.opportunityType).toLowerCase();
+  const desc = cleanText(input.description);
   const fee = cleanText(input.registrationFee);
+  const hasMonetaryReward = Boolean(cleanText(input.stipend) || cleanText(input.salary) || input.hasPrizePool);
+
   if (fee) {
-    if (FREE_TEXT_RE.test(fee) || /^free\b/i.test(fee)) {
-      return "FREE";
-    }
-    if (UNDISCLOSED_TEXT_RE.test(fee) || /not disclosed|tbd|varies/i.test(fee)) {
+    if (UNDISCLOSED_TEXT_RE.test(fee) || /not disclosed|not confirmed|not listed|tbd|varies/i.test(fee)) {
       return "NOT_DISCLOSED";
+    }
+    if (FREE_TEXT_RE.test(fee) || /^free\b/i.test(fee)) {
+      if (input.isPaid === true && (!hasMonetaryReward || REGISTRATION_CATEGORIES.has(categoryLower))) {
+        return "PAID";
+      }
+      if (NO_FEE_DISCLOSED_IN_TEXT_RE.test(desc) && rawPrice.toLowerCase() !== "free" && fee.toLowerCase() !== "free entry") {
+        return "NOT_DISCLOSED";
+      }
+      // Legacy schema default ("Free") on external events/workshops/conferences without
+      // an explicit "Free entry", explicit Free price, or free confirmation in copy
+      // must remain neutral ("Fee not disclosed") rather than claiming free registration.
+      if (
+        input.isExternal === true &&
+        EVENT_LIKE_CATEGORIES.has(categoryLower) &&
+        fee.toLowerCase() === "free" &&
+        rawPrice.toLowerCase() !== "free" &&
+        !EXPLICIT_FREE_DESCRIPTION_RE.test(desc)
+      ) {
+        return "NOT_DISCLOSED";
+      }
+      return "FREE";
     }
     return "PAID";
   }
 
-  if (input.isPaid === true) {
-    // Only infer PAID fee when there isn't a salary/stipend claiming isPaid incorrectly
-    const hasMonetaryReward = Boolean(cleanText(input.stipend) || cleanText(input.salary) || input.hasPrizePool);
-    return hasMonetaryReward ? "NOT_DISCLOSED" : "PAID";
+  if (rawPrice.toLowerCase() === "free") {
+    return input.isPaid === true && REGISTRATION_CATEGORIES.has(categoryLower) ? "PAID" : "FREE";
   }
 
+  if (input.feeType === "PAID") {
+    return "PAID";
+  }
+
+  if (input.isPaid === true) {
+    return hasMonetaryReward && !REGISTRATION_CATEGORIES.has(categoryLower) ? "NOT_DISCLOSED" : "PAID";
+  }
+
+  // Missing/absent registrationFee & price must never trust a stale "FREE" flag
   return "NOT_DISCLOSED";
 }
 
@@ -219,7 +251,14 @@ export function inferPayKind(
   if (PAID_AMOUNT_NOT_STATED_RE.test(rawComp)) return "PAID_AMOUNT_NOT_DISCLOSED";
   if (PERFORMANCE_TEXT_RE.test(rawComp)) return "PERFORMANCE_BASED";
   if (CONSOLIDATED_TEXT_RE.test(rawComp)) return "CONSOLIDATED";
-  if (/\d\s*[-–—]\s*\d|;\s*|\bup\s+to\b/i.test(rawComp)) return "RANGE";
+  if (
+    /\d\s*(?:[-–—]|\bto\b)\s*(?:₹|\$|€|£|INR|USD|Rs\.?)?\s*\d|;\s*|\bup\s+to\b/i.test(rawComp) ||
+    (typeof input.minCompensation === "number" &&
+      typeof input.maxCompensation === "number" &&
+      input.maxCompensation > input.minCompensation)
+  ) {
+    return "RANGE";
+  }
   return "FIXED";
 }
 
@@ -242,8 +281,15 @@ export function deriveFinancialDisplay(input: OpportunityFinancialInput): Derive
       compensationAmount = formattedComp;
       compensationCurrency = extractCurrencyCode(formattedComp, input.currency);
       compensationCadence = extractCadence(formattedComp);
-      const condMatch = formattedComp.match(/\(([^)]+)\)/);
-      if (condMatch) compensationConditions = condMatch[1];
+      const parenMatch = formattedComp.match(/\(([^)]+)\)/);
+      const hraMatch = formattedComp.match(
+        /\bplus\s+(?:applicable\s+|\d+%\s*)?HRA\b|\+\s*(?:applicable\s+|\d+%\s*)?HRA\b/i
+      );
+      if (parenMatch) {
+        compensationConditions = parenMatch[1];
+      } else if (hraMatch) {
+        compensationConditions = hraMatch[0].replace(/^\+\s*/, "plus ");
+      }
     } else if (typeof input.minCompensation === "number" && input.minCompensation > 0) {
       const sym = (input.currency || "INR").toUpperCase() === "USD" ? "$" : "₹";
       const range =

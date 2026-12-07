@@ -149,6 +149,10 @@ export async function PATCH(
           opportunityType: existing.opportunityType,
         }),
         feeType: inferFeeType({
+          category: body.category !== undefined ? body.category.toLowerCase() : existing.category,
+          opportunityType: existing.opportunityType,
+          description: body.description !== undefined ? body.description : existing.description,
+          isExternal: existing.isExternal,
           registrationFee: body.registrationFee !== undefined ? body.registrationFee : existing.registrationFee,
           isPaid: body.registrationFee !== undefined ? registrationFeeInput(body.registrationFee).isPaid : existing.isPaid,
           stipend: body.stipend !== undefined ? body.stipend : existing.stipend,
