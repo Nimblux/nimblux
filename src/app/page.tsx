@@ -4,24 +4,17 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowRight,
-  Briefcase,
-  Code,
-  Building2,
   Calendar,
-  GraduationCap,
+  Clock,
+  Flame,
   Trophy,
   ShieldCheck,
-  CheckCircle2,
   Sparkles,
   ChevronRight,
   BookOpen,
-  Compass,
   Lock,
   FileCheck2,
-  Flame,
-  Clock,
   Images,
-  Award,
 } from "lucide-react";
 import { AI_QUIZ_URL, REGISTRATION_CLOSE, QUIZ_END } from "@/lib/ai-quiz";
 import { getHomePublicData } from "@/lib/public-discovery";
@@ -50,13 +43,15 @@ export const metadata: Metadata = {
   },
 };
 
-const POPULAR_SUGGESTIONS = [
-  { label: "Remote Internships", href: "/remote-internships" },
-  { label: "AI ML Internships", href: "/ai-ml-internships" },
-  { label: "Online Hackathons", href: "/online-hackathons" },
-  { label: "Free Hackathons for Beginners", href: "/free-hackathons-for-first-and-second-year-students-india" },
-  { label: "Engineering Scholarships", href: "/engineering-scholarships" },
-  { label: "Campus Ambassador", href: "/student-ambassador-programs" },
+const QUICK_DISCOVERY_LINKS = [
+  {
+    label: "Free hackathons for 1st & 2nd year",
+    href: "/free-hackathons-for-first-and-second-year-students-india",
+    highlight: true,
+  },
+  { label: "Closing in 7 days", href: "/opportunities?deadline=7d&sort=deadline", highlight: false },
+  { label: "Open scholarships", href: "/scholarships", highlight: false },
+  { label: "AI ML Internships", href: "/ai-ml-internships", highlight: false },
 ];
 
 export default async function HomePage() {
@@ -126,17 +121,6 @@ export default async function HomePage() {
     .map((slug) => CATEGORIES.find((c) => c.slug === slug))
     .filter(Boolean);
 
-  const shortcuts = [
-    { label: "Internships", href: "/internships", icon: Briefcase },
-    { label: "Jobs", href: "/jobs", icon: Building2 },
-    { label: "Hackathons", href: "/hackathons", icon: Code },
-    { label: "Scholarships", href: "/scholarships", icon: GraduationCap },
-    { label: "Competitions", href: "/competitions", icon: Trophy },
-    { label: "Workshops", href: "/workshops", icon: Sparkles },
-    { label: "Certificates", href: "/certificates", icon: Award },
-    { label: "Gallery", href: "/gallery", icon: Images },
-  ];
-
   const totalHackathonsAndEventsCount = hackathonsCount + eventsCount;
 
   const websiteSchema = generateWebsiteSchema();
@@ -159,79 +143,87 @@ export default async function HomePage() {
       </div>
 
       {/* 1. HERO SECTION */}
-      <section className="relative z-10 pt-14 sm:pt-20 pb-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-          <div className="lg:col-span-7 space-y-6">
+      <section className="relative z-10 pt-8 sm:pt-14 pb-10 sm:pb-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-[6px] bg-white/[0.04] border border-white/[0.08] text-[#A9AAA5] text-[11px] font-mono tracking-wider uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D8B77A]" />
-              <span>TECHNOLOGY • INNOVATION • COMMUNITY</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D8B77A]" aria-hidden="true" />
+              <span>VERIFIED STUDENT OPPORTUNITIES • INDIA &amp; REMOTE</span>
             </div>
 
-            <h1 className="text-[36px] sm:text-[50px] lg:text-[58px] font-bold text-[#F5F1E8] tracking-[-0.035em] leading-[1.06]">
-              Your Future Starts With{" "}
-              <span className="text-[#D8B77A]">the Right Opportunity.</span>
+            <h1 className="text-[32px] sm:text-[46px] lg:text-[54px] font-bold text-[#F5F1E8] tracking-[-0.035em] leading-[1.08]">
+              Verified Internships, Hackathons{" "}
+              <span className="text-[#D8B77A]">&amp; Scholarships.</span>
             </h1>
 
-            <p className="text-[15px] sm:text-[17px] text-[#A9AAA5] leading-relaxed max-w-xl font-normal">
-              Discover internships, jobs, hackathons, scholarships, learning opportunities and communities personalized for your career journey.
+            <p className="text-[14px] sm:text-[16px] text-[#A9AAA5] leading-relaxed max-w-xl font-normal">
+              Browse open student roles, competitions, and fellowships with source-checked stipends, clear registration fees, and direct official links.
             </p>
 
-            {/* Primary & Secondary CTAs */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            {/* Primary Action + Focused Secondary Navigation */}
+            <div className="flex flex-wrap items-center gap-3 pt-0.5">
               <Link
                 href="/opportunities"
-                className="inline-flex items-center space-x-2 px-6 py-3 rounded-[9px] text-[14px] font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all"
+                className="inline-flex items-center justify-center space-x-2 min-h-[44px] px-6 py-2.5 rounded-[9px] text-[14px] font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8B77A]"
               >
                 <span>Explore Opportunities</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/opportunities?category=internships&mode=remote&comp=paid&deadline=open"
+                className="inline-flex items-center justify-center space-x-2 min-h-[44px] px-4 py-2.5 rounded-[9px] text-[13.5px] font-medium text-[#F5F1E8] bg-[#151A18] hover:bg-[#181F1C] border border-white/[0.1] hover:border-[#D8B77A]/50 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8B77A]"
+              >
+                <span>Paid remote internships</span>
+                <ChevronRight className="w-4 h-4 text-[#D8B77A]" aria-hidden="true" />
               </Link>
               <Link
                 href="/ai"
-                className="inline-flex items-center space-x-2 px-5 py-3 rounded-[9px] text-[14px] font-medium text-[#F5F1E8] bg-[#151A18] hover:bg-[#181F1C] border border-white/[0.08] hover:border-white/[0.15] transition-all"
+                className="inline-flex items-center space-x-1.5 min-h-[44px] px-2.5 text-[13px] font-medium text-[#A9AAA5] hover:text-[#D8B77A] underline-offset-4 hover:underline transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A] rounded"
               >
-                <Sparkles className="w-4 h-4 text-[#D8B77A]" />
-                <span>Find My AI Matches</span>
+                <Sparkles className="w-3.5 h-3.5 text-[#D8B77A]" aria-hidden="true" />
+                <span>AI Matcher</span>
               </Link>
             </div>
 
-            {hasNativeQuiz && now.getTime() < QUIZ_END && (
-              <Link href={AI_QUIZ_URL} className="flex max-w-xl items-center justify-between gap-4 rounded-xl border border-[#D8B77A]/30 bg-[#D8B77A]/5 px-4 py-3 hover:bg-[#D8B77A]/10">
-                <span><span className="block text-sm font-semibold text-[#F5F1E8]">AI Quiz: From Prompts to Predictions</span>
-                  <span className="text-xs text-[#D8B77A]">{now.getTime() < REGISTRATION_CLOSE ? "Free registration closes 1 Jan, 11:59 PM IST" : "Quiz window: 3 Jan, 6–9 PM IST"}</span></span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#D8B77A]" aria-hidden />
-              </Link>
-            )}
-
-            {/* Global Search Bar */}
-            <div className="pt-2 max-w-2xl space-y-2.5">
+            {/* Global Search Bar + Curated Discovery Links */}
+            <div className="pt-1 w-full max-w-[680px] space-y-2.5">
               <SearchBar largeHero />
-              <div className="flex items-center flex-wrap gap-1.5 text-[11px]">
-                <span className="text-[#7E807B] font-mono mr-1">Popular:</span>
-                {POPULAR_SUGGESTIONS.map(({ label, href }) => (
+              <nav aria-label="Popular discovery paths" className="flex items-center flex-wrap gap-1.5 sm:gap-2">
+                <span className="text-[11px] text-[#7E807B] font-mono mr-0.5">Quick paths:</span>
+                {QUICK_DISCOVERY_LINKS.map(({ label, href, highlight }) => (
                   <Link
                     key={href}
                     href={href}
-                    className="px-2 py-0.5 rounded bg-[#111615] border border-white/[0.06] text-[#A9AAA5] hover:text-[#D8B77A] hover:border-[#D8B77A]/30 transition-colors"
+                    className={`inline-flex items-center min-h-[34px] px-2.5 py-1 rounded-lg border text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A] ${
+                      highlight
+                        ? "bg-[#151A18] border-[#D8B77A]/35 text-[#F5F1E8] hover:border-[#D8B77A] hover:text-[#D8B77A] font-medium"
+                        : "bg-[#111615] border-white/[0.08] text-[#A9AAA5] hover:text-[#D8B77A] hover:border-[#D8B77A]/35"
+                    }`}
                   >
                     {label}
                   </Link>
                 ))}
-              </div>
+              </nav>
             </div>
 
-            {/* Category Shortcuts */}
-            <div className="flex items-center flex-wrap gap-2 pt-1">
-              {shortcuts.map((sc) => (
-                <Link
-                  key={sc.label}
-                  href={sc.href}
-                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-[8px] bg-[#111615] hover:bg-[#151A18] border border-white/[0.06] hover:border-white/[0.15] text-[#A9AAA5] hover:text-[#F5F1E8] transition-colors text-xs font-medium"
-                >
-                  <sc.icon className="w-3.5 h-3.5 text-[#D8B77A]" />
-                  <span>{sc.label}</span>
-                </Link>
-              ))}
-            </div>
+            {hasNativeQuiz && now.getTime() < QUIZ_END && (
+              <Link
+                href={AI_QUIZ_URL}
+                className="flex max-w-xl items-center justify-between gap-4 rounded-xl border border-[#D8B77A]/30 bg-[#D8B77A]/5 px-4 py-2.5 hover:bg-[#D8B77A]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
+              >
+                <span>
+                  <span className="block text-xs sm:text-sm font-semibold text-[#F5F1E8]">
+                    AI Quiz: From Prompts to Predictions
+                  </span>
+                  <span className="text-[11px] sm:text-xs text-[#D8B77A]">
+                    {now.getTime() < REGISTRATION_CLOSE
+                      ? "Free registration closes 1 Jan, 11:59 PM IST"
+                      : "Quiz window: 3 Jan, 6–9 PM IST"}
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#D8B77A]" aria-hidden="true" />
+              </Link>
+            )}
           </div>
 
           {/* Right Column Visual */}
@@ -244,12 +236,12 @@ export default async function HomePage() {
                 width={720}
                 height={540}
                 priority
-                className="w-full h-[380px] sm:h-[460px] lg:h-[520px] object-cover object-center"
+                className="w-full h-[220px] sm:h-[360px] lg:h-[460px] object-cover object-center"
               />
-              <div className="absolute bottom-4 left-4 right-4 z-20 p-3.5 rounded-[14px] bg-[#111615]/95 backdrop-blur-md border border-white/[0.08] flex items-center justify-between gap-2">
+              <div className="absolute bottom-3.5 left-3.5 right-3.5 z-20 p-3 rounded-[14px] bg-[#111615]/95 backdrop-blur-md border border-white/[0.08] flex items-center justify-between gap-2">
                 <div className="flex items-center space-x-3">
                   <div className="w-8 h-8 rounded-[8px] bg-[#8FA58E]/15 border border-[#8FA58E]/30 flex items-center justify-center text-[#8FA58E]">
-                    <ShieldCheck className="w-4 h-4" />
+                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div>
                     <div className="text-[12.5px] font-semibold text-[#F5F1E8]">
@@ -270,7 +262,7 @@ export default async function HomePage() {
       </section>
 
       {/* 2. VERIFIED PLATFORM STATISTICS (REAL DB COUNTS) */}
-      <section className="border-y border-white/[0.08] bg-[#0E1110] py-10 px-4 sm:px-6 lg:px-8 relative z-10">
+      <section className="border-y border-white/[0.08] bg-[#0E1110] py-6 px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8">
           <div className="space-y-1">
             <div className="text-3xl sm:text-4xl font-bold text-[#F5F1E8] tracking-tight">
