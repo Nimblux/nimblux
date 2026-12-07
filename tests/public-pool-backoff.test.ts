@@ -8,11 +8,16 @@ import {
   setLastKnownGood,
 } from "@/lib/db-health";
 
+import { getPublicOpportunityBySlug } from "@/lib/public-discovery";
+
 const mock = vi.hoisted(() => ({
   findMany: vi.fn(),
+  findFirst: vi.fn(),
   cache: vi.fn(),
 }));
-vi.mock("@/lib/prisma", () => ({ prisma: { opportunity: { findMany: mock.findMany } } }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: { opportunity: { findMany: mock.findMany, findFirst: mock.findFirst } },
+}));
 vi.mock("next/cache", () => ({
   unstable_cache: mock.cache,
   unstable_noStore: vi.fn(),
@@ -22,6 +27,7 @@ describe("Public discovery pool pressure", () => {
   beforeEach(() => {
     clearLastKnownGoodForTests();
     mock.findMany.mockReset();
+    mock.findFirst.mockReset();
     mock.cache.mockReset().mockImplementation((refresh) => refresh);
   });
   afterEach(() => {
@@ -136,5 +142,63 @@ describe("Public discovery pool pressure", () => {
     const cached = await SoftwareDevelopmentInternshipsPage();
     expect(cached.props.fetchedAt).toBe(old.fetchedAt);
     expect(mock.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles background P2024 on /opportunity/[slug] with single telemetry error, backoffCount, and cold unavailable state", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const before = getDbTelemetrySnapshot();
+
+    const cachedQuiz = {
+      payload: {
+        opportunity: {
+          id: "quiz_1",
+          slug: "nimblux-ai-quiz-from-prompts-to-predictions",
+          title: "NIMBLUX AI Quiz",
+        },
+        related: [],
+      },
+      fetchedAt: "2026-12-07T10:15:59.000Z",
+    };
+
+    const backgroundRefreshes: Promise<unknown>[] = [];
+    mock.cache.mockImplementation((refresh) => async () => {
+      const bg = refresh();
+      backgroundRefreshes.push(bg);
+      void bg.catch(() => {});
+      return cachedQuiz;
+    });
+    const p2024 = Object.assign(new Error("Timed out fetching a new connection from the connection pool"), {
+      code: "P2024",
+    });
+    mock.findFirst.mockRejectedValueOnce(p2024);
+
+    // 1. Stale background refresh fails with P2024: cached opportunity still returns cleanly
+    const res1 = await getPublicOpportunityBySlug("nimblux-ai-quiz-from-prompts-to-predictions");
+    expect(res1.status).toBe("ok");
+    expect(res1.data?.opportunity.slug).toBe("nimblux-ai-quiz-from-prompts-to-predictions");
+    await Promise.allSettled(backgroundRefreshes);
+
+    const mid = getDbTelemetrySnapshot();
+    expect(mid.lastErrorCode).toBe("P2024");
+    expect(mid.connectionErrorCount).toBe(before.connectionErrorCount + 1);
+
+    // 2. Subsequent cold request during 3s backoff uses backoff (zero DB query) and increments backoffCount
+    mock.cache.mockReset().mockImplementation((refresh) => refresh);
+    const coldRes = await loadPublicWithResilience({
+      cacheKey: "public:opportunity:cold-miss-during-backoff",
+      route: "/opportunity/[slug]",
+      revalidateSeconds: 600,
+      fetcher: async () => {
+        throw new Error("Should not hit DB during active backoff");
+      },
+    });
+    expect(coldRes.status).toBe("unavailable");
+    expect(coldRes.errorCode).toBe("P2024");
+    const after = getDbTelemetrySnapshot();
+    expect(after.backoffCount).toBeGreaterThanOrEqual(before.backoffCount + 1);
+    expect(after.lastBackoffAt).toBeTruthy();
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalled();
   });
 });
