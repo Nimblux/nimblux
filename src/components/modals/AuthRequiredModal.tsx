@@ -15,7 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
-import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
+import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 import OtpVerificationCard from "@/components/auth/OtpVerificationCard";
 import { sanitizeRedirectPath } from "@/lib/url-safety";
 
@@ -195,9 +195,10 @@ export default function AuthRequiredModal({
           />
         ) : (
           <>
-            {/* Google Sign-In */}
+            {/* Social Sign-In */}
             <div className="mb-5 space-y-3">
-              <GoogleSignInButton
+              <SocialAuthButtons
+                originPath={tab === "register" ? "/register" : "/login"}
                 redirectUrl={sanitizeRedirectPath(redirectUrl, typeof window !== "undefined" ? window.location.pathname : "/dashboard")}
                 onError={(msg) => setError(msg)}
               />
