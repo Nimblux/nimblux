@@ -84,7 +84,9 @@ describe("P0 Database Failure Detection & Bounded LKG Fallback", () => {
     expect(staleRes.data).toEqual({ items: ["opp-1"] });
     expect(staleRes.errorCode).toBe("P2037");
 
-    // When cache has expired (maxStaleMs = -1) or is absent, returns unavailable (NOT empty ok)
+    // End the first outage before simulating another actual database failure.
+    clearLastKnownGoodForTests();
+    // When cache is absent returns unavailable (not an empty successful result).
     const unavailableRes = await loadPublicWithResilience({
       cacheKey: "test:home:missing",
       route: "/test-missing",
