@@ -4,24 +4,17 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowRight,
-  Briefcase,
-  Code,
-  Building2,
   Calendar,
-  GraduationCap,
+  Clock,
+  Flame,
   Trophy,
   ShieldCheck,
-  CheckCircle2,
   Sparkles,
   ChevronRight,
   BookOpen,
-  Compass,
   Lock,
   FileCheck2,
-  Flame,
-  Clock,
   Images,
-  Award,
 } from "lucide-react";
 import { AI_QUIZ_URL, REGISTRATION_CLOSE, QUIZ_END } from "@/lib/ai-quiz";
 import { getHomePublicData } from "@/lib/public-discovery";
@@ -32,7 +25,6 @@ import CategoryCard from "@/components/cards/CategoryCard";
 import HackathonCard from "@/components/cards/HackathonCard";
 import QuickVerifyCertificate from "@/components/home/QuickVerifyCertificate";
 import RecommendedOpportunitiesStrip from "@/components/home/RecommendedOpportunitiesStrip";
-import NewsletterSignupSection from "@/components/home/NewsletterSignupSection";
 import HomeFaqSection from "@/components/home/HomeFaqSection";
 import { CATEGORIES } from "@/lib/constants";
 import { formatDate } from "@/lib/utils";
@@ -42,21 +34,28 @@ import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/structu
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "NIMBLUX — Your Future Starts With the Right Opportunity",
+  title: "NIMBLUX — Verified Internships, Hackathons, Jobs & Scholarships",
   description:
-    "Discover internships, jobs, hackathons, scholarships, learning opportunities and communities personalized for your career journey.",
+    "Discover internships, jobs, hackathons, scholarships, fellowships, and NIMBLUX AI career tools for students.",
   alternates: {
     canonical: "https://www.nimblux.xyz",
   },
 };
 
-const POPULAR_SUGGESTIONS = [
-  { label: "Remote Internships", href: "/remote-internships" },
-  { label: "AI ML Internships", href: "/ai-ml-internships" },
-  { label: "Online Hackathons", href: "/online-hackathons" },
-  { label: "Free Hackathons for Beginners", href: "/free-hackathons-for-first-and-second-year-students-india" },
-  { label: "Engineering Scholarships", href: "/engineering-scholarships" },
-  { label: "Campus Ambassador", href: "/student-ambassador-programs" },
+const QUICK_DISCOVERY_LINKS = [
+  {
+    label: "Paid remote internships",
+    href: "/opportunities?category=internships&mode=remote&comp=paid&deadline=open",
+    highlight: true,
+  },
+  {
+    label: "Free hackathons for 1st & 2nd year students",
+    href: "/free-hackathons-for-first-and-second-year-students-india",
+    highlight: true,
+  },
+  { label: "Closing in 7 days", href: "/opportunities?deadline=7d&sort=deadline", highlight: false },
+  { label: "Open scholarships", href: "/scholarships", highlight: false },
+  { label: "AI ML Internships", href: "/ai-ml-internships", highlight: false },
 ];
 
 export default async function HomePage() {
@@ -126,17 +125,6 @@ export default async function HomePage() {
     .map((slug) => CATEGORIES.find((c) => c.slug === slug))
     .filter(Boolean);
 
-  const shortcuts = [
-    { label: "Internships", href: "/internships", icon: Briefcase },
-    { label: "Jobs", href: "/jobs", icon: Building2 },
-    { label: "Hackathons", href: "/hackathons", icon: Code },
-    { label: "Scholarships", href: "/scholarships", icon: GraduationCap },
-    { label: "Competitions", href: "/competitions", icon: Trophy },
-    { label: "Workshops", href: "/workshops", icon: Sparkles },
-    { label: "Certificates", href: "/certificates", icon: Award },
-    { label: "Gallery", href: "/gallery", icon: Images },
-  ];
-
   const totalHackathonsAndEventsCount = hackathonsCount + eventsCount;
 
   const websiteSchema = generateWebsiteSchema();
@@ -159,79 +147,97 @@ export default async function HomePage() {
       </div>
 
       {/* 1. HERO SECTION */}
-      <section className="relative z-10 pt-14 sm:pt-20 pb-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-          <div className="lg:col-span-7 space-y-6">
+      <section className="relative z-10 pt-8 sm:pt-14 pb-10 sm:pb-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-[6px] bg-white/[0.04] border border-white/[0.08] text-[#A9AAA5] text-[11px] font-mono tracking-wider uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D8B77A]" />
-              <span>TECHNOLOGY • INNOVATION • COMMUNITY</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D8B77A]" aria-hidden="true" />
+              <span>VERIFIED STUDENT OPPORTUNITIES • INDIA &amp; REMOTE</span>
             </div>
 
-            <h1 className="text-[36px] sm:text-[50px] lg:text-[58px] font-bold text-[#F5F1E8] tracking-[-0.035em] leading-[1.06]">
-              Your Future Starts With{" "}
-              <span className="text-[#D8B77A]">the Right Opportunity.</span>
+            <h1 className="text-[32px] sm:text-[46px] lg:text-[52px] font-bold text-[#F5F1E8] tracking-[-0.035em] leading-[1.08]">
+              Verified Internships, Hackathons{" "}
+              <span className="text-[#D8B77A]">&amp; Scholarships.</span>
             </h1>
 
-            <p className="text-[15px] sm:text-[17px] text-[#A9AAA5] leading-relaxed max-w-xl font-normal">
-              Discover internships, jobs, hackathons, scholarships, learning opportunities and communities personalized for your career journey.
+            <p className="text-[14px] sm:text-[16px] text-[#A9AAA5] leading-relaxed max-w-xl font-normal">
+              Discover open student roles, beginner hackathons, and fellowships with source-checked pay, transparent registration fees, and direct official links.
             </p>
 
-            {/* Primary & Secondary CTAs */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            {/* Primary Action */}
+            <div className="flex flex-wrap items-center gap-3 pt-0.5">
               <Link
                 href="/opportunities"
-                className="inline-flex items-center space-x-2 px-6 py-3 rounded-[9px] text-[14px] font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all"
+                className="inline-flex items-center justify-center space-x-2 min-h-[44px] px-6 py-2.5 rounded-[9px] text-[14px] font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8B77A]"
               >
                 <span>Explore Opportunities</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/ai"
-                className="inline-flex items-center space-x-2 px-5 py-3 rounded-[9px] text-[14px] font-medium text-[#F5F1E8] bg-[#151A18] hover:bg-[#181F1C] border border-white/[0.08] hover:border-white/[0.15] transition-all"
-              >
-                <Sparkles className="w-4 h-4 text-[#D8B77A]" />
-                <span>Find My AI Matches</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
 
-            {hasNativeQuiz && now.getTime() < QUIZ_END && (
-              <Link href={AI_QUIZ_URL} className="flex max-w-xl items-center justify-between gap-4 rounded-xl border border-[#D8B77A]/30 bg-[#D8B77A]/5 px-4 py-3 hover:bg-[#D8B77A]/10">
-                <span><span className="block text-sm font-semibold text-[#F5F1E8]">AI Quiz: From Prompts to Predictions</span>
-                  <span className="text-xs text-[#D8B77A]">{now.getTime() < REGISTRATION_CLOSE ? "Free registration closes 1 Jan, 11:59 PM IST" : "Quiz window: 3 Jan, 6–9 PM IST"}</span></span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#D8B77A]" aria-hidden />
-              </Link>
-            )}
-
-            {/* Global Search Bar */}
-            <div className="pt-2 max-w-2xl space-y-2.5">
+            {/* Global Search Bar + Direct Discovery Links */}
+            <div className="pt-1 w-full max-w-[680px] space-y-3">
               <SearchBar largeHero />
-              <div className="flex items-center flex-wrap gap-1.5 text-[11px]">
-                <span className="text-[#7E807B] font-mono mr-1">Popular:</span>
-                {POPULAR_SUGGESTIONS.map(({ label, href }) => (
+              <nav aria-label="Direct discovery paths" className="flex items-center flex-wrap gap-2">
+                <span className="text-[11px] text-[#7E807B] font-mono mr-0.5">Popular:</span>
+                {QUICK_DISCOVERY_LINKS.map(({ label, href, highlight }) => (
                   <Link
                     key={href}
                     href={href}
-                    className="px-2 py-0.5 rounded bg-[#111615] border border-white/[0.06] text-[#A9AAA5] hover:text-[#D8B77A] hover:border-[#D8B77A]/30 transition-colors"
+                    className={`inline-flex items-center min-h-[36px] px-3 py-1.5 rounded-lg border text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A] ${
+                      highlight
+                        ? "bg-[#151A18] border-[#D8B77A]/40 text-[#F5F1E8] hover:border-[#D8B77A] hover:text-[#D8B77A] font-medium"
+                        : "bg-[#111615] border-white/[0.08] text-[#A9AAA5] hover:text-[#D8B77A] hover:border-[#D8B77A]/35"
+                    }`}
                   >
                     {label}
                   </Link>
                 ))}
-              </div>
+              </nav>
             </div>
 
-            {/* Category Shortcuts */}
-            <div className="flex items-center flex-wrap gap-2 pt-1">
-              {shortcuts.map((sc) => (
-                <Link
-                  key={sc.label}
-                  href={sc.href}
-                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-[8px] bg-[#111615] hover:bg-[#151A18] border border-white/[0.06] hover:border-white/[0.15] text-[#A9AAA5] hover:text-[#F5F1E8] transition-colors text-xs font-medium"
-                >
-                  <sc.icon className="w-3.5 h-3.5 text-[#D8B77A]" />
-                  <span>{sc.label}</span>
-                </Link>
-              ))}
+            {/* Compact NIMBLUX AI Entry */}
+            <div className="max-w-[680px] rounded-xl border border-white/[0.1] bg-[#111615]/90 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-[#D8B77A]/15 border border-[#D8B77A]/30 flex items-center justify-center text-[#D8B77A] shrink-0 mt-0.5">
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-semibold text-[#F5F1E8]">
+                    NIMBLUX AI Career Tools
+                  </div>
+                  <p className="text-[11.5px] sm:text-xs text-[#A9AAA5] leading-snug mt-0.5">
+                    Analyze a résumé, build one from scratch, or find matching jobs.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/ai"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#151A18] hover:bg-[#181F1C] border border-[#D8B77A]/35 text-xs font-semibold text-[#D8B77A] whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
+              >
+                <span>Open NIMBLUX AI</span>
+                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
             </div>
+
+            {hasNativeQuiz && now.getTime() < QUIZ_END && (
+              <Link
+                href={AI_QUIZ_URL}
+                className="flex max-w-xl items-center justify-between gap-4 rounded-xl border border-[#D8B77A]/30 bg-[#D8B77A]/5 px-4 py-2.5 hover:bg-[#D8B77A]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
+              >
+                <span>
+                  <span className="block text-xs sm:text-sm font-semibold text-[#F5F1E8]">
+                    AI Quiz: From Prompts to Predictions
+                  </span>
+                  <span className="text-[11px] sm:text-xs text-[#D8B77A]">
+                    {now.getTime() < REGISTRATION_CLOSE
+                      ? "Free registration closes 1 Jan, 11:59 PM IST"
+                      : "Quiz window: 3 Jan, 6–9 PM IST"}
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#D8B77A]" aria-hidden="true" />
+              </Link>
+            )}
           </div>
 
           {/* Right Column Visual */}
@@ -244,12 +250,12 @@ export default async function HomePage() {
                 width={720}
                 height={540}
                 priority
-                className="w-full h-[380px] sm:h-[460px] lg:h-[520px] object-cover object-center"
+                className="w-full h-[220px] sm:h-[360px] lg:h-[460px] object-cover object-center"
               />
-              <div className="absolute bottom-4 left-4 right-4 z-20 p-3.5 rounded-[14px] bg-[#111615]/95 backdrop-blur-md border border-white/[0.08] flex items-center justify-between gap-2">
+              <div className="absolute bottom-3.5 left-3.5 right-3.5 z-20 p-3 rounded-[14px] bg-[#111615]/95 backdrop-blur-md border border-white/[0.08] flex items-center justify-between gap-2">
                 <div className="flex items-center space-x-3">
                   <div className="w-8 h-8 rounded-[8px] bg-[#8FA58E]/15 border border-[#8FA58E]/30 flex items-center justify-center text-[#8FA58E]">
-                    <ShieldCheck className="w-4 h-4" />
+                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div>
                     <div className="text-[12.5px] font-semibold text-[#F5F1E8]">
@@ -270,7 +276,8 @@ export default async function HomePage() {
       </section>
 
       {/* 2. VERIFIED PLATFORM STATISTICS (REAL DB COUNTS) */}
-      <section className="border-y border-white/[0.08] bg-[#0E1110] py-10 px-4 sm:px-6 lg:px-8 relative z-10">
+      {homeRes.status !== "unavailable" && totalApprovedCount > 0 && (
+      <section className="border-y border-white/[0.08] bg-[#0E1110] py-6 px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8">
           <div className="space-y-1">
             <div className="text-3xl sm:text-4xl font-bold text-[#F5F1E8] tracking-tight">
@@ -309,6 +316,7 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* PERSONALIZED RECOMMENDATIONS (Authenticated Users Only) */}
       <RecommendedOpportunitiesStrip />
@@ -345,7 +353,7 @@ export default async function HomePage() {
               <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
             {trendingOpportunities.map((opp) => (
               <OpportunityCard key={opp.id} opportunity={opp as any} />
             ))}
@@ -375,7 +383,7 @@ export default async function HomePage() {
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
               {closingSoonOpportunities.map((opp) => (
                 <OpportunityCard key={opp.id} opportunity={opp as any} />
               ))}
@@ -402,7 +410,7 @@ export default async function HomePage() {
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
               {recentOpportunities.map((opp) => (
                 <OpportunityCard key={opp.id} opportunity={opp as any} />
               ))}
@@ -431,7 +439,7 @@ export default async function HomePage() {
               <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
             {featuredInternships.map((opp) => (
               <OpportunityCard key={opp.id} opportunity={opp as any} />
             ))}
@@ -461,7 +469,7 @@ export default async function HomePage() {
                   <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
                 {freeHackathonOpportunities.map((opp) => (
                   <OpportunityCard key={opp.id} opportunity={opp as any} />
                 ))}
@@ -488,7 +496,7 @@ export default async function HomePage() {
                   <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
                 {scholarshipsList.map((opp) => (
                   <OpportunityCard key={opp.id} opportunity={opp as any} />
                 ))}
@@ -497,49 +505,6 @@ export default async function HomePage() {
           )}
         </section>
       )}
-
-      {/* 5C. INDEPENDENT NIMBLUX AI & LEARNING SHOWCASE */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 border-t border-white/[0.06]">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
-          <div>
-            <div className="inline-flex items-center space-x-1.5 text-[11px] font-mono uppercase tracking-wider text-[#D8B77A] mb-1">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Independent NIMBLUX AI Suite</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F1E8] tracking-tight">
-              AI tools built inside NIMBLUX for your career
-            </h2>
-          </div>
-          <Link
-            href="/ai"
-            className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#D8B77A] hover:text-[#E7D5B2]"
-          >
-            <span>Open NIMBLUX AI Hub</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          {[
-            { title: "Explainable AI Matcher", desc: "Transparent fit breakdown with strict eligibility gates across internships, jobs, and scholarships.", href: "/ai?tab=matcher" },
-            { title: "Private Resume Analyzer", desc: "Upload PDF/DOCX/TXT privately inside NIMBLUX for ATS readiness, structure, and keyword gap insights.", href: "/ai?tab=resume" },
-            { title: "Career Roadmap & Skill Gap", desc: "Turn your target engineering or AI role into weekly actionable milestones and project ideas.", href: "/ai?tab=roadmap" },
-            { title: "Learn, Showcase & Ambassadors", desc: "Explore structured tracks, publish student projects, and join campus ambassadors.", href: "/learn" },
-          ].map((tool) => (
-            <Link
-              key={tool.title}
-              href={tool.href}
-              className="p-5 rounded-[15px] bg-[#111615] border border-white/[0.08] hover:border-[#D8B77A]/40 transition-colors flex flex-col justify-between space-y-3"
-            >
-              <div className="space-y-1.5">
-                <h3 className="font-semibold text-sm text-[#F5F1E8]">{tool.title}</h3>
-                <p className="text-xs text-[#A9AAA5] leading-relaxed">{tool.desc}</p>
-              </div>
-              <span className="text-xs font-semibold text-[#D8B77A]">Launch tool →</span>
-            </Link>
-          ))}
-        </div>
-      </section>
 
       {/* 6. EXPLORE BY CATEGORY */}
       <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 border-t border-white/[0.06]">
@@ -622,7 +587,7 @@ export default async function HomePage() {
                   Upcoming NIMBLUX-hosted events &amp; workshops
                 </h2>
                 <p className="mt-1 text-sm text-[#A9AAA5]">
-                  Open community summits, builder sprints, and hands-on workshops hosted by NIMBLUX.
+                  Open builder summits, developer sprints, and hands-on workshops hosted by NIMBLUX.
                 </p>
               </div>
               <Link
@@ -677,7 +642,7 @@ export default async function HomePage() {
                   Past NIMBLUX event recaps
                 </h2>
                 <p className="mt-1 text-sm text-[#A9AAA5]">
-                  Completed community sessions preserved for archive reference (registration closed).
+                  Completed sessions preserved for archive reference (registration closed).
                 </p>
               </div>
               <Link
@@ -716,13 +681,13 @@ export default async function HomePage() {
         )}
       </section>
 
-      {/* 8. PREVIOUS EVENT WINNERS & COMMUNITY ACHIEVEMENTS (REAL DB DATA) */}
+      {/* 8. PREVIOUS EVENT WINNERS (REAL DB DATA) */}
       {recentWinners.length > 0 && (
         <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 border-t border-white/[0.06]">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
             <div>
               <div className="inline-flex items-center space-x-1.5 text-[11px] font-mono uppercase tracking-wider text-[#D8B77A] mb-1">
-                <Trophy className="w-3.5 h-3.5" />
+                <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Hall of Builders</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F1E8] tracking-tight">
@@ -730,14 +695,14 @@ export default async function HomePage() {
               </h2>
             </div>
             <Link
-              href="/community"
+              href="/hackathons"
               className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#D8B77A] hover:text-[#E7D5B2]"
             >
-              <span>Community achievements</span>
-              <ChevronRight className="w-3.5 h-3.5" />
+              <span>Explore hackathons</span>
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
             {recentWinners.map((w) => (
               <Link
                 key={w.id}
@@ -949,7 +914,7 @@ export default async function HomePage() {
             <Calendar className="w-5 h-5 text-[#D8B77A]" />
             <h3 className="text-[15px] font-semibold text-[#F5F1E8]">Clear Expiry & Reporting</h3>
             <p className="text-xs text-[#A9AAA5] leading-relaxed">
-              Expired roles clearly show Closed status and stop accepting applications. Community reports trigger moderator review.
+              Expired roles clearly show Closed status and stop accepting applications. User reports trigger moderator review.
             </p>
           </div>
         </div>
@@ -989,10 +954,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 15. NEWSLETTER SIGNUP */}
-      <NewsletterSignupSection />
-
-      {/* 16. FREQUENTLY ASKED QUESTIONS */}
+      {/* 15. FREQUENTLY ASKED QUESTIONS (newsletter lives once in Footer below) */}
       <HomeFaqSection />
     </div>
   );

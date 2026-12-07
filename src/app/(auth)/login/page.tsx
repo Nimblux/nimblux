@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, ShieldCheck, Sparkles } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
-import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
+import SocialAuthButtons, { formatAuthErrorMessage } from "@/components/auth/SocialAuthButtons";
+import SocialAccountLinkCard from "@/components/auth/SocialAccountLinkCard";
 import OtpVerificationCard from "@/components/auth/OtpVerificationCard";
 
 function LoginForm() {
@@ -17,17 +18,40 @@ function LoginForm() {
       ? rawRedirect
       : "/dashboard";
   const urlError = searchParams.get("error");
+  const linkPendingParam = searchParams.get("link_pending");
 
-  const [step, setStep] = useState<"LOGIN" | "OTP">("LOGIN");
+  const [step, setStep] = useState<"LOGIN" | "OTP" | "LINK">("LOGIN");
+  const [pendingLinkInfo, setPendingLinkInfo] = useState<{
+    providerLabel: string;
+    emailHint: string;
+    hasPassword: boolean;
+  } | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(urlError || "");
+  const [error, setError] = useState(formatAuthErrorMessage(urlError));
 
   React.useEffect(() => {
-    if (urlError) setError(urlError);
+    if (urlError) setError(formatAuthErrorMessage(urlError));
   }, [urlError]);
+
+  React.useEffect(() => {
+    if (!linkPendingParam) return;
+    fetch("/api/auth/social/link", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.pending) {
+          setPendingLinkInfo({
+            providerLabel: d.providerLabel,
+            emailHint: d.emailHint,
+            hasPassword: Boolean(d.hasPassword),
+          });
+          setStep("LINK");
+        }
+      })
+      .catch(() => {});
+  }, [linkPendingParam]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,7 +139,25 @@ function LoginForm() {
 
         {/* Right Side: Form or OTP Screen */}
         <div className="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-center">
-          {step === "OTP" ? (
+          {step === "LINK" && pendingLinkInfo ? (
+            <SocialAccountLinkCard
+              providerLabel={pendingLinkInfo.providerLabel}
+              emailHint={pendingLinkInfo.emailHint}
+              hasPassword={pendingLinkInfo.hasPassword}
+              onSuccess={(nextUrl) => {
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new Event("nimblux:auth-changed"));
+                }
+                router.push(nextUrl);
+                router.refresh();
+              }}
+              onCancel={() => {
+                setPendingLinkInfo(null);
+                setStep("LOGIN");
+                router.replace(`/login${redirect !== "/dashboard" ? `?redirect=${encodeURIComponent(redirect)}` : ""}`);
+              }}
+            />
+          ) : step === "OTP" ? (
             <OtpVerificationCard
               email={email.trim().toLowerCase()}
               initialCooldown={60}
@@ -132,19 +174,29 @@ function LoginForm() {
                   Welcome back
                 </h2>
                 <p className="text-xs text-[#A9AAA5] mt-1">
-                  Enter your credentials to access your account.
+                  Enter your credentials or continue with Google, Apple, or LinkedIn.
                 </p>
               </div>
 
               {error && (
-                <div className="mb-4 p-3 rounded-[9px] bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs">
-                  {error}
+                <div role="alert" className="mb-4 p-3 rounded-[9px] bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs flex items-start justify-between gap-2">
+                  <span>{error}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      router.replace(`/login${redirect !== "/dashboard" ? `?redirect=${encodeURIComponent(redirect)}` : ""}`);
+                    }}
+                    className="text-[11px] font-semibold text-[#D8B77A] hover:underline shrink-0"
+                  >
+                    Dismiss
+                  </button>
                 </div>
               )}
 
-              {/* Google Sign-In */}
+              {/* Social Sign-In (Google, Apple, LinkedIn) */}
               <div className="mb-5 space-y-4">
-                <GoogleSignInButton redirectUrl={redirect} onError={(msg) => setError(msg)} />
+                <SocialAuthButtons originPath="/login" redirectUrl={redirect} onError={(msg) => setError(msg)} />
 
                 <div className="relative flex items-center justify-center">
                   <div className="border-t border-white/[0.08] w-full" />

@@ -65,9 +65,9 @@ export default function Footer() {
       <div className="border-b border-white/[0.06] bg-[#0E1110]/80 py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="text-left max-w-xl">
-            <h3 className="text-xl sm:text-2xl text-[#F5F1E8] font-semibold tracking-tight">
+            <h2 className="text-xl sm:text-2xl text-[#F5F1E8] font-semibold tracking-tight">
               Get verified student opportunities in your inbox.
-            </h3>
+            </h2>
             <p className="text-[#A9AAA5] text-xs sm:text-sm mt-1.5 leading-relaxed">
               Weekly digests of verified internships, hackathons, scholarships, and student programs — opt in explicitly and unsubscribe anytime.
             </p>
@@ -136,7 +136,7 @@ export default function Footer() {
           <div className="col-span-2 space-y-4">
             <NimbluxLogo size="md" showTagline={false} href="/" />
             <div className="text-[12px] font-mono uppercase tracking-wider text-[#A9AAA5]">
-              Technology • Innovation • Community
+              Technology • Innovation • Career Discovery
             </div>
             <p className="text-[#7E807B] text-xs sm:text-[13px] leading-relaxed max-w-sm">
               NIMBLUX is India's verified student opportunity discovery platform connecting ambitious engineering students, developers, and builders with internships, hackathons, and credentials.
@@ -183,10 +183,15 @@ export default function Footer() {
 
           {/* Explore Column */}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
               Explore
-            </h4>
+            </h3>
             <ul className="space-y-2.5 text-xs text-[#A9AAA5]">
+              <li>
+                <Link href="/opportunities" className="hover:text-[#F5F1E8] transition-colors">
+                  All Opportunities
+                </Link>
+              </li>
               <li>
                 <Link href="/internships" className="hover:text-[#F5F1E8] transition-colors">
                   Internships
@@ -227,9 +232,9 @@ export default function Footer() {
 
           {/* Resources & Guides Column */}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
               AI, Learn &amp; Ecosystem
-            </h4>
+            </h3>
             <ul className="space-y-2.5 text-xs text-[#A9AAA5]">
               <li>
                 <Link href="/ai" className="text-[#D8B77A] hover:text-[#E7D5B2] font-medium transition-colors">
@@ -282,11 +287,6 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/community" className="hover:text-[#F5F1E8] transition-colors">
-                  Community &amp; Connect
-                </Link>
-              </li>
-              <li>
                 <Link href="/partners" className="text-[#8FA58E] hover:underline font-medium transition-colors">
                   Partner With Us
                 </Link>
@@ -296,9 +296,9 @@ export default function Footer() {
 
           {/* Company & Trust Column */}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F5F1E8] mb-4">
               Company &amp; Governance
-            </h4>
+            </h3>
             <ul className="space-y-2.5 text-xs text-[#A9AAA5]">
               <li>
                 <Link href="/submit-opportunity" className="text-[#D8B77A] hover:text-[#E7D5B2] font-medium transition-colors">

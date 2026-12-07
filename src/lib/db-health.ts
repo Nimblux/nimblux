@@ -6,9 +6,11 @@ export interface DbTelemetrySnapshot {
   p2037Count: number;
   connectionErrorCount: number;
   fallbackServedCount: number;
+  backoffCount: number;
   lastErrorAt: string | null;
   lastErrorRoute: string | null;
   lastErrorCode: string | null;
+  lastBackoffAt: string | null;
   p50LatencyMs: number | null;
   p95LatencyMs: number | null;
 }
@@ -51,9 +53,11 @@ const globalForTelemetry = globalThis as unknown as {
     p2037Count: number;
     connectionErrorCount: number;
     fallbackServedCount: number;
+    backoffCount: number;
     lastErrorAt: string | null;
     lastErrorRoute: string | null;
     lastErrorCode: string | null;
+    lastBackoffAt: string | null;
     latencies: number[];
   };
   __nmxLkgCache?: Map<string, LkgEntry<unknown>>;
@@ -68,9 +72,11 @@ function getMetrics() {
       p2037Count: 0,
       connectionErrorCount: 0,
       fallbackServedCount: 0,
+      backoffCount: 0,
       lastErrorAt: null,
       lastErrorRoute: null,
       lastErrorCode: null,
+      lastBackoffAt: null,
       latencies: [],
     };
   }
@@ -188,9 +194,11 @@ export function getDbTelemetrySnapshot(): DbTelemetrySnapshot {
     p2037Count: m.p2037Count,
     connectionErrorCount: m.connectionErrorCount,
     fallbackServedCount: m.fallbackServedCount,
+    backoffCount: m.backoffCount,
     lastErrorAt: m.lastErrorAt,
     lastErrorRoute: m.lastErrorRoute,
     lastErrorCode: m.lastErrorCode,
+    lastBackoffAt: m.lastBackoffAt,
     p50LatencyMs: percentile(50),
     p95LatencyMs: percentile(95),
   };
@@ -270,6 +278,25 @@ export async function loadPublicWithResilience<T>(options: {
   const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
   const start = Date.now();
   const maxAttempts = process.env.VITEST ? 1 : isBuildPhase ? 3 : 2;
+  let settledInForeground = false;
+
+  const recordBackoff = (causeCode: PoolSaturationCode, usedFallback: boolean) => {
+    const m = getMetrics();
+    const nowIso = new Date().toISOString();
+    m.backoffCount += 1;
+    m.lastBackoffAt = nowIso;
+    if (usedFallback) m.fallbackServedCount += 1;
+    console.warn(
+      JSON.stringify({
+        event: "db_pool_backoff",
+        route,
+        code: causeCode,
+        usedFallback,
+        timestamp: nowIso,
+      })
+    );
+  };
+
   const runFetch = async (): Promise<PublicRefresh<T>> => {
     const state = getPublicRefreshState();
     // Shared by cold misses and stale revalidations in this worker. Each key
@@ -279,9 +306,14 @@ export async function loadPublicWithResilience<T>(options: {
 
     const saturation = state.saturation;
     if (!isBuildPhase && saturation && Date.now() < saturation.untilMs) {
-      throw new PublicPoolBackoffError(saturation.code);
+      const backoffErr = new PublicPoolBackoffError(saturation.code);
+      if (settledInForeground) {
+        recordBackoff(saturation.code, true);
+      }
+      throw backoffErr;
     }
 
+    const refreshStart = Date.now();
     // Defer entering the fetcher until the in-flight entry is installed, so
     // even an immediate rejection cannot strand an entry or branch retries.
     const refresh = Promise.resolve().then(async () => {
@@ -297,6 +329,14 @@ export async function loadPublicWithResilience<T>(options: {
             if (!isBuildPhase) {
               state.saturation = { code, untilMs: Date.now() + PUBLIC_POOL_BACKOFF_MS };
             }
+            if (settledInForeground) {
+              recordDbQueryResult({
+                route,
+                durationMs: Date.now() - refreshStart,
+                error: err,
+                usedFallback: true,
+              });
+            }
             // Do not retry an exhausted pool. Also let Next keep its previous
             // cache entry: writing the fallback here would reset its freshness.
             throw err;
@@ -304,7 +344,17 @@ export async function loadPublicWithResilience<T>(options: {
           const isTransientReachability =
             code !== null &&
             ["P1001", "P1002", "P1017", "PrismaClientInitializationError"].includes(code);
-          if (attempt + 1 >= maxAttempts || !isTransientReachability) throw err;
+          if (attempt + 1 >= maxAttempts || !isTransientReachability) {
+            if (settledInForeground) {
+              recordDbQueryResult({
+                route,
+                durationMs: Date.now() - refreshStart,
+                error: err,
+                usedFallback: true,
+              });
+            }
+            throw err;
+          }
           const delayMs = isBuildPhase ? 400 * (attempt + 1) : 250;
           await new Promise((resolve) => setTimeout(resolve, delayMs));
         }
@@ -341,6 +391,7 @@ export async function loadPublicWithResilience<T>(options: {
       result = await runFetch();
     }
 
+    settledInForeground = true;
     setLastKnownGood(cacheKey, result.payload, result.fetchedAt);
     recordDbQueryResult({ route, durationMs: Date.now() - start });
     return {
@@ -349,12 +400,13 @@ export async function loadPublicWithResilience<T>(options: {
       fetchedAt: result.fetchedAt,
     };
   } catch (err) {
+    settledInForeground = true;
     const durationMs = Date.now() - start;
     const errorCode = extractPrismaErrorCode(err);
     const lkg = getLastKnownGood<T>(cacheKey, maxStaleMs);
     if (err instanceof PublicPoolBackoffError) {
       // No database call was made, so this is not another pool error.
-      if (lkg) getMetrics().fallbackServedCount += 1;
+      recordBackoff(err.causeCode, Boolean(lkg));
     } else {
       recordDbQueryResult({
         route,

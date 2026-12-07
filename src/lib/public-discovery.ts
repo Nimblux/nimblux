@@ -56,7 +56,13 @@ export function buildOpportunityListWhere(params: {
   };
   const andClauses: Prisma.OpportunityWhereInput[] = [];
 
-  const effectiveDeadline = deadline || status;
+  const effectiveDeadline = (deadline || status || "open").trim().toLowerCase();
+  const normalizedComp = (comp || "").trim().toLowerCase();
+  const normalizedFee = (fee || "").trim().toLowerCase();
+  const normalizedPaid = (paid || "").trim().toLowerCase();
+  const normalizedVerified = (verified || "").trim().toLowerCase();
+  const normalizedFeatured = (featured || "").trim().toLowerCase();
+
   if (effectiveDeadline === "24h") {
     where.deadline = { gte: now, lte: new Date(now.getTime() + DAY_MS) };
   } else if (effectiveDeadline === "7d") {
@@ -71,28 +77,54 @@ export function buildOpportunityListWhere(params: {
     where.deadline = { gte: now };
   }
 
-  if (category && category !== "all") {
-    where.category = category.toLowerCase();
+  if (category && category.trim().toLowerCase() !== "all") {
+    where.category = category.trim().toLowerCase();
   }
-  if (type && type !== "all") {
-    where.opportunityType = type.toUpperCase();
+  if (type && type.trim().toLowerCase() !== "all") {
+    where.opportunityType = type.trim().toUpperCase();
   }
-  if (mode && mode !== "all") {
-    where.mode = mode.toUpperCase();
+  if (mode && mode.trim().toLowerCase() !== "all") {
+    where.mode = mode.trim().toUpperCase();
   }
-  if (experience && experience !== "ALL") {
-    where.experienceLevel = { in: [experience.toUpperCase(), "ALL"] };
+  if (experience && experience.trim().toUpperCase() !== "ALL") {
+    where.experienceLevel = { in: [experience.trim().toUpperCase(), "ALL"] };
   }
-  if (education && education !== "ANY") {
-    where.educationLevel = { in: [education.toUpperCase(), "ANY"] };
+  if (education && education.trim().toUpperCase() !== "ANY") {
+    where.educationLevel = { in: [education.trim().toUpperCase(), "ANY"] };
   }
-  if (verified === "true") {
+  if (normalizedVerified === "true") {
     where.verified = true;
   }
 
-  if (comp === "paid") {
+  const NON_PAID_TEXT_VALUES = [
+    "",
+    "0",
+    "unpaid",
+    "volunteer",
+    "voluntary",
+    "no stipend",
+    "not-disclosed",
+    "not disclosed",
+    "not discloser",
+    "undisclosed",
+    "not specified",
+    "not stated",
+    "not listed",
+    "none",
+    "n/a",
+    "na",
+    "tbd",
+    "tba",
+  ];
+
+  if (normalizedComp === "paid") {
     andClauses.push({
-      compensationType: "PAID",
+      OR: [
+        { compensationType: "PAID" },
+        { minCompensation: { gt: 0 } },
+        { stipend: { not: null, notIn: NON_PAID_TEXT_VALUES, mode: "insensitive" } },
+        { salary: { not: null, notIn: NON_PAID_TEXT_VALUES, mode: "insensitive" } },
+      ],
       AND: [
         {
           OR: [
@@ -103,6 +135,7 @@ export function buildOpportunityListWhere(params: {
                   { salary: { contains: "not-disclosed", mode: "insensitive" } },
                   { salary: { contains: "not disclosed", mode: "insensitive" } },
                   { salary: { contains: "not discloser", mode: "insensitive" } },
+                  { salary: { equals: "unpaid", mode: "insensitive" } },
                 ],
               },
             },
@@ -117,6 +150,7 @@ export function buildOpportunityListWhere(params: {
                   { stipend: { contains: "not-disclosed", mode: "insensitive" } },
                   { stipend: { contains: "not disclosed", mode: "insensitive" } },
                   { stipend: { contains: "not discloser", mode: "insensitive" } },
+                  { stipend: { equals: "unpaid", mode: "insensitive" } },
                 ],
               },
             },
@@ -124,9 +158,9 @@ export function buildOpportunityListWhere(params: {
         },
       ],
     });
-  } else if (comp === "unpaid") {
+  } else if (normalizedComp === "unpaid") {
     where.compensationType = "UNPAID";
-  } else if (comp === "not_disclosed") {
+  } else if (normalizedComp === "not_disclosed") {
     andClauses.push({
       OR: [
         { compensationType: "NOT_DISCLOSED" },
@@ -140,38 +174,82 @@ export function buildOpportunityListWhere(params: {
     });
   }
 
-  if (fee === "free" || paid === "free") {
+  if (normalizedFee === "free" || normalizedPaid === "free") {
     andClauses.push({
       feeType: "FREE",
+      registrationFee: { not: null },
+      AND: [
+        { registrationFee: { not: "" } },
+        { NOT: { registrationFee: { contains: "not disclosed", mode: "insensitive" } } },
+        { NOT: { registrationFee: { contains: "not confirmed", mode: "insensitive" } } },
+        { NOT: { registrationFee: { contains: "not stated", mode: "insensitive" } } },
+        { NOT: { registrationFee: { contains: "not listed", mode: "insensitive" } } },
+        { NOT: { description: { contains: "does not state a fee", mode: "insensitive" } } },
+        { NOT: { description: { contains: "no fee is stated", mode: "insensitive" } } },
+        { NOT: { description: { contains: "fee is not stated", mode: "insensitive" } } },
+        { NOT: { description: { contains: "fee not disclosed", mode: "insensitive" } } },
+        { NOT: { description: { contains: "for current tickets", mode: "insensitive" } } },
+        { NOT: { description: { contains: "for fee categories", mode: "insensitive" } } },
+        {
+          NOT: {
+            AND: [
+              { isExternal: true },
+              { category: { in: ["events", "workshops", "conferences", "webinars"] } },
+              { registrationFee: { equals: "Free", mode: "insensitive" } },
+              { OR: [{ price: null }, { price: "" }] },
+            ],
+          },
+        },
+        {
+          NOT: {
+            AND: [
+              { category: { in: ["courses", "events", "workshops", "conferences", "webinars", "hackathons", "competitions"] } },
+              { isPaid: true },
+            ],
+          },
+        },
+      ],
       OR: [
         { price: null },
         { price: "" },
         { price: { equals: "Free", mode: "insensitive" } },
       ],
-      NOT: {
-        AND: [
-          { category: { in: ["courses", "events", "workshops", "conferences"] } },
-          { isPaid: true },
-        ],
-      },
     });
-  } else if (fee === "paid" || paid === "paid") {
+  } else if (normalizedFee === "paid" || normalizedPaid === "paid") {
     andClauses.push({
       OR: [
         { feeType: "PAID" },
         {
           AND: [
-            { category: { in: ["courses", "events", "workshops", "conferences"] } },
+            { category: { in: ["courses", "events", "workshops", "conferences", "webinars", "hackathons", "competitions"] } },
             { isPaid: true },
           ],
         },
       ],
     });
-  } else if (fee === "not_disclosed") {
-    where.feeType = "NOT_DISCLOSED";
+  } else if (normalizedFee === "not_disclosed") {
+    andClauses.push({
+      OR: [
+        { feeType: "NOT_DISCLOSED" },
+        { registrationFee: null },
+        { registrationFee: "" },
+        { registrationFee: { contains: "not disclosed", mode: "insensitive" } },
+        { registrationFee: { contains: "not confirmed", mode: "insensitive" } },
+        { description: { contains: "does not state a fee", mode: "insensitive" } },
+        { description: { contains: "no fee is stated", mode: "insensitive" } },
+        {
+          AND: [
+            { isExternal: true },
+            { category: { in: ["events", "workshops", "conferences", "webinars"] } },
+            { registrationFee: { equals: "Free", mode: "insensitive" } },
+            { OR: [{ price: null }, { price: "" }] },
+          ],
+        },
+      ],
+    });
   }
 
-  if (featured === "true") {
+  if (normalizedFeatured === "true") {
     where.featured = true;
   }
 
@@ -220,13 +298,14 @@ export function buildOpportunityListWhere(params: {
 }
 
 export function buildOpportunityOrderBy(sort = "latest") {
-  if (sort === "deadline") {
+  const normSort = (sort || "latest").trim().toLowerCase();
+  if (normSort === "deadline") {
     return { deadline: "asc" as const };
   }
-  if (sort === "popular") {
+  if (normSort === "popular") {
     return [{ clicksCount: "desc" as const }, { viewsCount: "desc" as const }];
   }
-  if (sort === "featured" || sort === "relevance") {
+  if (normSort === "featured" || normSort === "relevance") {
     return [{ featured: "desc" as const }, { clicksCount: "desc" as const }, { createdAt: "desc" as const }];
   }
   return { createdAt: "desc" as const };
@@ -571,21 +650,23 @@ export async function getOpportunitiesDirectoryData(params: DirectoryQueryParams
 export async function getCategoryDirectoryData(categorySlug: string, params: DirectoryQueryParams) {
   const pageNum = Math.max(1, parseInt(params.page || "1", 10) || 1);
   const pageSize = 12;
-  const sort = params.sort || "latest";
-  const status = params.status || "open";
+  const sort = (params.sort || "latest").toLowerCase();
+  const effectiveDeadline = (params.deadline || params.status || "open").toLowerCase();
 
   const canonicalKeyObj = {
     category: categorySlug.toLowerCase(),
     q: params.q?.trim().toLowerCase() || "",
     mode: params.mode?.toUpperCase() || "all",
     paid: params.paid || "",
-    comp: params.comp || "all",
-    fee: params.fee || "all",
+    comp: params.comp?.toLowerCase() || "all",
+    fee: params.fee?.toLowerCase() || "all",
+    experience: params.experience?.toUpperCase() || "ALL",
+    education: params.education?.toUpperCase() || "ANY",
     verified: params.verified || "all",
     skills: params.skills?.trim().toLowerCase() || "",
     location: params.location?.trim().toLowerCase() || "",
     sort,
-    status,
+    deadline: effectiveDeadline,
     page: pageNum,
   };
   const cacheKey = `public:category:${JSON.stringify(canonicalKeyObj)}`;
@@ -599,7 +680,8 @@ export async function getCategoryDirectoryData(categorySlug: string, params: Dir
       const where = buildOpportunityListWhere({
         ...params,
         category: categorySlug,
-        status,
+        deadline: effectiveDeadline,
+        status: effectiveDeadline,
         now: new Date(),
       });
       const orderBy = buildOpportunityOrderBy(sort);

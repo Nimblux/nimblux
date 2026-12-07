@@ -4,6 +4,19 @@ import React, { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Filter, RotateCcw, Check, BookmarkPlus } from "lucide-react";
 import { CATEGORIES, WORK_MODES } from "@/lib/constants";
+import {
+  buildFilterNavigationUrl,
+  normalizeCategoryParam,
+  normalizeCompParam,
+  normalizeDeadlineParam,
+  normalizeEducationParam,
+  normalizeExperienceParam,
+  normalizeFeeParam,
+  normalizeModeParam,
+  normalizeSortParam,
+  normalizeVerifiedParam,
+  resolveDirectoryRouteCategory,
+} from "@/lib/opportunity-filters";
 
 interface FilterSidebarProps {
   selectedCategory?: string;
@@ -45,46 +58,57 @@ function FilterSidebarInner({
   const router = useRouter();
   const pathname = usePathname() || "/opportunities";
   const searchParams = useSearchParams();
-  const [skillInput, setSkillInput] = useState(selectedSkill);
-  const [locationInput, setLocationInput] = useState(selectedLocation);
+
+  const routeCategory = resolveDirectoryRouteCategory(pathname);
+  const currentCategory = normalizeCategoryParam(
+    searchParams?.get("category") ?? routeCategory ?? selectedCategory
+  );
+  const currentMode = normalizeModeParam(searchParams?.get("mode") ?? selectedMode);
+  const currentComp = normalizeCompParam(searchParams?.get("comp") ?? selectedComp);
+  const currentFee = normalizeFeeParam(
+    searchParams?.get("fee") ?? (selectedFee !== "all" ? selectedFee : undefined),
+    searchParams?.get("paid") ?? (selectedPaid !== "all" ? selectedPaid : undefined)
+  );
+  const currentExperience = normalizeExperienceParam(
+    searchParams?.get("experience") ?? selectedExperience
+  );
+  const currentEducation = normalizeEducationParam(
+    searchParams?.get("education") ?? selectedEducation
+  );
+  const currentDeadline = normalizeDeadlineParam(
+    searchParams?.get("deadline") ?? undefined,
+    searchParams?.get("status") ?? selectedDeadline
+  );
+  const currentVerified = normalizeVerifiedParam(
+    searchParams?.get("verified") ?? selectedVerified
+  );
+  const currentSkill = searchParams?.get("skills") ?? selectedSkill;
+  const currentLocation = searchParams?.get("location") ?? selectedLocation;
+  const currentSort = normalizeSortParam(searchParams?.get("sort") ?? selectedSort);
+
+  const [skillInput, setSkillInput] = useState(currentSkill);
+  const [locationInput, setLocationInput] = useState(currentLocation);
   const [savingSearch, setSavingSearch] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
 
   useEffect(() => {
-    setSkillInput(selectedSkill);
-  }, [selectedSkill]);
+    setSkillInput(currentSkill);
+  }, [currentSkill]);
 
   useEffect(() => {
-    setLocationInput(selectedLocation);
-  }, [selectedLocation]);
+    setLocationInput(currentLocation);
+  }, [currentLocation]);
 
-  const isCategoryRoute = pathname !== "/opportunities" && pathname !== "/";
-  const basePath = keyTargetBase(pathname, isCategoryRoute);
-
-  function keyTargetBase(currentPath: string, onCategory: boolean) {
-    return onCategory ? currentPath : "/opportunities";
-  }
+  const isCategoryRoute = Boolean(routeCategory);
 
   const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
-    params.delete("page");
-    if (value === "all" || value === "ALL" || value === "ANY" || !value) {
-      params.delete(key);
-    } else {
-      params.set(key, value);
-    }
-    if (key === "category") {
-      if (value === "all" || !value) {
-        router.push(`/opportunities?${params.toString()}`);
-      } else {
-        params.delete("category");
-        const qs = params.toString();
-        router.push(qs ? `/${value}?${qs}` : `/${value}`);
-      }
-      return;
-    }
-    const qs = params.toString();
-    router.push(qs ? `${basePath}?${qs}` : basePath);
+    const nextUrl = buildFilterNavigationUrl({
+      pathname,
+      searchParams,
+      key,
+      value,
+    });
+    router.push(nextUrl);
   };
 
   const handleReset = () => {
@@ -99,8 +123,8 @@ function FilterSidebarInner({
     try {
       const filtersObj = Object.fromEntries(searchParams ? searchParams.entries() : []);
       const labelParts = [
-        selectedCategory !== "all" ? selectedCategory : null,
-        selectedMode !== "all" ? selectedMode : null,
+        currentCategory !== "all" ? currentCategory : null,
+        currentMode !== "all" ? currentMode : null,
         skillInput || null,
         locationInput || null,
       ].filter(Boolean);
@@ -129,21 +153,24 @@ function FilterSidebarInner({
   };
 
   const hasActiveFilters =
-    selectedCategory !== "all" ||
-    selectedMode !== "all" ||
-    selectedPaid !== "all" ||
-    selectedComp !== "all" ||
-    selectedFee !== "all" ||
-    selectedExperience !== "ALL" ||
-    selectedEducation !== "ANY" ||
-    selectedDeadline !== "open" ||
-    selectedVerified !== "all" ||
-    Boolean(selectedSkill) ||
-    Boolean(selectedLocation) ||
-    selectedSort !== "latest";
+    currentCategory !== "all" ||
+    currentMode !== "all" ||
+    currentComp !== "all" ||
+    currentFee !== "all" ||
+    currentExperience !== "ALL" ||
+    currentEducation !== "ANY" ||
+    currentDeadline !== "open" ||
+    currentVerified !== "all" ||
+    Boolean(currentSkill) ||
+    Boolean(currentLocation) ||
+    currentSort !== "latest" ||
+    Boolean(searchParams?.get("q")?.trim());
 
   return (
-    <aside className="w-full lg:w-72 bg-[#111615] rounded-2xl p-5 border border-white/[0.08] space-y-5 shadow-card">
+    <aside
+      aria-label="Opportunity filters"
+      className="w-full bg-[#111615] rounded-2xl p-5 border border-white/[0.08] space-y-5 shadow-card"
+    >
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
         <div className="flex items-center space-x-2 text-[#F5F1E8] font-bold text-xs font-mono uppercase tracking-wider">
@@ -187,7 +214,7 @@ function FilterSidebarInner({
         </label>
         <select
           id="filter-sort"
-          value={selectedSort}
+          value={currentSort}
           onChange={(e) => updateParam("sort", e.target.value)}
           className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A] cursor-pointer"
         >
@@ -265,11 +292,12 @@ function FilterSidebarInner({
         </label>
         <div className="grid grid-cols-2 gap-1.5">
           {WORK_MODES.map((m) => {
-            const isSelected = selectedMode.toUpperCase() === m.value;
+            const isSelected = currentMode === m.value;
             return (
               <button
                 key={m.value}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => updateParam("mode", isSelected ? "all" : m.value)}
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                   isSelected
@@ -283,9 +311,10 @@ function FilterSidebarInner({
           })}
           <button
             type="button"
+            aria-pressed={currentMode === "all"}
             onClick={() => updateParam("mode", "all")}
             className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-              selectedMode === "all"
+              currentMode === "all"
                 ? "bg-[#D8B77A]/15 text-[#D8B77A] border-[#D8B77A]/35"
                 : "bg-[#090B0B] text-[#A9AAA5] border-white/[0.06] hover:text-[#F5F1E8]"
             }`}
@@ -302,7 +331,7 @@ function FilterSidebarInner({
         </label>
         <select
           id="filter-comp"
-          value={selectedComp}
+          value={currentComp}
           onChange={(e) => updateParam("comp", e.target.value)}
           className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A] cursor-pointer"
         >
@@ -321,9 +350,10 @@ function FilterSidebarInner({
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
-            onClick={() => updateParam("fee", selectedFee === "free" ? "all" : "free")}
+            aria-pressed={currentFee === "free"}
+            onClick={() => updateParam("fee", currentFee === "free" ? "all" : "free")}
             className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-              selectedFee === "free"
+              currentFee === "free"
                 ? "bg-[#8FA58E]/20 text-[#8FA58E] border-[#8FA58E]/40"
                 : "bg-[#090B0B] text-[#A9AAA5] border-white/[0.06] hover:text-[#F5F1E8]"
             }`}
@@ -332,9 +362,10 @@ function FilterSidebarInner({
           </button>
           <button
             type="button"
-            onClick={() => updateParam("fee", selectedFee === "paid" ? "all" : "paid")}
+            aria-pressed={currentFee === "paid"}
+            onClick={() => updateParam("fee", currentFee === "paid" ? "all" : "paid")}
             className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-              selectedFee === "paid"
+              currentFee === "paid"
                 ? "bg-[#D8B77A]/15 text-[#D8B77A] border-[#D8B77A]/35"
                 : "bg-[#090B0B] text-[#A9AAA5] border-white/[0.06] hover:text-[#F5F1E8]"
             }`}
@@ -352,7 +383,7 @@ function FilterSidebarInner({
           </label>
           <select
             id="filter-experience"
-            value={selectedExperience}
+            value={currentExperience}
             onChange={(e) => updateParam("experience", e.target.value)}
             className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A]"
           >
@@ -369,7 +400,7 @@ function FilterSidebarInner({
           </label>
           <select
             id="filter-education"
-            value={selectedEducation}
+            value={currentEducation}
             onChange={(e) => updateParam("education", e.target.value)}
             className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A]"
           >
@@ -390,7 +421,7 @@ function FilterSidebarInner({
           </label>
           <select
             id="filter-deadline"
-            value={selectedDeadline}
+            value={currentDeadline}
             onChange={(e) => updateParam("deadline", e.target.value)}
             className="w-full px-3 py-2 rounded-xl bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D8B77A]"
           >
@@ -405,7 +436,7 @@ function FilterSidebarInner({
         <label className="flex items-center space-x-2 text-xs text-[#F5F1E8] cursor-pointer pt-1">
           <input
             type="checkbox"
-            checked={selectedVerified === "true"}
+            checked={currentVerified === "true"}
             onChange={(e) => updateParam("verified", e.target.checked ? "true" : "all")}
             className="rounded bg-[#090B0B] border-white/[0.2] text-[#8FA58E]"
           />
@@ -423,16 +454,16 @@ function FilterSidebarInner({
             type="button"
             onClick={() => updateParam("category", "all")}
             className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs transition-colors ${
-              selectedCategory === "all"
+              currentCategory === "all"
                 ? "bg-[#D8B77A]/15 text-[#D8B77A] font-semibold"
                 : "text-[#A9AAA5] hover:text-[#F5F1E8] hover:bg-[#090B0B]"
             }`}
           >
             <span>All Categories</span>
-            {selectedCategory === "all" && <Check className="w-3 h-3 text-[#D8B77A]" />}
+            {currentCategory === "all" && <Check className="w-3 h-3 text-[#D8B77A]" />}
           </button>
           {CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory.toLowerCase() === cat.slug.toLowerCase();
+            const isSelected = currentCategory === cat.slug.toLowerCase();
             return (
               <button
                 key={cat.slug}

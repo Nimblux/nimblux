@@ -77,7 +77,7 @@ export default function AboutPage() {
             <div className="w-10 h-10 rounded-[10px] bg-[#D8B77A]/10 border border-[#D8B77A]/20 flex items-center justify-center text-[#D8B77A]">
               <ShieldCheck className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-semibold text-[#F5F1E8]">Human-Verified Listings</h3>
+            <h2 className="text-base font-semibold text-[#F5F1E8]">Human-Verified Listings</h2>
             <p className="text-xs text-[#A9AAA5] leading-relaxed">
               Every opening published on NIMBLUX is screened by our editorial moderators. We confirm official source URLs, eligibility criteria, and true compensation before publishing.
             </p>
@@ -87,7 +87,7 @@ export default function AboutPage() {
             <div className="w-10 h-10 rounded-[10px] bg-[#8FA58E]/10 border border-[#8FA58E]/20 flex items-center justify-center text-[#8FA58E]">
               <Lock className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-semibold text-[#F5F1E8]">Strict Zero-Fee Guarantee</h3>
+            <h2 className="text-base font-semibold text-[#F5F1E8]">Strict Zero-Fee Guarantee</h2>
             <p className="text-xs text-[#A9AAA5] leading-relaxed">
               Students never pay to apply on NIMBLUX. We strictly reject and ban any posting that asks candidates for application fees, security deposits, or mandatory paid training programs.
             </p>
@@ -97,7 +97,7 @@ export default function AboutPage() {
             <div className="w-10 h-10 rounded-[10px] bg-[#D8B77A]/10 border border-[#D8B77A]/20 flex items-center justify-center text-[#D8B77A]">
               <FileCheck2 className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-semibold text-[#F5F1E8]">Direct Official Applications</h3>
+            <h2 className="text-base font-semibold text-[#F5F1E8]">Direct Official Applications</h2>
             <p className="text-xs text-[#A9AAA5] leading-relaxed">
               We link students directly to official career pages, greenhouse/lever portals, or recognized hackathon arenas. No intermediate affiliate links or ad redirect loops.
             </p>
@@ -131,7 +131,7 @@ export default function AboutPage() {
               key={item.title}
               className="p-4 rounded-[14px] bg-[#111615] border border-white/[0.06] space-y-1.5"
             >
-              <h4 className="text-sm font-semibold text-[#F5F1E8]">{item.title}</h4>
+              <h3 className="text-sm font-semibold text-[#F5F1E8]">{item.title}</h3>
               <p className="text-xs text-[#A9AAA5] leading-relaxed">{item.desc}</p>
             </div>
           ))}

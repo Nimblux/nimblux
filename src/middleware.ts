@@ -26,7 +26,9 @@ function isNoIndexPath(pathname: string): boolean {
     pathname === "/register" ||
     pathname === "/forgot-password" ||
     pathname === "/reset-password" ||
-    pathname === "/organizer"
+    pathname === "/organizer" ||
+    pathname === "/submit-opportunity" ||
+    pathname === "/organize-hackathon"
   ) {
     return true;
   }
@@ -56,7 +58,7 @@ export function middleware(req: NextRequest) {
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://accounts.google.com https://apis.google.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
-    "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com https://avatars.githubusercontent.com https://www.google-analytics.com https://www.googletagmanager.com",
+    "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com https://avatars.githubusercontent.com https://media.licdn.com https://www.google-analytics.com https://www.googletagmanager.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "connect-src 'self' https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://api.cloudinary.com https://res.cloudinary.com https://accounts.google.com https://oauth2.googleapis.com",
     "frame-src 'self' https://accounts.google.com https://res.cloudinary.com blob:",

@@ -115,6 +115,22 @@ model User {
   studentProjects       StudentProject[]
   paymentOrders         PaymentOrder[]
   subscriptions         Subscription[]
+  socialAccounts        SocialAccount[]
+}
+
+model SocialAccount {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String   // "google" | "apple" | "linkedin"
+  providerAccountId String   // Stable provider OIDC `sub`
+  email             String?
+  emailVerified     Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([provider, providerAccountId])
+  @@index([userId, provider])
 }
 
 model Opportunity {
@@ -132,7 +148,7 @@ model Opportunity {
   skills          String?       // Comma-separated skills
   stipend         String?
   salary          String?
-  registrationFee String?       @default("Free")
+  registrationFee String?
   isPaid          Boolean       @default(false)
   applicationUrl  String
   deadline        DateTime

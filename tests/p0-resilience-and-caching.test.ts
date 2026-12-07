@@ -118,7 +118,13 @@ describe("Directory Filters, Ordering & Privacy-Safe Analytics", () => {
 
     const freeWhere = buildOpportunityListWhere({ fee: "free", category: "courses" });
     expect(freeWhere.category).toBe("courses");
-    expect(JSON.stringify(freeWhere.AND)).toContain('"feeType":"FREE"');
+    const serializedFree = JSON.stringify(freeWhere.AND);
+    expect(serializedFree).toContain('"feeType":"FREE"');
+    expect(serializedFree).toContain('"registrationFee":{"not":null}');
+    expect(serializedFree).toContain('"isExternal":true');
+
+    const undisclosedWhere = buildOpportunityListWhere({ fee: "not_disclosed" });
+    expect(JSON.stringify(undisclosedWhere.AND)).toContain('"feeType":"NOT_DISCLOSED"');
 
     expect(buildOpportunityOrderBy("deadline")).toEqual({ deadline: "asc" });
   });

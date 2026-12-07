@@ -24,6 +24,28 @@ body {
   outline-offset: 2px;
 }
 
+summary::-webkit-details-marker {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  aside,
+  footer,
+  header[aria-label],
+  nav[aria-label] {
+    display: none !important;
+  }
+}
+
 /* Subtle modern scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
@@ -193,6 +215,7 @@ html.light nav[class*="bg-[#090B0B]"] {
 }
 
 html.light [class*="bg-[#0E1110]"],
+html.light [class*="bg-[#0B0E0D]"],
 html.light [class*="bg-charcoal-900"] {
   background-color: #efede6 !important;
 }

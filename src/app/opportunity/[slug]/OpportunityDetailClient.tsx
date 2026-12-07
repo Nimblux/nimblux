@@ -462,12 +462,21 @@ export default function OpportunityDetailClient({
                     ? "Compensation"
                     : "Registration Fee"}
                 </div>
-                <div className="text-xs sm:text-sm font-bold text-[#8FA58E] mt-0.5 font-mono truncate">
+                <div
+                  className={`text-xs sm:text-sm font-bold mt-0.5 font-mono break-words leading-snug ${
+                    financial.compensationType === "PAID" ||
+                    (financial.compensationType === "NOT_DISCLOSED" && financial.feeType === "FREE")
+                      ? "text-[#8FA58E]"
+                      : financial.compensationType === "NOT_DISCLOSED" && financial.feeType === "PAID"
+                      ? "text-[#D8B77A]"
+                      : "text-[#A9AAA5]"
+                  }`}
+                >
                   {financial.compensationType !== "NOT_DISCLOSED"
                     ? financial.compensationLabel
                     : financial.feeLabel}
                 </div>
-                <div className="text-[10px] font-mono text-[#7E807B] mt-0.5 truncate">
+                <div className="text-[10px] font-mono text-[#7E807B] mt-0.5 break-words">
                   {financial.compensationType !== "NOT_DISCLOSED"
                     ? financial.feeLabel
                     : ["INTERNSHIP", "INTERNSHIPS", "JOB", "JOBS", "APPRENTICESHIP", "FELLOWSHIP", "FELLOWSHIPS"].includes(oppType)

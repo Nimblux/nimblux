@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
+import PublicShell from "@/components/layout/PublicShell";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { SessionAndBookmarkProvider } from "@/components/common/SessionAndBookmarkProvider";
@@ -114,11 +113,7 @@ export default function RootLayout({
             >
               Skip to main content
             </a>
-            <Navbar />
-            <main id="main-content" className="flex-1 pb-20 lg:pb-0">
-              {children}
-            </main>
-            <Footer />
+            <PublicShell>{children}</PublicShell>
           </SessionAndBookmarkProvider>
         </ThemeProvider>
         <GoogleAnalytics gaId="G-H4WEYZ57EL" />
