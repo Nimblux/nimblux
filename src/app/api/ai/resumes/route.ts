@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { extractTextFromUpload, analyzeResumeText } from "@/lib/ai/resume";
+import {
+  extractTextFromUpload,
+  analyzeResumeDetailed,
+  MAX_RESUME_FILE_BYTES,
+  ResumeExtractionError,
+} from "@/lib/ai/resume";
 import { checkDailyAiQuota } from "@/lib/ai/provider";
-
-const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 export async function GET() {
   try {
@@ -59,6 +62,8 @@ export async function POST(req: NextRequest) {
     let fileSize = 0;
     let parsedText = "";
     let targetRole = "Software Engineer";
+    let jobDescription = "";
+    let inputMode: "file" | "pasted_text" = "pasted_text";
     let visibility: "PRIVATE" | "APPLICATIONS_ONLY" = "PRIVATE";
 
     if (contentType.includes("multipart/form-data")) {
@@ -67,17 +72,22 @@ export async function POST(req: NextRequest) {
       const rawTextInput = String(form.get("text") || "").trim();
       title = String(form.get("title") || "Uploaded Resume").trim().slice(0, 120) || "Uploaded Resume";
       targetRole = String(form.get("targetRole") || "Software Engineer").trim().slice(0, 120);
+      jobDescription = String(form.get("jobDescription") || "").trim().slice(0, 6000);
       const vis = String(form.get("visibility") || "PRIVATE");
       visibility = vis === "APPLICATIONS_ONLY" ? "APPLICATIONS_ONLY" : "PRIVATE";
 
-      if (file && typeof file !== "string") {
+      if (file && typeof file !== "string" && file.size > 0) {
         const arrayBuf = await file.arrayBuffer();
-        if (arrayBuf.byteLength > MAX_FILE_BYTES) {
-          return NextResponse.json({ error: "Resume file exceeds 4 MB limit." }, { status: 400 });
+        if (arrayBuf.byteLength > MAX_RESUME_FILE_BYTES) {
+          return NextResponse.json(
+            { error: "Resume file exceeds 4 MB limit.", code: "FILE_TOO_LARGE" },
+            { status: 400 }
+          );
         }
         fileName = file.name || "resume.pdf";
         mimeType = file.type || "application/octet-stream";
         fileSize = arrayBuf.byteLength;
+        inputMode = "file";
         parsedText = await extractTextFromUpload(Buffer.from(arrayBuf), fileName, mimeType);
       } else if (rawTextInput) {
         parsedText = rawTextInput;
@@ -87,20 +97,20 @@ export async function POST(req: NextRequest) {
       const body = await req.json();
       title = String(body.title || "My Resume").trim().slice(0, 120) || "My Resume";
       targetRole = String(body.targetRole || "Software Engineer").trim().slice(0, 120);
+      jobDescription = String(body.jobDescription || "").trim().slice(0, 6000);
       visibility = body.visibility === "APPLICATIONS_ONLY" ? "APPLICATIONS_ONLY" : "PRIVATE";
       parsedText = String(body.text || "").trim();
       fileSize = Buffer.byteLength(parsedText, "utf8");
     }
 
-    if (!parsedText || parsedText.length < 30) {
-      return NextResponse.json(
-        { error: "Could not extract enough readable text (minimum 30 characters). Upload a text-based PDF, DOCX, TXT, or paste your resume content." },
-        { status: 400 }
-      );
-    }
-
     const startedAt = Date.now();
-    const report = analyzeResumeText(parsedText, targetRole);
+    const report = analyzeResumeDetailed({
+      rawText: parsedText,
+      inputMode,
+      fileName: inputMode === "file" ? fileName : null,
+      targetRole,
+      jobDescription,
+    });
 
     const created = await prisma.$transaction(async (tx) => {
       await tx.studentResume.updateMany({
@@ -159,6 +169,12 @@ export async function POST(req: NextRequest) {
       report,
     });
   } catch (error: unknown) {
+    if (error instanceof ResumeExtractionError) {
+      return NextResponse.json(
+        { error: error.message, code: error.code },
+        { status: error.statusCode }
+      );
+    }
     const msg = error instanceof Error ? error.message : "Failed to analyze resume";
     return NextResponse.json({ error: msg }, { status: msg === "UNAUTHORIZED" ? 401 : 500 });
   }

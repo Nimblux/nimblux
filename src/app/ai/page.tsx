@@ -2,12 +2,14 @@ import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getAiProviderStatus } from "@/lib/ai/provider-adapter";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import NimbluxAiWorkspace from "@/components/ai/NimbluxAiWorkspace";
 
 export const metadata: Metadata = {
-  title: "NIMBLUX AI — Independent Career & Opportunity Assistant",
+  title: "NIMBLUX AI — Résumé Analyzer, Résumé Maker & Opportunity Matcher",
   description:
-    "Explainable opportunity matching, private resume analysis, skill gap diagnostics, and career roadmaps built independently inside NIMBLUX.",
+    "Analyze your résumé with transparent criteria, build a single-column ATS-safe PDF résumé from scratch, and match with verified opportunities on NIMBLUX AI.",
   robots: { index: false, follow: false },
 };
 
@@ -30,9 +32,12 @@ export default async function NimbluxAiPage() {
     });
   }
 
+  const externalFlag = await isFeatureEnabled("AI_EXTERNAL_LLM").catch(() => false);
+  const providerStatus = getAiProviderStatus(externalFlag || Boolean(process.env.GEMINI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim()));
+
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#090B0B]" />}>
-      <NimbluxAiWorkspace initialUser={profileUser} />
+      <NimbluxAiWorkspace initialUser={profileUser} providerStatus={providerStatus} />
     </Suspense>
   );
 }
