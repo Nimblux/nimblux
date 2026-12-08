@@ -1,36 +1,31 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 import {
-  Code,
   Sparkles,
   Search,
-  Filter,
   PlusCircle,
   Trophy,
   Inbox,
-  ArrowRight,
-  Flame,
-  Globe,
   SlidersHorizontal,
 } from "lucide-react";
-import HackathonCard, { HackathonCardData } from "@/components/cards/HackathonCard";
-
-type Listing = Omit<HackathonCardData, "regEndDate" | "endDate"> & {
-  regStartDate: string;
-  regEndDate: string;
-  endDate: string;
-  isRegistrationOpen: boolean;
-};
+import HackathonCard from "@/components/cards/HackathonCard";
+import OpportunityCard from "@/components/cards/OpportunityCard";
+import {
+  filterHackathonCatalog,
+  type ExternalHackathonListing,
+  type NativeHackathonListing,
+} from "@/lib/hackathon-catalog";
 
 interface HackathonsClientProps {
-  initialHackathons: Listing[];
+  initialHackathons: NativeHackathonListing[];
+  externalHackathons: ExternalHackathonListing[];
   referenceTime: number;
 }
 
-export default function HackathonsClient({ initialHackathons, referenceTime }: HackathonsClientProps) {
+export default function HackathonsClient({ initialHackathons, externalHackathons, referenceTime }: HackathonsClientProps) {
   const { user, sessionLoaded } = useClientSession();
   const [registeredIds, setRegisteredIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
@@ -63,57 +58,13 @@ export default function HackathonsClient({ initialHackathons, referenceTime }: H
     };
   }, [sessionLoaded, user]);
 
-  const isOpen = (event: Listing) =>
-    event.isRegistrationOpen &&
-    event.status !== "COMPLETED" &&
-    Date.parse(event.regStartDate) <= referenceTime &&
-    Date.parse(event.regEndDate) >= referenceTime &&
-    Date.parse(event.endDate) >= referenceTime;
-
-  // Client-side filtering and sorting
-  const filtered = initialHackathons.filter((h) => {
-    if (modeFilter !== "all" && h.mode.toLowerCase() !== modeFilter.toLowerCase()) {
-      return false;
-    }
-    if (prizeFilter === "prize" && !h.hasPrizePool) {
-      return false;
-    }
-    if (statusFilter === "open") {
-      if (!isOpen(h)) return false;
-    } else if (statusFilter === "completed") {
-      if (h.status !== "COMPLETED") return false;
-    }
-
-    if (searchQuery.trim()) {
-      const term = searchQuery.toLowerCase();
-      const matchTitle = h.title.toLowerCase().includes(term);
-      const matchOrg = h.organizerName.toLowerCase().includes(term);
-      const matchDesc = (h.tagline || h.shortDescription).toLowerCase().includes(term);
-      const matchLoc = h.location.toLowerCase().includes(term);
-      if (!matchTitle && !matchOrg && !matchDesc && !matchLoc) return false;
-    }
-    return true;
-  }).sort((a, b) => {
-    if (sortFilter === "openFirst") {
-      const aOpen = isOpen(a);
-      const bOpen = isOpen(b);
-      if (aOpen !== bOpen) return aOpen ? -1 : 1;
-      if (aOpen) return Date.parse(a.regEndDate) - Date.parse(b.regEndDate);
-    }
-    if (sortFilter === "deadline") {
-      return new Date(a.regEndDate).getTime() - new Date(b.regEndDate).getTime();
-    }
-    if (sortFilter === "startDate") {
-      return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
-    }
-    if (sortFilter === "featured") {
-      return (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
-    }
-    if (sortFilter === "popular") {
-      return (b.registrationCount || 0) - (a.registrationCount || 0);
-    }
-    return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
-  });
+  const filtered = useMemo(() => filterHackathonCatalog(initialHackathons, externalHackathons, {
+    query: searchQuery,
+    mode: modeFilter,
+    onlyOpen: statusFilter === "open",
+    onlyPrize: prizeFilter === "prize",
+    sort: sortFilter,
+  }, referenceTime), [initialHackathons, externalHackathons, searchQuery, modeFilter, statusFilter, prizeFilter, sortFilter, referenceTime]);
 
   return (
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-10">
@@ -154,7 +105,8 @@ export default function HackathonsClient({ initialHackathons, referenceTime }: H
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-ivory-500 absolute left-3.5 top-3" />
             <input
-              type="text"
+              type="search"
+              aria-label="Search hackathons"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search hackathons by title, organizer, tech stack, or location..."
@@ -166,6 +118,7 @@ export default function HackathonsClient({ initialHackathons, referenceTime }: H
           <div className="flex items-center space-x-3">
             <span className="text-xs text-ivory-500 font-mono hidden sm:inline-block">Sort:</span>
             <select
+              aria-label="Sort hackathons"
               value={sortFilter}
               onChange={(e) => setSortFilter(e.target.value)}
               className="px-3.5 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-xs text-ivory-200 focus:outline-none focus:border-bronze-500/50 cursor-pointer"
@@ -196,6 +149,7 @@ export default function HackathonsClient({ initialHackathons, referenceTime }: H
           ].map((mode) => (
             <button
               key={mode.value}
+              aria-pressed={modeFilter === mode.value}
               onClick={() => setModeFilter(mode.value)}
               className={`px-3 py-1.5 rounded-xl transition-all ${
                 modeFilter === mode.value
@@ -209,6 +163,7 @@ export default function HackathonsClient({ initialHackathons, referenceTime }: H
 
           {/* Prize Pool Toggle Pill */}
           <button
+            aria-pressed={prizeFilter === "prize"}
             onClick={() => setPrizeFilter(prizeFilter === "prize" ? "all" : "prize")}
             className={`px-3 py-1.5 rounded-xl transition-all flex items-center space-x-1 ${
               prizeFilter === "prize"
@@ -222,6 +177,7 @@ export default function HackathonsClient({ initialHackathons, referenceTime }: H
 
           {/* Status Filter */}
           <button
+            aria-pressed={statusFilter === "open"}
             onClick={() => setStatusFilter(statusFilter === "open" ? "all" : "open")}
             className={`px-3 py-1.5 rounded-xl transition-all ${
               statusFilter === "open"
@@ -236,7 +192,7 @@ export default function HackathonsClient({ initialHackathons, referenceTime }: H
 
       {/* 3. RESULTS SUMMARY */}
       <div className="flex items-center justify-between pb-2 border-b border-charcoal-cardBorder text-xs text-ivory-500 font-mono">
-        <div>
+        <div role="status">
           Showing <span className="font-bold text-ivory-100">{filtered.length}</span> hackathons
         </div>
         {searchQuery && (
@@ -270,14 +226,16 @@ export default function HackathonsClient({ initialHackathons, referenceTime }: H
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filtered.map((hackathon) => (
+          {filtered.map((entry) => entry.source === "native" ? (
             <HackathonCard
-              key={hackathon.id}
+              key={`native:${entry.data.id}`}
               hackathon={{
-                ...hackathon,
-                isUserRegistered: hackathon.isUserRegistered || registeredIds.has(hackathon.id),
+                ...entry.data,
+                isUserRegistered: entry.data.isUserRegistered || registeredIds.has(entry.data.id),
               }}
             />
+          ) : (
+            <OpportunityCard key={`external:${entry.data.id}`} opportunity={entry.data} />
           ))}
         </div>
       )}

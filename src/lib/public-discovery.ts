@@ -798,7 +798,7 @@ export async function getDailyRadarData(dateParam?: string) {
 
 export async function getHackathonsPublicData() {
   return loadPublicWithResilience({
-    cacheKey: "public:hackathons:v2",
+    cacheKey: "public:hackathons:v3",
     route: "/hackathons",
     revalidateSeconds: 300,
     tags: ["hackathons", "opportunities"],
@@ -824,8 +824,15 @@ export async function getHackathonsPublicData() {
             deadline: { gte: now },
           },
           orderBy: [{ deadline: "asc" }, { slug: "asc" }],
-          take: 12,
-          select: { slug: true, title: true, organization: true, mode: true, deadline: true },
+          select: {
+            id: true, title: true, slug: true, description: true, category: true,
+            organization: true, logo: true, location: true, mode: true, skills: true,
+            applicationUrl: true, externalUrl: true, isExternal: true, deadline: true,
+            startDate: true, endDate: true, openingDate: true, deadlineTimezone: true,
+            registrationFee: true, feeType: true, hasPrizePool: true, totalPrizePool: true,
+            prizeCurrency: true, featured: true, verified: true, clicksCount: true,
+            sourceName: true, lastVerifiedAt: true,
+          },
         }),
       ]);
 
@@ -858,10 +865,11 @@ export async function getHackathonsPublicData() {
           registrationCount: h._count.registrations,
           teamCount: h._count.teams,
           submissionCount: h._count.submissions,
+          tracks: h.tracks.map((track) => track.name),
           isExternalRegistration: h.isExternalRegistration,
           externalRegistrationUrl: h.externalRegistrationUrl,
         })),
-        externalHackathons: externalHackathons.map(serializeDates),
+        externalHackathons: externalHackathons.map(normalizeOpportunityTruth),
       };
     },
   });
