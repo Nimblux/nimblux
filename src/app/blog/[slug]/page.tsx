@@ -36,16 +36,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       canonical: canonicalUrl,
     },
     openGraph: {
+      type: "website",
+      locale: "en_IN",
+      siteName: "NIMBLUX",
       title,
       description,
       url: canonicalUrl,
-      images: post.coverImage ? [post.coverImage] : ["/nimblux-logo.png"],
+      images: post.coverImage ? [post.coverImage] : ["/og-image.png"],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: post.coverImage ? [post.coverImage] : ["/nimblux-logo.png"],
+      images: post.coverImage ? [post.coverImage] : ["/og-image.png"],
     },
   };
 }
