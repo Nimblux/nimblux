@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
   title: "Open Source Programs & Fellowships for Students (GSoC, LFX, Hacktoberfest) ",
