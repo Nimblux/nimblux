@@ -6,17 +6,27 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "Scholarships for Engineering Students in India (BTech/BE/Diploma) ",
+  title: "Scholarships for Engineering Students in India (BTech/BE/Diploma)",
   description:
     "Discover verified merit-based and need-based engineering scholarships in India. Tuition support, female tech scholar grants, and education sponsorships.",
   alternates: {
     canonical: "https://www.nimblux.xyz/engineering-scholarships",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Scholarships for Engineering Students in India | NIMBLUX",
     description:
       "Find financial grants and merit scholarships for B.Tech, M.Tech, and diploma engineering students. Official application links only.",
     url: "https://www.nimblux.xyz/engineering-scholarships",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Scholarships for Engineering Students in India | NIMBLUX",
+    description: "Find financial grants and merit scholarships for B.Tech, M.Tech, and diploma engineering students. Official application links only.",
+    images: ["/og-image.png"],
   },
 };
 
