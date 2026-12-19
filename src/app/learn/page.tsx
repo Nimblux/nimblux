@@ -6,7 +6,7 @@ import { getLearnPublicData } from "@/lib/public-discovery";
 import { BookOpen, ArrowRight, Code, GraduationCap, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Learn Tracks & Career Playbooks ",
+  title: "Learn Tracks & Career Playbooks",
   description: "Structured engineering tracks, workshops, and verified student guides on NIMBLUX.",
   alternates: { canonical: "https://www.nimblux.xyz/learn" },
 };
