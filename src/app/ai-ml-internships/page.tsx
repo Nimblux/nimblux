@@ -6,17 +6,27 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "AI and ML Internships for College Students ",
+  title: "AI and ML Internships for College Students",
   description:
     "Discover verified Artificial Intelligence, Machine Learning, Data Science, and LLM internships. Work with PyTorch, TensorFlow, Hugging Face, and Python on cutting-edge models.",
   alternates: {
     canonical: "https://www.nimblux.xyz/ai-ml-internships",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "AI and ML Internships for College Students | NIMBLUX",
     description:
       "Find verified AI/ML research and engineering internships. Verified stipends, zero application fees.",
     url: "https://www.nimblux.xyz/ai-ml-internships",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "AI and ML Internships for College Students | NIMBLUX",
+    description: "Find verified AI/ML research and engineering internships. Verified stipends, zero application fees.",
+    images: ["/og-image.png"],
   },
 };
 
