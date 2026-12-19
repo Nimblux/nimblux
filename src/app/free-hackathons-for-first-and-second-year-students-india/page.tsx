@@ -30,10 +30,20 @@ export const metadata: Metadata = {
     canonical: CANONICAL_URL,
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Free Hackathons for First- and Second-Year Students in India | NIMBLUX",
     description:
       "Verified free hackathons open to undergraduate beginners in India — check eligibility, format, team rules, and official deadlines before applying.",
     url: CANONICAL_URL,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Free Hackathons for First- and Second-Year Students in India | NIMBLUX",
+    description: "Verified free hackathons open to undergraduate beginners in India — check eligibility, format, team rules, and official deadlines before applying.",
+    images: ["/og-image.png"],
   },
 };
 
