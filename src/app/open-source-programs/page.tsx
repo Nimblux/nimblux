@@ -6,17 +6,27 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "Open Source Programs & Fellowships for Students (GSoC, LFX, Hacktoberfest) ",
+  title: "Open Source Programs & Fellowships for Students (GSoC, LFX, Hacktoberfest)",
   description:
     "Discover prestigious open-source fellowships, mentorship cohorts, and funded student contributor programs. Learn to contribute to global software infrastructure.",
   alternates: {
     canonical: "https://www.nimblux.xyz/open-source-programs",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Open Source Programs & Fellowships for Students | NIMBLUX",
     description:
       "Find funded open source student fellowships including Google Summer of Code, LFX, and MLH Fellowship.",
     url: "https://www.nimblux.xyz/open-source-programs",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Open Source Programs & Fellowships for Students | NIMBLUX",
+    description: "Find funded open source student fellowships including Google Summer of Code, LFX, and MLH Fellowship.",
+    images: ["/og-image.png"],
   },
 };
 
