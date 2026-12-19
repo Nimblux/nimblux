@@ -6,17 +6,27 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "Coding Competitions & Algorithmic Contests for Students ",
+  title: "Coding Competitions & Algorithmic Contests for Students",
   description:
     "Discover collegiate coding contests, algorithmic sprints, ICPC style competitions, and hack challenges. Test your data structures and problem-solving skills.",
   alternates: {
     canonical: "https://www.nimblux.xyz/coding-competitions",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Coding Competitions & Algorithmic Contests | NIMBLUX",
     description:
       "Compete in competitive programming contests and coding challenges across India.",
     url: "https://www.nimblux.xyz/coding-competitions",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Coding Competitions & Algorithmic Contests | NIMBLUX",
+    description: "Compete in competitive programming contests and coding challenges across India.",
+    images: ["/og-image.png"],
   },
 };
 
