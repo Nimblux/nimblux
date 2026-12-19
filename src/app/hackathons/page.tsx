@@ -5,7 +5,7 @@ import HackathonsClient from "./HackathonsClient";
 import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
 import { getHackathonsPublicData } from "@/lib/public-discovery";
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
   title: "Upcoming Hackathons for College Students in India",
