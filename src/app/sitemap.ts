@@ -4,7 +4,7 @@ import { CATEGORIES } from "@/lib/constants";
 import { getResilientSitemapDynamicRoutes } from "@/lib/public-discovery";
 
 // Refresh published URLs without requiring a new deployment.
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 const STATIC_LAST_MODIFIED = new Date("2026-12-01T00:00:00.000Z");
 

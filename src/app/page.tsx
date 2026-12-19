@@ -31,7 +31,7 @@ import { formatDate } from "@/lib/utils";
 import { isSafeUrl } from "@/lib/url-safety";
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/structured-data";
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
   title: "NIMBLUX — Verified Internships, Hackathons, Jobs & Scholarships",
