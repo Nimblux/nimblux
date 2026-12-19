@@ -50,9 +50,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: `${name} — Organizer Profile `,
     description: organizer.organizationBio || `Discover opportunities and hackathons hosted by ${name} on NIMBLUX.`,
     openGraph: {
+      type: "website",
+      locale: "en_IN",
+      siteName: "NIMBLUX",
       title: `${name} on NIMBLUX`,
       description: organizer.organizationBio || `Discover verified opportunities hosted by ${name}.`,
       images: organizer.organizationLogo || organizer.profileImage ? [organizer.organizationLogo || organizer.profileImage!] : [],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${name} on NIMBLUX`,
+      description: organizer.organizationBio || `Discover verified opportunities hosted by ${name}.`,
+      images: ["/og-image.png"],
     },
   };
 }
