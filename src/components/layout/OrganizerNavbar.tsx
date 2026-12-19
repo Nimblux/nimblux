@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
 import UserAvatar from "@/components/common/UserAvatar";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 
 interface UserSession {
   id: string;
@@ -54,8 +55,9 @@ interface NotificationItem {
 export default function OrganizerNavbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState<UserSession | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user: sessionUser, sessionLoaded } = useClientSession();
+  const user = sessionUser as UserSession | null;
+  const loading = !sessionLoaded;
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
@@ -76,25 +78,6 @@ export default function OrganizerNavbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const checkAuth = async () => {
-    try {
-      const res = await fetch("/api/auth/me");
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        if (data.user) {
-          fetchNotifications();
-        }
-      } else {
-        setUser(null);
-      }
-    } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const fetchNotifications = async () => {
     try {
       const res = await fetch("/api/notifications");
@@ -107,8 +90,11 @@ export default function OrganizerNavbar() {
   };
 
   useEffect(() => {
-    checkAuth();
-  }, [pathname]);
+    if (user) {
+      fetchNotifications();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
