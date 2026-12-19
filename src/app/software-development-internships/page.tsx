@@ -3,20 +3,30 @@ import type { Metadata } from "next";
 import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "Software Development Internships for Students & Freshers ",
+  title: "Software Development Internships for Students & Freshers",
   description:
     "Find frontend, backend, and full-stack software development internships in India and remote. Verified tech stacks including React, Next.js, Python, Java, and Go.",
   alternates: {
     canonical: "https://www.nimblux.xyz/software-development-internships",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Software Development Internships for Students & Freshers | NIMBLUX",
     description:
       "Verified software engineering and developer internships. Apply directly to tech teams building real products.",
     url: "https://www.nimblux.xyz/software-development-internships",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Software Development Internships for Students & Freshers | NIMBLUX",
+    description: "Verified software engineering and developer internships. Apply directly to tech teams building real products.",
+    images: ["/og-image.png"],
   },
 };
 

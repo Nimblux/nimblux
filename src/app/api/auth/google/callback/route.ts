@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { signJwt, AUTH_COOKIE_NAME } from "@/lib/auth";
+import { signJwt, AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME } from "@/lib/auth";
 import { sanitizeRedirectPath } from "@/lib/security";
 
 export async function GET(req: NextRequest) {
@@ -231,6 +231,13 @@ export async function GET(req: NextRequest) {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7, // 7 days
+      path: "/",
+    });
+    response.cookies.set(SESSION_HINT_COOKIE_NAME, "1", {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 7,
       path: "/",
     });
     response.cookies.delete("nimblux_oauth_nonce");

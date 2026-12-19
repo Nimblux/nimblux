@@ -1,3 +1,4 @@
+import { revalidateOpportunityCaches } from "@/lib/revalidate-public";
 import { registrationFeeInput } from "@/lib/opportunity-fees";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
     const publicRes = await loadPublicWithResilience({
       cacheKey,
       route: "/api/opportunities",
-      revalidateSeconds: 60,
+      revalidateSeconds: 300,
       tags: ["opportunities"],
       fetcher: async () => {
         const where = buildOpportunityListWhere({
@@ -160,7 +161,7 @@ export async function GET(req: NextRequest) {
             ? "private, no-store"
             : publicRes.status === "stale_fallback"
             ? "no-store"
-            : "public, s-maxage=60, stale-while-revalidate=300",
+            : "public, s-maxage=300, stale-while-revalidate=900",
         },
       }
     );
@@ -362,6 +363,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    revalidateOpportunityCaches(newOpportunity.category);
     return NextResponse.json({
       success: true,
       opportunity: newOpportunity,

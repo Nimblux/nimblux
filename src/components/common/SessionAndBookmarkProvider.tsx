@@ -12,6 +12,7 @@ export interface ClientSessionUser {
   isOrganizer?: boolean;
   isVerifiedOrganizer?: boolean;
   organizationName?: string | null;
+  organizationLogo?: string | null;
 }
 
 interface SessionContextValue {
@@ -35,24 +36,33 @@ export function SessionAndBookmarkProvider({ children }: { children: React.React
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
 
-  const refreshSession = useCallback(async () => {
+  const refreshSession = useCallback(async (force = false) => {
+    // Anonymous visitors have no hint cookie: skip /api/auth/me entirely so
+    // public pageviews do not burn a function invocation each. The hint is
+    // set at login (and backfilled by middleware for older sessions).
+    const hasSessionHint =
+      typeof document !== "undefined" &&
+      document.cookie.split("; ").some((c) => c === "nimblux_has_session=1");
+    if (!force && !hasSessionHint) {
+      setUser(null);
+      setBookmarkedIds(new Set());
+      setSessionLoaded(true);
+      return;
+    }
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         const nextUser = data?.user || null;
         setUser(nextUser);
-        if (nextUser) {
-          fetch("/api/bookmarks?idsOnly=1", { cache: "no-store" })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((bData) => {
-              if (bData && Array.isArray(bData.opportunityIds)) {
-                setBookmarkedIds(new Set(bData.opportunityIds));
-              }
-            })
-            .catch(() => {});
+        if (nextUser && Array.isArray(data.bookmarkedOpportunityIds)) {
+          setBookmarkedIds(new Set(data.bookmarkedOpportunityIds));
         } else {
           setBookmarkedIds(new Set());
+          if (!nextUser && typeof document !== "undefined") {
+            // Stale hint (session expired): clear it so we stop fetching.
+            document.cookie = "nimblux_has_session=; path=/; max-age=0; SameSite=Lax";
+          }
         }
       } else {
         setUser(null);
@@ -69,7 +79,8 @@ export function SessionAndBookmarkProvider({ children }: { children: React.React
   useEffect(() => {
     void refreshSession();
     const handler = () => {
-      void refreshSession();
+      // Login/logout just happened: always re-check, hint or not.
+      void refreshSession(true);
     };
     window.addEventListener("nimblux:auth-changed", handler);
     return () => window.removeEventListener("nimblux:auth-changed", handler);

@@ -4,35 +4,36 @@ import { CATEGORIES } from "@/lib/constants";
 import { getResilientSitemapDynamicRoutes } from "@/lib/public-discovery";
 
 // Refresh published URLs without requiring a new deployment.
-export const revalidate = 3600;
+export const revalidate = 21600;
 
-const STATIC_LAST_MODIFIED = new Date("2026-12-01T00:00:00.000Z");
+// Static routes carry no lastModified: a hard-coded date goes stale and
+// Google ignores changeFrequency/priority, so both are omitted.
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://www.nimblux.xyz";
 
   const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${baseUrl}`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "daily", priority: 1.0 },
-    { url: `${baseUrl}/opportunities`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "daily", priority: 0.95 },
+    { url: `${baseUrl}/` },
+    { url: `${baseUrl}/opportunities` },
     { url: `${baseUrl}${AI_QUIZ_URL}` },
-    { url: `${baseUrl}/hackathons`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "daily", priority: 0.95 },
-    { url: `${baseUrl}/gallery`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${baseUrl}/certificates`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${baseUrl}/certificates/verify`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${baseUrl}/community`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "weekly", priority: 0.8 },
-    { url: `${baseUrl}/daily`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "daily", priority: 0.9 },
-    { url: `${baseUrl}/guides`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${baseUrl}/learn`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${baseUrl}/leaderboard`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "daily", priority: 0.8 },
-    { url: `${baseUrl}/showcase`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "weekly", priority: 0.8 },
-    { url: `${baseUrl}/ambassador`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.75 },
-    { url: `${baseUrl}/partners`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${baseUrl}/blog`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "daily", priority: 0.9 },
-    { url: `${baseUrl}/about`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${baseUrl}/contact`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${baseUrl}/verification-policy`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "monthly", priority: 0.85 },
-    { url: `${baseUrl}/privacy`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "yearly", priority: 0.5 },
-    { url: `${baseUrl}/terms`, lastModified: STATIC_LAST_MODIFIED, changeFrequency: "yearly", priority: 0.5 },
+    { url: `${baseUrl}/hackathons` },
+    { url: `${baseUrl}/gallery` },
+    { url: `${baseUrl}/certificates` },
+    { url: `${baseUrl}/certificates/verify` },
+    { url: `${baseUrl}/community` },
+    { url: `${baseUrl}/daily` },
+    { url: `${baseUrl}/guides` },
+    { url: `${baseUrl}/learn` },
+    { url: `${baseUrl}/leaderboard` },
+    { url: `${baseUrl}/showcase` },
+    { url: `${baseUrl}/ambassador` },
+    { url: `${baseUrl}/partners` },
+    { url: `${baseUrl}/blog` },
+    { url: `${baseUrl}/about` },
+    { url: `${baseUrl}/contact` },
+    { url: `${baseUrl}/verification-policy` },
+    { url: `${baseUrl}/privacy` },
+    { url: `${baseUrl}/terms` },
   ];
 
   const clusterLandingPages: MetadataRoute.Sitemap = [
@@ -47,18 +48,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/open-source-programs",
     "/free-courses-with-certificates",
     "/engineering-scholarships",
-  ].map((slug) => ({
-    url: `${baseUrl}${slug}`,
-    lastModified: STATIC_LAST_MODIFIED,
-    changeFrequency: "daily" as const,
-    priority: 0.9,
-  }));
+  ].map((slug) => ({ url: `${baseUrl}${slug}` }));
 
   const categoryRoutes: MetadataRoute.Sitemap = CATEGORIES.map((cat) => ({
     url: `${baseUrl}/${cat.slug}`,
-    lastModified: STATIC_LAST_MODIFIED,
-    changeFrequency: "daily",
-    priority: 0.85,
   }));
 
   const dynamicRes = await getResilientSitemapDynamicRoutes(baseUrl);

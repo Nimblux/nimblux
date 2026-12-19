@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const res = await loadPublicWithResilience({
     cacheKey: `api:search:${normalizedQ || "popular"}`,
     route: "/api/search",
-    revalidateSeconds: 60,
+    revalidateSeconds: 300,
     tags: ["opportunities", "hackathons"],
     fetcher: async () => {
       const now = new Date();
@@ -195,7 +195,7 @@ export async function GET(req: NextRequest) {
     },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
       },
     }
   );

@@ -31,7 +31,7 @@ import { buildPlaceholderValues } from "@/lib/certificates/service";
 import { BUILT_IN_TEMPLATES, CERTIFICATE_CATEGORIES, CERTIFICATE_PLACEHOLDERS } from "@/lib/certificates/constants";
 
 describe("SEO & Structured Data", () => {
-  it("disallows private dashboards, /ai, auth pages, and admin routes while allowing gallery and verification in robots.ts", () => {
+  it("disallows private dashboards, /ai, and admin routes while allowing gallery and verification in robots.ts; auth pages stay crawlable so Google can read their noindex", () => {
     const config = robots();
     const rules = Array.isArray(config.rules) ? config.rules[0] : config.rules;
     expect(rules.allow).toContain("/gallery");
@@ -40,8 +40,8 @@ describe("SEO & Structured Data", () => {
     expect(rules.disallow).toContain("/admin/");
     expect(rules.disallow).toContain("/api/");
     expect(rules.disallow).toContain("/ai/");
-    expect(rules.disallow).toContain("/login");
-    expect(rules.disallow).toContain("/register");
+    expect(rules.disallow).not.toContain("/login");
+    expect(rules.disallow).not.toContain("/register");
     expect(rules.disallow).toContain("/dashboard/");
     expect(config.sitemap).toBe("https://www.nimblux.xyz/sitemap.xml");
   });

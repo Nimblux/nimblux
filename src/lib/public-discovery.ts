@@ -388,7 +388,7 @@ export async function getHomePublicData() {
   return loadPublicWithResilience({
     cacheKey: "public:home:v2",
     route: "/",
-    revalidateSeconds: 300,
+    revalidateSeconds: 1800,
     tags: ["public-home", "opportunities"],
     fetcher: async () => {
       const now = new Date();
@@ -614,7 +614,7 @@ export async function getOpportunitiesDirectoryData(params: DirectoryQueryParams
   return loadPublicWithResilience({
     cacheKey,
     route: "/opportunities",
-    revalidateSeconds: 120,
+    revalidateSeconds: 900,
     tags: ["opportunities"],
     fetcher: async () => {
       const where = buildOpportunityListWhere({
@@ -674,7 +674,7 @@ export async function getCategoryDirectoryData(categorySlug: string, params: Dir
   return loadPublicWithResilience({
     cacheKey,
     route: `/${categorySlug}`,
-    revalidateSeconds: 300,
+    revalidateSeconds: 1800,
     tags: ["opportunities", `category:${categorySlug}`],
     fetcher: async () => {
       const where = buildOpportunityListWhere({
@@ -724,7 +724,7 @@ export async function getDailyRadarData(dateParam?: string) {
   return loadPublicWithResilience({
     cacheKey: `public:daily:${keyDate}`,
     route: "/daily",
-    revalidateSeconds: 300,
+    revalidateSeconds: 1800,
     tags: ["opportunities", "daily"],
     fetcher: async () => {
       const now = new Date();
@@ -800,7 +800,7 @@ export async function getHackathonsPublicData() {
   return loadPublicWithResilience({
     cacheKey: "public:hackathons:v3",
     route: "/hackathons",
-    revalidateSeconds: 300,
+    revalidateSeconds: 1800,
     tags: ["hackathons", "opportunities"],
     fetcher: async () => {
       const now = new Date();
@@ -886,7 +886,7 @@ export async function getClusterOpportunitiesData(options: {
   return loadPublicWithResilience({
     cacheKey: `public:cluster:${options.cacheKey}`,
     route: options.route,
-    revalidateSeconds: 300,
+    revalidateSeconds: 1800,
     tags: ["opportunities"],
     fetcher: async () => {
       const now = new Date();
@@ -907,7 +907,7 @@ export async function getFreeBeginnerHackathonsData() {
   return loadPublicWithResilience({
     cacheKey: "public:free-hackathons-first-second-year:v1",
     route: "/free-hackathons-for-first-and-second-year-students-india",
-    revalidateSeconds: 300,
+    revalidateSeconds: 1800,
     tags: ["opportunities", "hackathons"],
     fetcher: async () => {
       const now = new Date();
@@ -954,7 +954,7 @@ export async function getLearnPublicData() {
   return loadPublicWithResilience({
     cacheKey: "public:learn:v1",
     route: "/learn",
-    revalidateSeconds: 300,
+    revalidateSeconds: 1800,
     tags: ["blog", "opportunities"],
     fetcher: async () => {
       const now = new Date();
@@ -1184,20 +1184,24 @@ export async function getResilientSitemapDynamicRoutes(
   baseUrl = "https://www.nimblux.xyz"
 ): Promise<ResilientPublicResult<MetadataRoute.Sitemap>> {
   return loadPublicWithResilience({
-    cacheKey: "public:sitemap:dynamic:v1",
+    cacheKey: "public:sitemap:dynamic:v2",
     route: "/sitemap.xml",
-    revalidateSeconds: 3600,
+    revalidateSeconds: 21600,
     maxStaleMs: 24 * 60 * 60 * 1000,
     allowBuildFallback: true,
     tags: ["sitemap", "opportunities", "hackathons", "blog", "gallery"],
     fetcher: async () => {
       const [opps, hacks] = await Promise.all([
         prisma.opportunity.findMany({
-          where: { status: "APPROVED" },
+          // Only live listings: expired ones dilute crawl/index selection.
+          where: { status: "APPROVED", deadline: { gte: new Date() } },
           select: { slug: true, updatedAt: true },
         }),
         prisma.hackathon.findMany({
-          where: { status: { in: ["PUBLISHED", "APPROVED", "COMPLETED"] } },
+          where: {
+            status: { in: ["PUBLISHED", "APPROVED"] },
+            endDate: { gte: new Date() },
+          },
           select: { slug: true, updatedAt: true },
         }),
       ]);
@@ -1217,26 +1221,18 @@ export async function getResilientSitemapDynamicRoutes(
         ...opps.map((opp) => ({
           url: `${baseUrl}/opportunity/${opp.slug}`,
           lastModified: opp.updatedAt.toISOString(),
-          changeFrequency: "weekly" as const,
-          priority: 0.75,
         })),
         ...hacks.map((hack) => ({
           url: `${baseUrl}/hackathon/${hack.slug}`,
           lastModified: hack.updatedAt.toISOString(),
-          changeFrequency: "daily" as const,
-          priority: 0.85,
         })),
         ...posts.map((post) => ({
           url: `${baseUrl}/blog/${post.slug}`,
           lastModified: post.updatedAt.toISOString(),
-          changeFrequency: "weekly" as const,
-          priority: 0.8,
         })),
         ...albums.map((album) => ({
           url: `${baseUrl}/gallery/${album.slug}`,
           lastModified: album.updatedAt.toISOString(),
-          changeFrequency: "weekly" as const,
-          priority: 0.75,
         })),
       ];
 
@@ -1249,7 +1245,7 @@ export async function getCommunityPublicData() {
   return loadPublicWithResilience({
     cacheKey: "public:community:v1",
     route: "/community",
-    revalidateSeconds: 300,
+    revalidateSeconds: 1800,
     tags: ["community", "hackathons"],
     fetcher: async () => {
       const [recentWinners, collegesRaw] = await Promise.all([

@@ -31,14 +31,31 @@ import { formatDate } from "@/lib/utils";
 import { isSafeUrl } from "@/lib/url-safety";
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/structured-data";
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "NIMBLUX — Verified Internships, Hackathons, Jobs & Scholarships",
+  title: "NIMBLUX — Verified Internships, Hackathons & Scholarships",
   description:
-    "Discover internships, jobs, hackathons, scholarships, fellowships, and NIMBLUX AI career tools for students.",
+    "Find verified internships, hackathons, jobs and scholarships for students in India — eligibility, fees and deadlines clear before you apply.",
   alternates: {
-    canonical: "https://www.nimblux.xyz",
+    canonical: "https://www.nimblux.xyz/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    title: "NIMBLUX — Verified Internships, Hackathons & Scholarships",
+    description:
+      "Find verified internships, hackathons, jobs and scholarships for students in India — eligibility, fees and deadlines clear before you apply.",
+    url: "https://www.nimblux.xyz/",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "NIMBLUX — Verified Internships, Hackathons & Scholarships",
+    description:
+      "Find verified internships, hackathons, jobs and scholarships for students in India — eligibility, fees and deadlines clear before you apply.",
+    images: ["/og-image.png"],
   },
 };
 

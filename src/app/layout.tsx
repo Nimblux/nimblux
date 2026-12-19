@@ -32,25 +32,13 @@ export const metadata: Metadata = {
     template: "%s | NIMBLUX",
   },
   description:
-    "Discover verified internships, jobs, hackathons, scholarships, workshops and verifiable credentials — all in one place on NIMBLUX.",
-  keywords: [
-    "paid internships for students",
-    "remote internships in India",
-    "online hackathons",
-    "coding competitions",
-    "AI ML internships",
-    "scholarships for engineering students",
-    "campus ambassador programs",
-    "free courses with certificates",
-    "hackathons for beginners",
-    "NIMBLUX",
-  ],
+    "Find verified internships, hackathons, jobs and scholarships for students in India — eligibility, fees and deadlines clear before you apply.",
   authors: [{ name: "NIMBLUX Editorial & Verification Team", url: "https://www.nimblux.xyz" }],
   creator: "NIMBLUX",
   publisher: "NIMBLUX",
   openGraph: {
     type: "website",
-    locale: "en_US",
+    locale: "en_IN",
     url: "https://www.nimblux.xyz",
     title: "NIMBLUX — Your Next Big Opportunity Starts Here",
     description:
@@ -58,7 +46,7 @@ export const metadata: Metadata = {
     siteName: "NIMBLUX",
     images: [
       {
-        url: "/nimblux-logo.png",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
         alt: "NIMBLUX — Technology • Innovation • Community",
@@ -70,7 +58,7 @@ export const metadata: Metadata = {
     title: "NIMBLUX — Your Next Big Opportunity Starts Here",
     description:
       "Discover verified internships, jobs, hackathons, scholarships and career opportunities — all in one place.",
-    images: ["/nimblux-logo.png"],
+    images: ["/og-image.png"],
     creator: "@joinimblux",
   },
   robots: {
@@ -85,8 +73,11 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: "/icon.svg",
-    shortcut: "/icon.svg",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: "/favicon.ico",
     apple: "/icon.png",
   },
   verification: {
@@ -103,7 +94,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`dark scroll-smooth ${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en-IN" suppressHydrationWarning className={`dark scroll-smooth ${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="bg-[var(--nmx-bg)] text-[var(--nmx-text-primary)] min-h-screen flex flex-col antialiased selection:bg-[#D8B77A]/20">
         <ThemeProvider>
           <SessionAndBookmarkProvider>

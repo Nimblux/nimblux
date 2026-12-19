@@ -10,10 +10,20 @@ export const metadata: Metadata = {
   },
   robots: { index: true, follow: true },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Partner With NIMBLUX",
     description:
       "Collaborate with NIMBLUX to reach verified student developers across India.",
     url: "https://www.nimblux.xyz/partners",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Partner With NIMBLUX",
+    description: "Collaborate with NIMBLUX to reach verified student developers across India.",
+    images: ["/og-image.png"],
   },
 };
 

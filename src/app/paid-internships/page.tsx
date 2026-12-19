@@ -3,20 +3,30 @@ import type { Metadata } from "next";
 import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "Paid Internships for College Students & Freshers ",
+  title: "Paid Internships for College Students & Freshers",
   description:
     "Explore verified paid internships in India and remote. Clear stipend disclosures, direct corporate applications, and zero fees for engineering, BCA, and MCA students.",
   alternates: {
     canonical: "https://www.nimblux.xyz/paid-internships",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Paid Internships for College Students & Freshers | NIMBLUX",
     description:
       "Find transparent, verified paid student internships. Avoid unpaid scams and connect directly with hiring organizations.",
     url: "https://www.nimblux.xyz/paid-internships",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Paid Internships for College Students & Freshers | NIMBLUX",
+    description: "Find transparent, verified paid student internships. Avoid unpaid scams and connect directly with hiring organizations.",
+    images: ["/og-image.png"],
   },
 };
 

@@ -1,3 +1,4 @@
+import { revalidateOpportunityCaches } from "@/lib/revalidate-public";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
@@ -54,6 +55,7 @@ export async function POST(
       ipAddress: getClientIp(req.headers),
     });
 
+    revalidateOpportunityCaches(updated.category);
     return NextResponse.json({
       success: true,
       opportunity: updated,

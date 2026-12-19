@@ -21,7 +21,7 @@ import {
 import { generateBreadcrumbSchema } from "@/lib/structured-data";
 import { formatDate } from "@/lib/utils";
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
   title: "NIMBLUX Daily Radar — Opportunities, Hackathon & Scholarship of the Day",

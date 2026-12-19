@@ -3,20 +3,30 @@ import type { Metadata } from "next";
 import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "Remote Internships for College Students & Freshers ",
+  title: "Remote Internships for College Students & Freshers",
   description:
     "Discover verified remote software engineering, web development, data science, and design internships. Work from home with verified stipends and flexible student hours.",
   alternates: {
     canonical: "https://www.nimblux.xyz/remote-internships",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Remote Internships for College Students & Freshers | NIMBLUX",
     description:
       "Find verified work-from-home internships at top tech companies, funded startups, and open-source labs. Zero fees, direct application links.",
     url: "https://www.nimblux.xyz/remote-internships",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Remote Internships for College Students & Freshers | NIMBLUX",
+    description: "Find verified work-from-home internships at top tech companies, funded startups, and open-source labs. Zero fees, direct application links.",
+    images: ["/og-image.png"],
   },
 };
 

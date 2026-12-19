@@ -45,17 +45,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     alternates: {
       canonical: canonicalUrl,
     },
+    ...(isExpired ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
+      type: "website",
+      locale: "en_IN",
+      siteName: "NIMBLUX",
       title,
       description: desc,
       url: canonicalUrl,
-      images: opportunity.banner ? [opportunity.banner] : ["/nimblux-logo.png"],
+      images: opportunity.banner ? [opportunity.banner] : ["/og-image.png"],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description: desc,
-      images: opportunity.banner ? [opportunity.banner] : ["/nimblux-logo.png"],
+      images: opportunity.banner ? [opportunity.banner] : ["/og-image.png"],
     },
   };
 }

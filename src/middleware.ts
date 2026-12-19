@@ -17,7 +17,6 @@ function isNoIndexPath(pathname: string): boolean {
   if (
     pathname.startsWith("/admin") ||
     pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/api") ||
     pathname.startsWith("/saved") ||
     pathname.startsWith("/profile") ||
     pathname.startsWith("/applications") ||
@@ -53,31 +52,30 @@ export function middleware(req: NextRequest) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }
 
-  // Content Security Policy (compatible with Next.js, Cloudinary, Google Analytics & OAuth)
-  const csp = [
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://accounts.google.com https://apis.google.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
-    "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com https://avatars.githubusercontent.com https://media.licdn.com https://www.google-analytics.com https://www.googletagmanager.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
-    "connect-src 'self' https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://api.cloudinary.com https://res.cloudinary.com https://accounts.google.com https://oauth2.googleapis.com",
-    "frame-src 'self' https://accounts.google.com https://res.cloudinary.com blob:",
-    "object-src 'self' https://res.cloudinary.com blob:",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'self'",
-  ].join("; ");
-
-  response.headers.set("Content-Security-Policy", csp);
-  response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("X-Frame-Options", "SAMEORIGIN");
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  // Backfill/clear the readable session hint cookie (see src/lib/auth.ts) so
+  // sessions created before the hint existed still trigger /api/auth/me once,
+  // and expired sessions stop triggering it.
+  const hasSession = req.cookies.has("nimblux_session");
+  const hasHint = req.cookies.get("nimblux_has_session")?.value === "1";
+  if (hasSession && !hasHint) {
+    response.cookies.set("nimblux_has_session", "1", {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 7,
+      path: "/",
+    });
+  } else if (!hasSession && hasHint) {
+    response.cookies.delete("nimblux_has_session");
+  }
 
   return response;
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon.png|logo.png|logo.svg|nimblux-logo).*)",
-  ],
+  // Pages only: skip API routes, Next internals, and any file with an
+  // extension (robots.txt, sitemap.xml, images, fonts, verification files).
+  // Security headers/CSP live in next.config.mjs headers() instead, so they
+  // are applied by the CDN without a middleware invocation per request.
+  matcher: ["/((?!api|_next/static|_next/image|.*\\..*).*)"],
 };

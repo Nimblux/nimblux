@@ -7,17 +7,27 @@ import { generateBreadcrumbSchema } from "@/lib/structured-data";
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: "Student Career & Hackathon Guides ",
+  title: "Student Career & Hackathon Guides",
   description:
     "Comprehensive, step-by-step blueprints for engineering students. Learn how to write technical resumes, build portfolio projects, win hackathons, and pass coding interviews.",
   alternates: {
     canonical: "https://www.nimblux.xyz/guides",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Student Career & Hackathon Guides | NIMBLUX",
     description:
       "Actionable engineering blueprints for college students: resumes, portfolios, hackathon pitches, and internship preparation.",
     url: "https://www.nimblux.xyz/guides",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Student Career & Hackathon Guides | NIMBLUX",
+    description: "Actionable engineering blueprints for college students: resumes, portfolios, hackathon pitches, and internship preparation.",
+    images: ["/og-image.png"],
   },
 };
 

@@ -3,20 +3,30 @@ import type { Metadata } from "next";
 import { getClusterOpportunitiesData } from "@/lib/public-discovery";
 import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "Free Online Courses with Certificates for Students (AI, Cloud, Python) ",
+  title: "Free Online Courses with Certificates for Students (AI, Cloud, Python)",
   description:
     "Discover verified free technical courses and official certifications from Google, IBM, Harvard CS50, and leading labs. Boost your resume with accredited learning.",
   alternates: {
     canonical: "https://www.nimblux.xyz/free-courses-with-certificates",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Free Online Courses with Certificates for Students | NIMBLUX",
     description:
       "Curated 100% free courses and certifications in AI, Software Engineering, Cloud Computing, and Cybersecurity.",
     url: "https://www.nimblux.xyz/free-courses-with-certificates",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Free Online Courses with Certificates for Students | NIMBLUX",
+    description: "Curated 100% free courses and certifications in AI, Software Engineering, Cloud Computing, and Cybersecurity.",
+    images: ["/og-image.png"],
   },
 };
 
