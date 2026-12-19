@@ -22,7 +22,7 @@ import { getOpportunitiesDirectoryData } from "@/lib/public-discovery";
 import { Compass, Inbox, ChevronLeft, ChevronRight } from "lucide-react";
 import { generateBreadcrumbSchema } from "@/lib/structured-data";
 
-export const revalidate = 120;
+export const revalidate = 900;
 
 const directoryMetadata: Metadata = {
   title: "Explore Student Opportunities — Internships, Hackathons & Scholarships",
