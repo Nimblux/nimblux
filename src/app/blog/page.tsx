@@ -17,11 +17,21 @@ const baseBlogMetadata: Metadata = {
     canonical: "https://www.nimblux.xyz/blog",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    
     title: "NIMBLUX Editorial Blog — Knowledge for Ambitious Students",
     description:
       "Actionable engineering career guides, hackathon strategies, and internship roadmaps.",
     url: "https://www.nimblux.xyz/blog",
-    images: ["/nimblux-logo.png"],
+    images: ["/og-image.png"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "NIMBLUX Editorial Blog — Knowledge for Ambitious Students",
+    description: "Actionable engineering career guides, hackathon strategies, and internship roadmaps.",
+    images: ["/og-image.png"],
   },
 };
 
