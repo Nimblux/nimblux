@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { AUTH_COOKIE_NAME, comparePassword, signJwt } from "@/lib/auth";
+import { AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME, comparePassword, signJwt } from "@/lib/auth";
 import { checkRateLimit, sanitizeRedirectPath } from "@/lib/security";
 import { getClientIp, timingSafeOtpCompare } from "@/lib/otp";
 import {
@@ -180,6 +180,13 @@ export async function POST(req: NextRequest) {
   const res = NextResponse.json({ success: true, redirectUrl });
   res.cookies.set(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 7,
+    path: "/",
+  });
+    res.cookies.set(SESSION_HINT_COOKIE_NAME, "1", {
+    httpOnly: false,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     maxAge: 60 * 60 * 24 * 7,
