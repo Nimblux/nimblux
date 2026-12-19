@@ -21,7 +21,7 @@ import { Sparkles, Inbox, ArrowLeft, ChevronLeft, ChevronRight, Clock, ShieldChe
 import Link from "next/link";
 import { generateBreadcrumbSchema } from "@/lib/structured-data";
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 interface CategoryPageProps {
   params: { category: string };
