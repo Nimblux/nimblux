@@ -4,6 +4,7 @@ import Link from "next/link";
 import HackathonsClient from "./HackathonsClient";
 import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
 import { getHackathonsPublicData } from "@/lib/public-discovery";
+import { generateBreadcrumbSchema, generateItemListSchema } from "@/lib/structured-data";
 
 export const revalidate = 1800;
 
@@ -15,10 +16,20 @@ export const metadata: Metadata = {
     canonical: "https://www.nimblux.xyz/hackathons",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Upcoming Hackathons for College Students in India | NIMBLUX",
     description:
       "Find upcoming online and in-person hackathons for college students in India. Compare event dates, registration deadlines and participation modes before applying.",
     url: "https://www.nimblux.xyz/hackathons",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Upcoming Hackathons for College Students in India | NIMBLUX",
+    description: "Find upcoming online and in-person hackathons for college students in India. Compare event dates, registration deadlines and participation modes before applying.",
+    images: ["/og-image.png"],
   },
 };
 
@@ -30,8 +41,35 @@ export default async function HackathonsPage() {
     externalHackathons: [],
   };
 
+  const breadcrumbs = generateBreadcrumbSchema([
+    { name: "Home", url: "https://www.nimblux.xyz/" },
+    { name: "Hackathons", url: "https://www.nimblux.xyz/hackathons" },
+  ]);
+  const itemList = generateItemListSchema(
+    "Upcoming Hackathons for College Students in India",
+    "https://www.nimblux.xyz/hackathons",
+    [
+      ...hackathons.map((h: { title: string; slug: string }) => ({
+        name: h.title,
+        url: `https://www.nimblux.xyz/hackathon/${h.slug}`,
+      })),
+      ...externalHackathons.map((h: { title: string; slug: string }) => ({
+        name: h.title,
+        url: `https://www.nimblux.xyz/opportunity/${h.slug}`,
+      })),
+    ].slice(0, 50)
+  );
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbs) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemList) }}
+      />
       {res.status !== "ok" && (
         <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
           <DiscoveryStatusBanner
