@@ -5,6 +5,9 @@ import { prisma } from "./prisma";
 import { getJwtSecret } from "./security";
 
 export const AUTH_COOKIE_NAME = "nimblux_session";
+// Readable (non-httpOnly) hint so the client can skip /api/auth/me for anonymous visitors.
+// It carries no auth value; the real session stays in the httpOnly cookie above.
+export const SESSION_HINT_COOKIE_NAME = "nimblux_has_session";
 
 export interface SessionUser {
   id: string;

@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "./prisma";
-import { AUTH_COOKIE_NAME, getCurrentUser, signJwt } from "./auth";
+import { AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME, getCurrentUser, signJwt } from "./auth";
 import { getJwtSecret, sanitizeRedirectPath } from "./security";
 
 export type SocialProvider = "apple" | "linkedin";
@@ -399,6 +399,13 @@ export async function finalizeSocialSessionResponse(params: {
   const response = NextResponse.redirect(new URL(destination, resolveRequestOrigin(params.req)), 303);
   response.cookies.set(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 7,
+    path: "/",
+  });
+    response.cookies.set(SESSION_HINT_COOKIE_NAME, "1", {
+    httpOnly: false,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     maxAge: 60 * 60 * 24 * 7,
