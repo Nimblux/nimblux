@@ -26,11 +26,21 @@ export const metadata: Metadata = {
     canonical: "https://www.nimblux.xyz/about",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    
     title: "About NIMBLUX — Technology • Innovation • Community",
     description:
       "NIMBLUX is built to connect ambitious students and developers with verified career openings, hackathons, and credentials.",
     url: "https://www.nimblux.xyz/about",
-    images: ["/nimblux-logo.png"],
+    images: ["/og-image.png"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "About NIMBLUX — Technology • Innovation • Community",
+    description: "NIMBLUX is built to connect ambitious students and developers with verified career openings, hackathons, and credentials.",
+    images: ["/og-image.png"],
   },
 };
 
