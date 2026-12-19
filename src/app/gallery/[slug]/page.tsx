@@ -29,10 +29,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description: album.description?.slice(0, 160) || `Event photographs from ${album.title} on NIMBLUX.`,
     alternates: { canonical: canonicalUrl },
     openGraph: {
+      type: "website",
+      locale: "en_IN",
+      siteName: "NIMBLUX",
       title: `${album.title} | NIMBLUX Gallery`,
       description: album.description?.slice(0, 160) || `Event photographs from ${album.title}.`,
       url: canonicalUrl,
-      images: album.coverImage ? [album.coverImage] : ["/nimblux-logo.png"],
+      images: album.coverImage ? [album.coverImage] : ["/og-image.png"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${album.title} | NIMBLUX Gallery`,
+      description: album.description?.slice(0, 160) || `Event photographs from ${album.title}.`,
+      images: ["/og-image.png"],
     },
   };
 }
