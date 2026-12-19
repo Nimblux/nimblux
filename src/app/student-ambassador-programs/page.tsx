@@ -6,17 +6,27 @@ import OpportunityLandingPage from "@/components/common/OpportunityLandingPage";
 export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "Student Ambassador Programs in India (Google, Microsoft, Tech) ",
+  title: "Student Ambassador Programs in India (Google, Microsoft, Tech)",
   description:
     "Discover verified campus ambassador and student leadership programs in India. Represent leading developer communities, organize campus hackathons, and earn mentorship.",
   alternates: {
     canonical: "https://www.nimblux.xyz/student-ambassador-programs",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Student Ambassador Programs in India | NIMBLUX",
     description:
       "Find prestigious campus lead, developer community ambassador, and tech leadership programs for college students.",
     url: "https://www.nimblux.xyz/student-ambassador-programs",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Student Ambassador Programs in India | NIMBLUX",
+    description: "Find prestigious campus lead, developer community ambassador, and tech leadership programs for college students.",
+    images: ["/og-image.png"],
   },
 };
 
