@@ -79,7 +79,7 @@ export function generateOpportunitySchema(opp: any) {
       title: opp.title,
       description: opp.description,
       datePosted: opp.createdAt ? new Date(opp.createdAt).toISOString() : new Date().toISOString(),
-      validThrough: new Date(opp.deadline).toISOString(),
+      // No validThrough: opp.deadline is NIMBLUX's listing cutoff, not a verified employer deadline.
       employmentType: categoryLower === "internships" ? "INTERN" : "FULL_TIME",
       hiringOrganization: {
         "@type": "Organization",
@@ -87,7 +87,8 @@ export function generateOpportunitySchema(opp: any) {
         logo: opp.logo || undefined,
         sameAs: opp.applicationUrl || undefined,
       },
-      directApply: true,
+      // Apply happens on the official site, not on NIMBLUX.
+      directApply: false,
       url: canonicalUrl,
     };
 
@@ -183,7 +184,7 @@ export function generateOpportunitySchema(opp: any) {
         priceCurrency: opp.currency || "INR",
         availability: isExpired ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
         url: opp.applicationUrl || canonicalUrl,
-        validThrough: new Date(opp.deadline).toISOString(),
+        // No validThrough: opp.deadline is NIMBLUX's listing cutoff, not a verified employer deadline.
       };
     }
 
@@ -377,4 +378,24 @@ export function generateGalleryAlbumSchema(album: {
   };
 
   return [breadcrumbs, gallerySchema];
+}
+
+export function generateItemListSchema(
+  name: string,
+  url: string,
+  items: { name: string; url: string }[]
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name,
+    url,
+    numberOfItems: items.length,
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      url: item.url,
+    })),
+  };
 }

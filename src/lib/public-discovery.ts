@@ -1184,7 +1184,7 @@ export async function getResilientSitemapDynamicRoutes(
   baseUrl = "https://www.nimblux.xyz"
 ): Promise<ResilientPublicResult<MetadataRoute.Sitemap>> {
   return loadPublicWithResilience({
-    cacheKey: "public:sitemap:dynamic:v1",
+    cacheKey: "public:sitemap:dynamic:v2",
     route: "/sitemap.xml",
     revalidateSeconds: 21600,
     maxStaleMs: 24 * 60 * 60 * 1000,
@@ -1193,11 +1193,15 @@ export async function getResilientSitemapDynamicRoutes(
     fetcher: async () => {
       const [opps, hacks] = await Promise.all([
         prisma.opportunity.findMany({
-          where: { status: "APPROVED" },
+          // Only live listings: expired ones dilute crawl/index selection.
+          where: { status: "APPROVED", deadline: { gte: new Date() } },
           select: { slug: true, updatedAt: true },
         }),
         prisma.hackathon.findMany({
-          where: { status: { in: ["PUBLISHED", "APPROVED", "COMPLETED"] } },
+          where: {
+            status: { in: ["PUBLISHED", "APPROVED"] },
+            endDate: { gte: new Date() },
+          },
           select: { slug: true, updatedAt: true },
         }),
       ]);
@@ -1217,26 +1221,18 @@ export async function getResilientSitemapDynamicRoutes(
         ...opps.map((opp) => ({
           url: `${baseUrl}/opportunity/${opp.slug}`,
           lastModified: opp.updatedAt.toISOString(),
-          changeFrequency: "weekly" as const,
-          priority: 0.75,
         })),
         ...hacks.map((hack) => ({
           url: `${baseUrl}/hackathon/${hack.slug}`,
           lastModified: hack.updatedAt.toISOString(),
-          changeFrequency: "daily" as const,
-          priority: 0.85,
         })),
         ...posts.map((post) => ({
           url: `${baseUrl}/blog/${post.slug}`,
           lastModified: post.updatedAt.toISOString(),
-          changeFrequency: "weekly" as const,
-          priority: 0.8,
         })),
         ...albums.map((album) => ({
           url: `${baseUrl}/gallery/${album.slug}`,
           lastModified: album.updatedAt.toISOString(),
-          changeFrequency: "weekly" as const,
-          priority: 0.75,
         })),
       ];
 
