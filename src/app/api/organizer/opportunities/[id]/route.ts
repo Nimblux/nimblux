@@ -1,3 +1,4 @@
+import { revalidateOpportunityCaches } from "@/lib/revalidate-public";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
@@ -144,6 +145,7 @@ export async function PATCH(
       },
     });
 
+    revalidateOpportunityCaches(updated.category);
     return NextResponse.json({
       success: true,
       opportunity: updated,
