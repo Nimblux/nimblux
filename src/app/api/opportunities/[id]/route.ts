@@ -1,3 +1,4 @@
+import { revalidateOpportunityCaches } from "@/lib/revalidate-public";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { registrationFeeInput } from "@/lib/opportunity-fees";
@@ -174,6 +175,7 @@ export async function PATCH(
       },
     });
 
+    revalidateOpportunityCaches(updated.category);
     return NextResponse.json({ success: true, opportunity: updated });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -202,6 +204,7 @@ export async function DELETE(
 
     await prisma.opportunity.delete({ where: { id } });
 
+    revalidateOpportunityCaches(existing.category);
     return NextResponse.json({ success: true, message: "Opportunity deleted" });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
