@@ -85,9 +85,19 @@ export async function generateMetadata({
       ? { index: false, follow: true }
       : { index: true, follow: true },
     openGraph: {
-      title: `${categoryMeta.name} for Students `,
+      type: "website",
+      locale: "en_IN",
+      siteName: "NIMBLUX",
+      images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
+      title: `${categoryMeta.name} for Students`,
       description: categoryMeta.description,
       url: canonicalUrl,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${categoryMeta.name} for Students`,
+      description: categoryMeta.description,
+      images: ["/og-image.png"],
     },
   };
 }
