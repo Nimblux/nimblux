@@ -13,10 +13,20 @@ export const metadata: Metadata = {
     canonical: "https://www.nimblux.xyz/online-hackathons",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Online Hackathons for Students | NIMBLUX",
     description:
       "Compete in virtual student hackathons with verified prize pools and direct mentor access.",
     url: "https://www.nimblux.xyz/online-hackathons",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Online Hackathons for Students | NIMBLUX",
+    description: "Compete in virtual student hackathons with verified prize pools and direct mentor access.",
+    images: ["/og-image.png"],
   },
 };
 
