@@ -122,7 +122,7 @@ export default function OrganizerNavbar() {
   const handleLogout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      setUser(null);
+      window.dispatchEvent(new Event("nimblux:auth-changed"));
       router.push("/");
       router.refresh();
     } catch {}
