@@ -20,22 +20,32 @@ import {
 } from "@/lib/opportunity-filters";
 import { getOpportunitiesDirectoryData } from "@/lib/public-discovery";
 import { Compass, Inbox, ChevronLeft, ChevronRight } from "lucide-react";
-import { generateBreadcrumbSchema } from "@/lib/structured-data";
+import { generateBreadcrumbSchema, generateItemListSchema } from "@/lib/structured-data";
 
 export const revalidate = 900;
 
 const directoryMetadata: Metadata = {
-  title: "Explore Student Opportunities — Internships, Hackathons & Scholarships",
+  title: "Student Opportunities — Internships & Hackathons",
   description:
     "Browse verified student internships, coding competitions, hackathons, scholarships, and technical campus opportunities in India and remote.",
   alternates: {
     canonical: "https://www.nimblux.xyz/opportunities",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Explore Opportunities on NIMBLUX",
     description:
       "Verified internships, hackathons, jobs, and student programs with direct application links.",
     url: "https://www.nimblux.xyz/opportunities",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Explore Opportunities on NIMBLUX",
+    description: "Verified internships, hackathons, jobs, and student programs with direct application links.",
+    images: ["/og-image.png"],
   },
 };
 
@@ -133,9 +143,17 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
   );
 
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
+    { name: "Home", url: "https://www.nimblux.xyz/" },
     { name: "Opportunities", url: "https://www.nimblux.xyz/opportunities" },
   ]);
+  const itemList = generateItemListSchema(
+    "Verified Student Opportunities",
+    "https://www.nimblux.xyz/opportunities",
+    opportunities.map((opp: { title: string; slug: string }) => ({
+      name: opp.title,
+      url: `https://www.nimblux.xyz/opportunity/${opp.slug}`,
+    }))
+  );
 
   const buildPageHref = (targetPage: number) => {
     const params = new URLSearchParams();
@@ -165,6 +183,10 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbs) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemList) }}
       />
 
       {/* Header */}
