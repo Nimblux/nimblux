@@ -181,17 +181,18 @@ export default function OrganizerNavbar() {
     <header
       className={`sticky top-0 z-40 w-full transition-all duration-200 ${
         scrolled
-          ? "bg-[#090B0B]/95 backdrop-blur-md border-b border-white/[0.08] shadow-card"
-          : "bg-[#090B0B]/90 backdrop-blur-sm border-b border-white/[0.06]"
+          ? "bg-white border-b border-white/[0.08] shadow-card"
+          : "bg-white border-b border-white/[0.06]"
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-4">
         {/* Left: NIMBLUX Organizer Brand */}
         <div className="flex items-center space-x-3 flex-shrink-0">
           <NimbluxLogo size="md" href="/organizer" showTagline={false} />
-          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-[6px] text-[10.5px] font-mono font-bold uppercase tracking-wider text-[#D8B77A] bg-[#D8B77A]/15 border border-[#D8B77A]/30">
-            <span>Organizer</span>
-          </span>
+          <div className="hidden sm:grid grid-cols-2 rounded-lg border border-neutral-200 bg-neutral-50 p-1" role="group" aria-label="Switch between student and organizer">
+            <Link href="/opportunities" className="rounded-md px-2.5 py-1 text-center text-[12px] font-medium text-neutral-600 hover:text-black">Student</Link>
+            <span aria-current="page" className="rounded-md bg-black px-2.5 py-1 text-center text-[12px] font-semibold text-white">Organizer</span>
+          </div>
         </div>
 
         {/* Center: Organizer Navigation Links */}

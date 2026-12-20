@@ -38,7 +38,6 @@ import {
 } from "lucide-react";
 import NimbluxLogo from "@/components/common/NimbluxLogo";
 import UserAvatar from "@/components/common/UserAvatar";
-import ThemeSwitcher from "@/components/theme/ThemeSwitcher";
 import CommandSearchDialog from "@/components/search/CommandSearchDialog";
 import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 
@@ -229,8 +228,8 @@ export default function TalentNavbar() {
       <header
         className={`sticky top-0 z-40 w-full transition-all duration-200 ${
           scrolled
-            ? "bg-[#090B0B]/95 backdrop-blur-md border-b border-white/[0.08] shadow-soft"
-            : "bg-[#090B0B]/85 backdrop-blur-sm border-b border-white/[0.06]"
+            ? "bg-[#090B0B]/95  border-b border-white/[0.08] shadow-soft"
+            : "bg-[#090B0B]/85  border-b border-white/[0.06]"
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-3">
@@ -386,8 +385,7 @@ export default function TalentNavbar() {
             </button>
 
             {/* Theme Switcher */}
-            <ThemeSwitcher compact />
-
+            
             {/* Saved Opportunities Quick Link */}
             <Link
               href={user ? "/dashboard/saved" : "/saved"}
@@ -741,7 +739,7 @@ export default function TalentNavbar() {
 
       {/* Mobile Bottom Navigation */}
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#090B0B]/95 backdrop-blur-md border-t border-white/[0.08] px-2 py-1.5 flex items-center justify-around"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#090B0B]/95  border-t border-white/[0.08] px-2 py-1.5 flex items-center justify-around"
         aria-label="Mobile quick navigation"
       >
         {[
