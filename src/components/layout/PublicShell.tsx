@@ -1127,7 +1127,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
 
       {/* Mobile Bottom Quick Navigation */}
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#090B0B]/95 backdrop-blur-md border-t border-white/[0.08] px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around print:hidden"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#090B0B]/95 backdrop-blur-md border-t border-[#D8B77A]/20 px-2 pt-1.5 shadow-[0_-10px_30px_rgba(0,0,0,0.4)] pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around print:hidden"
         aria-label="Mobile quick navigation"
       >
         {[
@@ -1151,7 +1151,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
               aria-current={active ? "page" : undefined}
               className={`flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full text-[11px] font-semibold transition-colors min-w-[60px] min-h-[48px] ${
                 active
-                  ? "text-[#090B0B] bg-[#D8B77A]"
+                  ? "text-[#090B0B] bg-[#D8B77A] shadow-[0_6px_18px_-6px_rgba(216,183,122,0.8)]"
                   : "text-[#C9CAC4] hover:text-[#F5F1E8]"
               }`}
             >
