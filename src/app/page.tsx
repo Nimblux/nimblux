@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import {
   ArrowRight,
   Calendar,
@@ -28,6 +27,7 @@ import RecommendedOpportunitiesStrip from "@/components/home/RecommendedOpportun
 import HomeFaqSection from "@/components/home/HomeFaqSection";
 import { CATEGORIES } from "@/lib/constants";
 import { formatDate } from "@/lib/utils";
+import { deriveFinancialDisplay } from "@/lib/compensation";
 import { isSafeUrl } from "@/lib/url-safety";
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/structured-data";
 
@@ -144,6 +144,21 @@ export default async function HomePage() {
 
   const totalHackathonsAndEventsCount = hackathonsCount + eventsCount;
 
+  // Hero live cards: reuse already-fetched (cached) home data — no extra query.
+  // Closing-soon first so the deadline is the hook, then trending/recent.
+  const heroSeen = new Set<string>();
+  const heroOpportunities = [
+    ...closingSoonOpportunities,
+    ...trendingOpportunities,
+    ...recentOpportunities,
+  ]
+    .filter((opp) => {
+      if (!opp?.slug || heroSeen.has(opp.slug)) return false;
+      heroSeen.add(opp.slug);
+      return true;
+    })
+    .slice(0, 3);
+
   const websiteSchema = generateWebsiteSchema();
   const orgSchema = generateOrganizationSchema();
 
@@ -257,35 +272,95 @@ export default async function HomePage() {
             )}
           </div>
 
-          {/* Right Column Visual */}
+          {/* Right Column: live opportunity cards (no stock image) */}
           <div className="lg:col-span-5 relative">
-            <div className="relative rounded-[20px] overflow-hidden border border-white/[0.08] bg-[#111615] shadow-2xl">
-              <div className="absolute inset-0 bg-gradient-to-t from-[#090B0B] via-transparent to-transparent opacity-50 z-10 pointer-events-none" />
-              <Image
-                src="/hero-workspace.jpg"
-                alt="NIMBLUX Student Opportunity and Career Ecosystem"
-                width={720}
-                height={540}
-                priority
-                className="w-full h-[220px] sm:h-[360px] lg:h-[460px] object-cover object-center"
-              />
-              <div className="absolute bottom-3.5 left-3.5 right-3.5 z-20 p-3 rounded-[14px] bg-[#111615]/95 backdrop-blur-md border border-white/[0.08] flex items-center justify-between gap-2">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 rounded-[8px] bg-[#8FA58E]/15 border border-[#8FA58E]/30 flex items-center justify-center text-[#8FA58E]">
-                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-[#F5F1E8]">
-                      Verified Source Registry
-                    </div>
-                    <div className="text-[11px] text-[#A9AAA5]">
-                      Official links • Auditable credentials
-                    </div>
-                  </div>
+            <div className="rounded-[20px] border border-white/[0.08] bg-[#111615]/95 shadow-2xl p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3 pb-3">
+                <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#F5F1E8]">
+                  <span className="w-2 h-2 rounded-full bg-[#8FA58E] animate-pulse" aria-hidden="true" />
+                  Live now — fee &amp; deadline clear
                 </div>
-                <span className="text-[11px] font-mono font-medium text-[#D8B77A]">
-                  Free to browse
-                </span>
+                <Link
+                  href="/opportunities?sort=deadline&deadline=open"
+                  className="text-[12px] font-semibold text-[#D8B77A] hover:text-[#E7D5B2] whitespace-nowrap"
+                >
+                  View all →
+                </Link>
+              </div>
+
+              {heroOpportunities.length > 0 ? (
+                <ul className="space-y-3">
+                  {heroOpportunities.map((opp) => {
+                    const financial = deriveFinancialDisplay(opp as any);
+                    const deadlineDate = opp.deadline ? new Date(opp.deadline as any) : null;
+                    const daysLeft =
+                      deadlineDate && !isNaN(deadlineDate.getTime())
+                        ? Math.ceil((deadlineDate.getTime() - now.getTime()) / 86400000)
+                        : null;
+                    const reward =
+                      financial.prizeLabel ||
+                      (financial.compensationLabel !== "Compensation not disclosed"
+                        ? financial.compensationLabel
+                        : null);
+                    return (
+                      <li key={opp.id}>
+                        <Link
+                          href={`/opportunity/${opp.slug}`}
+                          className="block rounded-[14px] border border-white/[0.08] bg-[#151A18] p-4 transition-colors hover:border-[#D8B77A]/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider">
+                            <span className="text-[#D8B77A] truncate">
+                              {(opp.opportunityType || opp.category || "Opportunity").replace(/_/g, " ")}
+                            </span>
+                            {daysLeft !== null && daysLeft >= 0 && (
+                              <span className={daysLeft <= 7 ? "text-rose-300 font-semibold" : "text-[#A9AAA5]"}>
+                                {daysLeft === 0 ? "Closes today" : daysLeft === 1 ? "1 day left" : `${daysLeft} days left`}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1.5 text-[15px] sm:text-base font-semibold leading-snug text-[#F5F1E8] line-clamp-2">
+                            {opp.title}
+                          </div>
+                          <div className="mt-0.5 text-[13px] text-[#A9AAA5] truncate">{opp.organization}</div>
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px]">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.05] border border-white/[0.08] px-2 py-1 text-[#F5F1E8]">
+                              <Calendar className="w-3.5 h-3.5 text-[#D8B77A]" aria-hidden="true" />
+                              Deadline: {formatDate(opp.deadline as any)}
+                            </span>
+                            <span
+                              className={`inline-flex items-center rounded-md border px-2 py-1 font-medium ${
+                                financial.feeType === "FREE"
+                                  ? "bg-[#8FA58E]/15 border-[#8FA58E]/35 text-[#B9CCB8]"
+                                  : "bg-[#D8B77A]/10 border-[#D8B77A]/35 text-[#E7D5B2]"
+                              }`}
+                            >
+                              {financial.feeLabel}
+                            </span>
+                            {reward && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.05] border border-white/[0.08] px-2 py-1 text-[#F5F1E8]">
+                                <Trophy className="w-3.5 h-3.5 text-[#D8B77A]" aria-hidden="true" />
+                                {reward}
+                              </span>
+                            )}
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="rounded-[14px] border border-white/[0.08] bg-[#151A18] p-5 text-sm text-[#A9AAA5]">
+                  Fresh verified listings are being checked. Browse all open opportunities with fees
+                  and deadlines shown upfront.
+                </div>
+              )}
+
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                <div className="flex items-center gap-2 text-[12.5px] text-[#A9AAA5]">
+                  <ShieldCheck className="w-4 h-4 text-[#8FA58E]" aria-hidden="true" />
+                  Verified sources • Official apply links
+                </div>
+                <span className="text-[12px] font-mono font-medium text-[#D8B77A]">Free to browse</span>
               </div>
             </div>
           </div>
@@ -301,7 +376,7 @@ export default async function HomePage() {
               {totalApprovedCount.toLocaleString()}
             </div>
             <div className="text-xs text-[#A9AAA5] uppercase tracking-wider font-medium">
-              Verified Opportunities
+              Live Verified Opportunities
             </div>
           </div>
 
