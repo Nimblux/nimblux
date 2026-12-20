@@ -7,6 +7,7 @@ import {
   getClientIp,
   checkVerificationBruteForce,
 } from "@/lib/otp";
+import { applyReferralCookieForSignup } from "@/lib/referrals";
 
 export async function POST(req: NextRequest) {
   try {
@@ -134,6 +135,7 @@ export async function POST(req: NextRequest) {
     let user = await prisma.user.findUnique({
       where: { email: normalized },
     });
+    const wasAlreadyActive = user?.status === "ACTIVE";
 
     if (!user) {
       // In case user record was not pre-created
@@ -219,6 +221,17 @@ export async function POST(req: NextRequest) {
       maxAge: 60 * 60 * 24 * 7,
       path: "/",
     });
+
+    // First activation = signup completion: count the referral (stored
+    // code from registration, or the ?ref= cookie) and award the referrer.
+    if (!wasAlreadyActive) {
+      await applyReferralCookieForSignup({
+        req,
+        userId: user.id,
+        storedCode: user.referredByCode,
+        response,
+      });
+    }
 
     return response;
   } catch (error: any) {
