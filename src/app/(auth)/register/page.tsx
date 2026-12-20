@@ -8,6 +8,7 @@ import NimbluxLogo from "@/components/common/NimbluxLogo";
 import SocialAuthButtons, { formatAuthErrorMessage } from "@/components/auth/SocialAuthButtons";
 import SocialAccountLinkCard from "@/components/auth/SocialAccountLinkCard";
 import OtpVerificationCard from "@/components/auth/OtpVerificationCard";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 
 function RegisterForm() {
   const router = useRouter();
@@ -41,6 +42,14 @@ function RegisterForm() {
   React.useEffect(() => {
     if (urlError) setError(formatAuthErrorMessage(urlError));
   }, [urlError]);
+
+  const { user: sessionUser, sessionLoaded } = useClientSession();
+  React.useEffect(() => {
+    // Already signed in: no point showing the auth form again.
+    if (sessionLoaded && sessionUser && step === "FORM" && !linkPendingParam) {
+      router.replace(redirect);
+    }
+  }, [sessionLoaded, sessionUser, step, linkPendingParam, redirect, router]);
 
   React.useEffect(() => {
     if (!linkPendingParam) return;
@@ -187,7 +196,7 @@ function RegisterForm() {
                   Create an Account
                 </h2>
                 <p className="text-xs text-[#A9AAA5] mt-1">
-                  Takes less than 60 seconds. Start with Google, Apple, LinkedIn, or email.
+                  Takes less than 60 seconds. Start with Google, LinkedIn, or email.
                 </p>
               </div>
 
@@ -207,7 +216,7 @@ function RegisterForm() {
                 </div>
               )}
 
-              {/* Social Sign-In (Google, Apple, LinkedIn) */}
+              {/* Social Sign-In (Google, LinkedIn) */}
               <div className="mb-5 space-y-4">
                 <SocialAuthButtons originPath="/register" redirectUrl={redirect} onError={(msg) => setError(msg)} />
 
