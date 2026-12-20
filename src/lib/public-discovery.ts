@@ -386,7 +386,7 @@ function normalizeOpportunityTruth<T extends Record<string, any>>(opp: T): T {
  */
 export async function getHomePublicData() {
   return loadPublicWithResilience({
-    cacheKey: "public:home:v2",
+    cacheKey: "public:home:v3",
     route: "/",
     revalidateSeconds: 1800,
     tags: ["public-home", "opportunities"],
@@ -508,9 +508,9 @@ export async function getHomePublicData() {
           where: { status: "APPROVED", deadline: { gte: now } },
           _count: { id: true },
         }),
-        prisma.opportunity.count({ where: { status: "APPROVED" } }),
+        prisma.opportunity.count({ where: { status: "APPROVED", deadline: { gte: now } } }),
         prisma.opportunity.findMany({
-          where: { status: "APPROVED" },
+          where: { status: "APPROVED", deadline: { gte: now } },
           select: { organization: true },
           distinct: ["organization"],
         }),
@@ -518,9 +518,9 @@ export async function getHomePublicData() {
 
       const [hackathonsCount, eventsCount, issuedCertsCount] = await Promise.all([
         prisma.hackathon.count({
-          where: { status: { in: ["PUBLISHED", "APPROVED", "COMPLETED"] } },
+          where: { status: { in: ["PUBLISHED", "APPROVED"] }, endDate: { gte: now } },
         }),
-        prisma.event.count(),
+        prisma.event.count({ where: { eventDate: { gte: now } } }),
         prisma.issuedCertificate.count({ where: { verificationStatus: "VALID" } }),
       ]);
 
@@ -798,7 +798,7 @@ export async function getDailyRadarData(dateParam?: string) {
 
 export async function getHackathonsPublicData() {
   return loadPublicWithResilience({
-    cacheKey: "public:hackathons:v3",
+    cacheKey: "public:hackathons:v4",
     route: "/hackathons",
     revalidateSeconds: 1800,
     tags: ["hackathons", "opportunities"],
@@ -1184,7 +1184,7 @@ export async function getResilientSitemapDynamicRoutes(
   baseUrl = "https://www.nimblux.xyz"
 ): Promise<ResilientPublicResult<MetadataRoute.Sitemap>> {
   return loadPublicWithResilience({
-    cacheKey: "public:sitemap:dynamic:v2",
+    cacheKey: "public:sitemap:dynamic:v3",
     route: "/sitemap.xml",
     revalidateSeconds: 21600,
     maxStaleMs: 24 * 60 * 60 * 1000,
@@ -1219,19 +1219,19 @@ export async function getResilientSitemapDynamicRoutes(
 
       const entries: MetadataRoute.Sitemap = [
         ...opps.map((opp) => ({
-          url: `${baseUrl}/opportunity/${opp.slug}`,
+          url: `${baseUrl}/opportunity/${encodeURIComponent(opp.slug)}`,
           lastModified: opp.updatedAt.toISOString(),
         })),
         ...hacks.map((hack) => ({
-          url: `${baseUrl}/hackathon/${hack.slug}`,
+          url: `${baseUrl}/hackathon/${encodeURIComponent(hack.slug)}`,
           lastModified: hack.updatedAt.toISOString(),
         })),
         ...posts.map((post) => ({
-          url: `${baseUrl}/blog/${post.slug}`,
+          url: `${baseUrl}/blog/${encodeURIComponent(post.slug)}`,
           lastModified: post.updatedAt.toISOString(),
         })),
         ...albums.map((album) => ({
-          url: `${baseUrl}/gallery/${album.slug}`,
+          url: `${baseUrl}/gallery/${encodeURIComponent(album.slug)}`,
           lastModified: album.updatedAt.toISOString(),
         })),
       ];
