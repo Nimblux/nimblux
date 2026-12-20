@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SubmitOpportunityPage from "./SubmitOpportunityClient";
+import OrganizerFlowChooser from "@/components/organizer/OrganizerFlowChooser";
 
 export const metadata: Metadata = {
   title: "Submit an Opportunity — Organizer Studio",
@@ -9,5 +10,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <SubmitOpportunityPage />;
+  return (
+    <>
+      <OrganizerFlowChooser active="listing" />
+      <SubmitOpportunityPage />
+    </>
+  );
 }
