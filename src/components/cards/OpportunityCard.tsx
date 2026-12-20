@@ -256,12 +256,15 @@ export default function OpportunityCard({
 
   return (
     <article
-      className={`group relative rounded-[15px] bg-[#111615] border transition-all duration-200 flex flex-col justify-between overflow-hidden ${
+      className={`nimblux-card group relative rounded-[16px] bg-[#111615] border flex flex-col justify-between overflow-hidden ${
         opportunity.featured
           ? "border-white/[0.12] hover:border-[#D8B77A]/40 shadow-card hover:shadow-card-hover"
-          : "border-white/[0.08] hover:border-white/[0.15] hover:bg-[#151A18] shadow-soft"
+          : "border-white/[0.08] hover:border-[#D8B77A]/40 hover:bg-[#151A18] shadow-soft"
       } ${isExpired ? "opacity-80" : ""}`}
     >
+      {!isExpired && daysLeft !== null && daysLeft <= 7 && !timeline.isRolling && (
+        <div className="h-1 bg-gradient-to-r from-rose-400 via-[#D8B77A] to-transparent" aria-hidden="true" />
+      )}
       {/* Featured Badge */}
       {opportunity.featured && !isExpired && (
         <div className="absolute top-0 right-0 z-10">
@@ -328,7 +331,7 @@ export default function OpportunityCard({
             <button
               type="button"
               onClick={handleShare}
-              className="p-1.5 rounded-[8px] bg-[#0E1110] text-[#7E807B] border border-white/[0.06] hover:text-[#F5F1E8] hover:border-white/[0.14] transition-colors"
+              className="nimblux-focus flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#0E1110] text-[#7E807B] border border-white/[0.06] hover:text-[#F5F1E8] hover:border-white/[0.14] transition-colors"
               title="Share opportunity"
               aria-label="Share opportunity"
             >
