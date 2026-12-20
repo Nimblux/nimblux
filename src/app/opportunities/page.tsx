@@ -293,9 +293,14 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
         <div className="lg:col-span-3">
           <h2 className="sr-only">Matching opportunities</h2>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 pb-3 border-b border-white/[0.08] text-xs text-[#A9AAA5] font-mono gap-3">
-            <div>
-              Showing <span className="font-bold text-[#F5F1E8]">{opportunities.length}</span> of{" "}
-              <span className="font-bold text-[#F5F1E8]">{totalCount}</span> verified opportunities
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-[#D8B77A]/30 bg-[#D8B77A]/10 px-3 py-1 font-semibold text-[#E7D5B2]">
+                {totalCount} open {totalCount === 1 ? "opportunity" : "opportunities"}
+              </span>
+              <span>Showing {opportunities.length} on this page</span>
+              {(q || category || mode || comp || fee || skills || location || experience || education || verified) && (
+                <Link href="/opportunities?deadline=open" className="nimblux-focus rounded-full border border-white/15 px-3 py-1 font-semibold text-[#F5F1E8] hover:border-[#D8B77A]/60">Clear all filters</Link>
+              )}
             </div>
 
             <div className="flex items-center space-x-2">
@@ -343,30 +348,29 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
                 <Inbox className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-[#F5F1E8]">
-                Kuch nahi mila — no matching opportunities
+                No matching opportunities
               </h3>
               <p className="text-sm text-[#A9AAA5] max-w-md mx-auto leading-relaxed">
-                Filters thode kam karke try karo, ya neeche se ek category chuno. Fee aur
-                deadline har card par pehle se clear dikhega.
+                Try removing a filter, or pick a category below. The fee and deadline stay clear on every card.
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-2">
                 <Link
                   href="/opportunities"
                   className="inline-flex px-4 py-2.5 rounded-full bg-[#D8B77A] text-[#090B0B] text-sm font-semibold hover:bg-[#E7D5B2]"
                 >
-                  Sab opportunities dekho
+                  See all opportunities
                 </Link>
                 <Link
                   href="/opportunities?fee=free&deadline=open&sort=deadline"
                   className="inline-flex px-4 py-2.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-sm font-semibold"
                 >
-                  Free wale dekho
+                  Free to apply
                 </Link>
                 <Link
                   href="/opportunities?deadline=7d&sort=deadline"
                   className="inline-flex px-4 py-2.5 rounded-full border border-white/10 bg-[#0E1110] text-[#F5F1E8] text-sm font-semibold"
                 >
-                  7 din me closing
+                  Closing in 7 days
                 </Link>
               </div>
             </div>
