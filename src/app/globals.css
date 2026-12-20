@@ -304,3 +304,11 @@ html.light option {
 html.light option {
   background-color: #ffffff;
 }
+
+/* NIMBLUX whole-site UI v2 — own dark/gold identity, CSS only (no extra JS/CPU) */
+.nimblux-card{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+@media (hover:hover){.nimblux-card:hover{transform:translateY(-3px);box-shadow:0 18px 40px -18px rgba(216,183,122,.28)}}
+.nimblux-eyebrow{letter-spacing:.14em;text-transform:uppercase}
+.nimblux-gold-line{background:linear-gradient(90deg,transparent,#D8B77A,transparent);height:1px}
+.nimblux-focus:focus-visible{outline:2px solid #D8B77A;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.nimblux-card{transition:none}.nimblux-card:hover{transform:none}}

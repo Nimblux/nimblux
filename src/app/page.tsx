@@ -184,16 +184,16 @@ export default async function HomePage() {
           <div className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-[6px] bg-white/[0.04] border border-white/[0.08] text-[#A9AAA5] text-[11px] font-mono tracking-wider uppercase">
               <span className="w-1.5 h-1.5 rounded-full bg-[#D8B77A]" aria-hidden="true" />
-              <span>VERIFIED STUDENT OPPORTUNITIES • INDIA &amp; REMOTE</span>
+              <span>Built for Tier-2 &amp; Tier-3 students • India &amp; Remote</span>
             </div>
 
             <h1 className="text-[32px] sm:text-[46px] lg:text-[52px] font-bold text-[#F5F1E8] tracking-[-0.035em] leading-[1.08]">
-              Verified Internships, Hackathons{" "}
-              <span className="text-[#D8B77A]">&amp; Scholarships.</span>
+              Find your first opportunity,
+              <span className="block text-[#D8B77A]">without the confusion.</span>
             </h1>
 
             <p className="text-[14px] sm:text-[16px] text-[#A9AAA5] leading-relaxed max-w-xl font-normal">
-              Discover open student roles, beginner hackathons, and fellowships with source-checked pay, transparent registration fees, and direct official links.
+              Internships, hackathons and scholarships for students who are just starting out. Fee, eligibility and deadline are clear on every listing — before you click apply.
             </p>
 
             {/* Primary Action */}
@@ -205,7 +205,14 @@ export default async function HomePage() {
                 <span>Explore Opportunities</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
+              <Link href="/opportunities?fee=free&deadline=open&sort=deadline" className="nimblux-focus inline-flex min-h-[44px] items-center rounded-[9px] border border-[#8FA58E]/40 bg-[#8FA58E]/10 px-5 py-2.5 text-[14px] font-semibold text-[#B9CCB8] hover:border-[#8FA58E]">Free to apply</Link>
+              <Link href="/opportunities?deadline=7d&sort=deadline" className="nimblux-focus inline-flex min-h-[44px] items-center rounded-[9px] border border-white/10 bg-white/[0.03] px-5 py-2.5 text-[14px] font-semibold text-[#F5F1E8] hover:border-[#D8B77A]/50">Closing this week</Link>
             </div>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-[12.5px] text-[#A9AAA5]" aria-label="Why NIMBLUX">
+              <li className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-[#8FA58E]" aria-hidden="true" /> Source-checked listings</li>
+              <li className="inline-flex items-center gap-1.5"><FileCheck2 className="h-4 w-4 text-[#D8B77A]" aria-hidden="true" /> Fee shown upfront</li>
+              <li className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4 text-[#D8B77A]" aria-hidden="true" /> Deadline on every card</li>
+            </ul>
 
             {/* Global Search Bar + Direct Discovery Links */}
             <div className="pt-1 w-full max-w-[680px] space-y-3">
@@ -274,7 +281,7 @@ export default async function HomePage() {
 
           {/* Right Column: live opportunity cards (no stock image) */}
           <div className="lg:col-span-5 relative">
-            <div className="rounded-[20px] border border-white/[0.08] bg-[#111615]/95 shadow-2xl p-4 sm:p-5">
+            <div className="rounded-[22px] border border-[#D8B77A]/25 bg-gradient-to-b from-[#151A18] to-[#0E1110] shadow-[0_30px_80px_-30px_rgba(216,183,122,0.35)] p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3 pb-3">
                 <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#F5F1E8]">
                   <span className="w-2 h-2 rounded-full bg-[#8FA58E] animate-pulse" aria-hidden="true" />
@@ -306,7 +313,7 @@ export default async function HomePage() {
                       <li key={opp.id}>
                         <Link
                           href={`/opportunity/${opp.slug}`}
-                          className="block rounded-[14px] border border-white/[0.08] bg-[#151A18] p-4 transition-colors hover:border-[#D8B77A]/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
+                          className="nimblux-card block rounded-[14px] border border-white/[0.08] border-l-4 border-l-[#D8B77A] bg-[#151A18] p-4 hover:border-[#D8B77A]/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
                         >
                           <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider">
                             <span className="text-[#D8B77A] truncate">
@@ -365,6 +372,24 @@ export default async function HomePage() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* How NIMBLUX works — beginner-first, three clear steps */}
+      <section aria-label="How NIMBLUX works" className="relative z-10 mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
+        <div className="nimblux-gold-line mb-8" aria-hidden="true" />
+        <ol className="grid gap-4 sm:grid-cols-3">
+          {[
+            ["1", "Check the fee first", "Free or paid — the registration fee is on the card, not hidden on the last page."],
+            ["2", "Check if you are eligible", "Year, degree and team size are written in simple words, made for first-time applicants."],
+            ["3", "Apply on the official link", "We send you to the organiser's own application. No middleman, no surprise charges."],
+          ].map(([step, title, body]) => (
+            <li key={step} className="rounded-[16px] border border-white/[0.08] bg-[#111615] p-5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#D8B77A] text-sm font-bold text-[#090B0B]">{step}</span>
+              <h2 className="mt-3 text-[15px] font-semibold text-[#F5F1E8]">{title}</h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#A9AAA5]">{body}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       {/* 2. VERIFIED PLATFORM STATISTICS (REAL DB COUNTS) */}
