@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { sendOtpEmail } from "@/lib/email";
+import { normalizeReferralCode } from "@/lib/referral-code";
 import {
   normalizeEmail,
   generateSecureOtp,
@@ -12,7 +13,8 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
-    const { name, email, password, college, degree, graduationYear } = await req.json();
+    const { name, email, password, college, degree, graduationYear, referralCode } = await req.json();
+    const referredByCode = normalizeReferralCode(referralCode);
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -82,6 +84,7 @@ export async function POST(req: NextRequest) {
           college: college?.trim() || null,
           degree: degree?.trim() || null,
           graduationYear: graduationYear?.trim() || null,
+          ...(referredByCode ? { referredByCode } : {}),
         },
       });
     } else if (!existingUser) {
@@ -96,6 +99,7 @@ export async function POST(req: NextRequest) {
           graduationYear: graduationYear?.trim() || null,
           status: "PENDING_VERIFICATION",
           emailVerified: false,
+          referredByCode,
         },
       });
     }
