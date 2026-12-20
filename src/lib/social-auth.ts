@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "./prisma";
 import { AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME, getCurrentUser, signJwt } from "./auth";
 import { getJwtSecret, sanitizeRedirectPath } from "./security";
+import { applyReferralCookieForSignup, clearReferralCookie } from "./referrals";
 
 export type SocialProvider = "apple" | "linkedin";
 
@@ -413,6 +414,7 @@ export async function finalizeSocialSessionResponse(params: {
   });
   response.cookies.delete(OAUTH_NONCE_COOKIE);
   response.cookies.delete(PENDING_LINK_COOKIE);
+  clearReferralCookie(response);
   return response;
 }
 
@@ -623,6 +625,9 @@ export async function resolveSocialIdentityResponse(params: {
 
       return user;
     });
+
+    // Brand-new account via social signup: count the ?ref= cookie.
+    await applyReferralCookieForSignup({ req, userId: createdUser.id });
 
     return finalizeSocialSessionResponse({
       req,

@@ -189,7 +189,7 @@ export default function HackathonCard({ hackathon, compact = false }: HackathonC
               <Calendar className="w-3.5 h-3.5 text-forest-400" />
               <span>{formatDate(hackathon.startDate)} — {formatDate(hackathon.endDate)}</span>
             </div>
-            {hackathon.registrationCount !== undefined && (
+            {(hackathon.registrationCount ?? 0) > 0 && (
               <div className="flex items-center space-x-1 text-ivory-500">
                 <Users className="w-3.5 h-3.5" />
                 <span>{hackathon.registrationCount} registered</span>

@@ -8,6 +8,8 @@ import NimbluxLogo from "@/components/common/NimbluxLogo";
 import SocialAuthButtons, { formatAuthErrorMessage } from "@/components/auth/SocialAuthButtons";
 import SocialAccountLinkCard from "@/components/auth/SocialAccountLinkCard";
 import OtpVerificationCard from "@/components/auth/OtpVerificationCard";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
+import { captureReferralCodeFromUrl, normalizeReferralCode, readReferralCookieClient } from "@/lib/referral-code";
 
 function RegisterForm() {
   const router = useRouter();
@@ -19,6 +21,14 @@ function RegisterForm() {
       : "/dashboard";
   const urlError = searchParams.get("error");
   const linkPendingParam = searchParams.get("link_pending");
+  const [referralCode, setReferralCode] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    // ?ref=CODE on the invite link (or an earlier landing page cookie).
+    const captured = captureReferralCodeFromUrl();
+    setReferralCode(captured || normalizeReferralCode(searchParams.get("ref")) || readReferralCookieClient());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [step, setStep] = useState<"FORM" | "OTP" | "LINK">("FORM");
   const [pendingLinkInfo, setPendingLinkInfo] = useState<{
@@ -41,6 +51,14 @@ function RegisterForm() {
   React.useEffect(() => {
     if (urlError) setError(formatAuthErrorMessage(urlError));
   }, [urlError]);
+
+  const { user: sessionUser, sessionLoaded } = useClientSession();
+  React.useEffect(() => {
+    // Already signed in: no point showing the auth form again.
+    if (sessionLoaded && sessionUser && step === "FORM" && !linkPendingParam) {
+      router.replace(redirect);
+    }
+  }, [sessionLoaded, sessionUser, step, linkPendingParam, redirect, router]);
 
   React.useEffect(() => {
     if (!linkPendingParam) return;
@@ -91,7 +109,7 @@ function RegisterForm() {
       const res = await fetch("/api/auth/verify-email/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, referralCode }),
       });
 
       const data = await res.json();
@@ -187,9 +205,15 @@ function RegisterForm() {
                   Create an Account
                 </h2>
                 <p className="text-xs text-[#A9AAA5] mt-1">
-                  Takes less than 60 seconds. Start with Google, Apple, LinkedIn, or email.
+                  Takes less than 60 seconds. Start with Google, LinkedIn, or email.
                 </p>
               </div>
+
+              {referralCode && (
+                <div className="mb-4 p-3 rounded-[9px] bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs">
+                  Invite code <span className="font-mono font-semibold">{referralCode}</span> applied — your friend gets credit when you join.
+                </div>
+              )}
 
               {error && (
                 <div role="alert" className="mb-4 p-3 rounded-[9px] bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs flex items-start justify-between gap-2">
@@ -207,7 +231,7 @@ function RegisterForm() {
                 </div>
               )}
 
-              {/* Social Sign-In (Google, Apple, LinkedIn) */}
+              {/* Social Sign-In (Google, LinkedIn) */}
               <div className="mb-5 space-y-4">
                 <SocialAuthButtons originPath="/register" redirectUrl={redirect} onError={(msg) => setError(msg)} />
 

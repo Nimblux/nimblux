@@ -207,6 +207,43 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
         </p>
       </div>
 
+      {/* Category chips — one-tap browsing, scrollable on mobile */}
+      <nav
+        aria-label="Browse by category"
+        className="mb-4 flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {[
+          { name: "All", slug: "all", href: "/opportunities?deadline=open" },
+          { name: "Free only", slug: "free", href: "/opportunities?fee=free&deadline=open&sort=deadline" },
+          ...CATEGORIES.filter((c) => c.slug !== "other").map((c) => ({
+            name: c.name,
+            slug: c.slug,
+            href: `/opportunities?category=${c.slug}&deadline=open`,
+          })),
+        ].map((chip) => {
+          const active =
+            chip.slug === "free"
+              ? normalizedFee === "free"
+              : chip.slug === "all"
+                ? normalizedCategory === "all" && normalizedFee !== "free"
+                : normalizedCategory === chip.slug;
+          return (
+            <Link
+              key={chip.slug}
+              href={chip.href}
+              aria-current={active ? "page" : undefined}
+              className={`flex-shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                active
+                  ? "bg-[#D8B77A] text-[#090B0B] border-[#D8B77A]"
+                  : "bg-[#111615] text-[#F5F1E8] border-white/10 hover:border-[#D8B77A]/50"
+              }`}
+            >
+              {chip.name}
+            </Link>
+          );
+        })}
+      </nav>
+
       {!q && !category && !mode && !comp && !fee && !verified && (
         <nav aria-label="Quick opportunity filters" className="mb-4 flex flex-wrap gap-2">
           {[
@@ -306,17 +343,32 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
                 <Inbox className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-[#F5F1E8]">
-                No matching opportunities found
+                Kuch nahi mila — no matching opportunities
               </h3>
-              <p className="text-xs text-[#A9AAA5] max-w-md mx-auto leading-relaxed">
-                Try adjusting your search query, clearing filter restrictions, or explore other categories.
+              <p className="text-sm text-[#A9AAA5] max-w-md mx-auto leading-relaxed">
+                Filters thode kam karke try karo, ya neeche se ek category chuno. Fee aur
+                deadline har card par pehle se clear dikhega.
               </p>
-              <Link
-                href="/opportunities"
-                className="inline-flex mt-2 px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold hover:bg-[#E7D5B2]"
-              >
-                Reset Filters
-              </Link>
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
+                <Link
+                  href="/opportunities"
+                  className="inline-flex px-4 py-2.5 rounded-full bg-[#D8B77A] text-[#090B0B] text-sm font-semibold hover:bg-[#E7D5B2]"
+                >
+                  Sab opportunities dekho
+                </Link>
+                <Link
+                  href="/opportunities?fee=free&deadline=open&sort=deadline"
+                  className="inline-flex px-4 py-2.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-sm font-semibold"
+                >
+                  Free wale dekho
+                </Link>
+                <Link
+                  href="/opportunities?deadline=7d&sort=deadline"
+                  className="inline-flex px-4 py-2.5 rounded-full border border-white/10 bg-[#0E1110] text-[#F5F1E8] text-sm font-semibold"
+                >
+                  7 din me closing
+                </Link>
+              </div>
             </div>
           ) : (
             <>

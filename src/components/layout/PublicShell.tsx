@@ -43,6 +43,7 @@ import ThemeSwitcher from "@/components/theme/ThemeSwitcher";
 import CommandSearchDialog from "@/components/search/CommandSearchDialog";
 import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 import OrganizerNavbar from "./OrganizerNavbar";
+import { captureReferralCodeFromUrl } from "@/lib/referral-code";
 import Footer from "./Footer";
 import {
   PUBLIC_CATEGORY_NAV,
@@ -132,6 +133,12 @@ export default function PublicShell({ children }: { children: React.ReactNode })
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const mobileDrawerCloseRef = useRef<HTMLButtonElement>(null);
+
+  // Capture ?ref=CODE on ANY landing URL so referral attribution
+  // survives navigation to signup (cookie read server-side at signup).
+  useEffect(() => {
+    captureReferralCodeFromUrl();
+  }, [pathname]);
 
   // Restore saved desktop sidebar collapse preference on mount without touching URL or page content state
   useEffect(() => {
@@ -400,7 +407,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
           {/* Primary Destinations */}
           <div className="space-y-1">
             {!sidebarCollapsed && (
-              <div className="px-2.5 pb-1 text-[10px] font-mono uppercase tracking-widest text-[#7E807B]">
+              <div className="px-2.5 pb-1 text-[11px] font-mono uppercase tracking-widest text-[#A9AAA5]">
                 Navigation
               </div>
             )}
@@ -503,7 +510,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
                         <Link
                           href={cat.href}
                           aria-current={active ? "page" : undefined}
-                          className={`block px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                          className={`block px-2.5 py-1.5 rounded-lg text-[13px] transition-colors ${
                             active
                               ? "bg-[#D8B77A]/15 text-[#D8B77A] font-semibold"
                               : "text-[#A9AAA5] hover:text-[#F5F1E8] hover:bg-white/[0.04]"
@@ -522,7 +529,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
           {/* Resources & Ecosystem Links */}
           <div className="pt-3 border-t border-white/[0.06] space-y-1">
             {!sidebarCollapsed && (
-              <div className="px-2.5 pb-1 text-[10px] font-mono uppercase tracking-widest text-[#7E807B]">
+              <div className="px-2.5 pb-1 text-[11px] font-mono uppercase tracking-widest text-[#A9AAA5]">
                 Explore &amp; Tools
               </div>
             )}
@@ -566,7 +573,9 @@ export default function PublicShell({ children }: { children: React.ReactNode })
 
         {/* Bottom Workspace / Auth Shortcut */}
         <div className={`border-t border-white/[0.08] p-3 shrink-0 ${sidebarCollapsed ? "flex justify-center" : ""}`}>
-          {user ? (
+          {loading ? (
+            <div aria-hidden="true" className={`rounded-[10px] bg-white/[0.06] animate-pulse ${sidebarCollapsed ? "w-10 h-10" : "h-9 w-full"}`} />
+          ) : user ? (
             <Link
               href="/dashboard"
               aria-label="Student Dashboard"
@@ -733,7 +742,9 @@ export default function PublicShell({ children }: { children: React.ReactNode })
                 </div>
               )}
 
-              {user?.isOrganizer ? (
+              {loading ? (
+                <div aria-hidden="true" className="hidden md:block h-8 w-20 rounded-[9px] bg-white/[0.06] animate-pulse" />
+              ) : user?.isOrganizer ? (
                 <Link
                   href="/organizer"
                   className="hidden md:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-[9px] text-[12.5px] font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] transition-all"
@@ -961,7 +972,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
 
             <nav aria-label="Mobile drawer links" className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
               <div className="space-y-1">
-                <div className="px-2 pb-1 text-[10px] font-mono uppercase tracking-widest text-[#7E807B]">
+                <div className="px-2 pb-1 text-[11px] font-mono uppercase tracking-widest text-[#A9AAA5]">
                   Navigation
                 </div>
                 {PUBLIC_PRIMARY_NAV.map((item) => {
@@ -1040,7 +1051,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
               </div>
 
               <div className="pt-3 border-t border-white/[0.06] space-y-1">
-                <div className="px-2 pb-1 text-[10px] font-mono uppercase tracking-widest text-[#7E807B]">
+                <div className="px-2 pb-1 text-[11px] font-mono uppercase tracking-widest text-[#A9AAA5]">
                   Explore &amp; Tools
                 </div>
                 {PUBLIC_ECOSYSTEM_NAV.map((item) => {
@@ -1066,7 +1077,9 @@ export default function PublicShell({ children }: { children: React.ReactNode })
               </div>
 
               <div className="pt-3 border-t border-white/[0.06] space-y-2">
-                {user ? (
+                {loading ? (
+                  <div aria-hidden="true" className="h-11 rounded-[10px] bg-white/[0.06] animate-pulse" />
+                ) : user ? (
                   <>
                     <Link
                       href="/dashboard"
@@ -1114,7 +1127,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
 
       {/* Mobile Bottom Quick Navigation */}
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#090B0B]/95 backdrop-blur-md border-t border-white/[0.08] px-2 py-1.5 flex items-center justify-around print:hidden"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#090B0B]/95 backdrop-blur-md border-t border-white/[0.08] px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around print:hidden"
         aria-label="Mobile quick navigation"
       >
         {[
@@ -1125,7 +1138,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
             ? { label: "Applications", href: "/dashboard/applications", icon: Send }
             : { label: "Hackathons", href: "/hackathons", icon: Code },
           {
-            label: user ? "Profile" : "Sign In",
+            label: loading ? "Account" : user ? "Profile" : "Sign In",
             href: user ? "/dashboard/profile" : "/login",
             icon: UserIcon,
           },
@@ -1136,12 +1149,14 @@ export default function PublicShell({ children }: { children: React.ReactNode })
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center justify-center px-2 py-1 rounded-lg text-[10.5px] font-medium transition-colors min-w-[56px] ${
-                active ? "text-[#D8B77A]" : "text-[#A9AAA5] hover:text-[#F5F1E8]"
+              className={`flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full text-[11px] font-semibold transition-colors min-w-[60px] min-h-[48px] ${
+                active
+                  ? "text-[#090B0B] bg-[#D8B77A]"
+                  : "text-[#C9CAC4] hover:text-[#F5F1E8]"
               }`}
             >
-              <item.icon className="w-4 h-4 mb-0.5" aria-hidden="true" />
-              <span className="truncate max-w-[68px]">{item.label}</span>
+              <item.icon className="w-5 h-5 mb-0.5" aria-hidden="true" />
+              <span className="truncate max-w-[72px]">{item.label}</span>
             </Link>
           );
         })}

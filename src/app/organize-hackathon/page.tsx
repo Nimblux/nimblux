@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import OrganizeHackathonPage from "./OrganizeHackathonClient";
+import OrganizerFlowChooser from "@/components/organizer/OrganizerFlowChooser";
 
 export const metadata: Metadata = {
   title: "Organize a Hackathon — Host Studio",
@@ -9,5 +10,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <OrganizeHackathonPage />;
+  return (
+    <>
+      <OrganizerFlowChooser active="hackathon" />
+      <OrganizeHackathonPage />
+    </>
+  );
 }

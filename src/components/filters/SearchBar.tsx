@@ -162,9 +162,9 @@ function SearchBarInner({
                 setQuery(e.target.value);
                 setShowSuggestions(true);
               }}
-              placeholder="Search roles or skills..."
+              placeholder="Search internship, hackathon, scholarship..."
               aria-label="Search opportunities"
-              className="w-full min-w-0 bg-transparent text-xs sm:text-[13px] text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none"
+              className="w-full min-w-0 bg-transparent text-base sm:text-sm text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none"
             />
             {query.trim().length > 0 && (
               <button

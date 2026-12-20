@@ -86,7 +86,11 @@ export default function ReferralsPage() {
         </div>
       ) : data ? (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="p-5 rounded-2xl bg-[#111615] border border-white/[0.08]">
+              <div className="text-[11px] font-mono uppercase text-[#7E807B]">Friends Joined</div>
+              <div className="text-3xl font-bold text-[#F5F1E8] mt-1">{data.referralCount ?? data.referrals?.length ?? 0}</div>
+            </div>
             <div className="p-5 rounded-2xl bg-[#111615] border border-white/[0.08]">
               <div className="text-[11px] font-mono uppercase text-[#7E807B]">Verified Points Balance</div>
               <div className="text-3xl font-bold text-[#D8B77A] mt-1">{data.pointsBalance} pts</div>
@@ -132,6 +136,28 @@ export default function ReferralsPage() {
               )}
             </form>
           )}
+
+          <div className="p-6 rounded-2xl bg-[#111615] border border-white/[0.08] space-y-3">
+            <div className="flex items-center space-x-2 text-sm font-semibold text-[#F5F1E8]">
+              <Gift className="w-4 h-4 text-[#D8B77A]" />
+              <span>Your Referrals ({data.referralCount ?? data.referrals?.length ?? 0})</span>
+            </div>
+            {!data.referrals?.length ? (
+              <p className="text-xs text-[#7E807B]">No one has joined with your link yet. Share it above — every verified signup adds +50 pts.</p>
+            ) : (
+              <div className="space-y-2">
+                {data.referrals.map((r: any) => (
+                  <div key={r.id} className="flex items-center justify-between p-3 rounded-xl bg-[#090B0B] border border-white/[0.06] text-xs">
+                    <div>
+                      <div className="text-[#F5F1E8] font-medium">{r.referredUser?.name || "NIMBLUX student"}</div>
+                      <div className="text-[10.5px] font-mono text-[#7E807B]">Joined {new Date(r.createdAt).toLocaleDateString("en-IN")}</div>
+                    </div>
+                    <span className="font-mono font-bold text-[#8FA58E]">+{r.pointsAwarded} pts</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="p-6 rounded-2xl bg-[#111615] border border-white/[0.08] space-y-3">
             <div className="flex items-center space-x-2 text-sm font-semibold text-[#F5F1E8]">

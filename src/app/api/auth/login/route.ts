@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
 
     if (!user.passwordHash) {
       return NextResponse.json(
-        { error: "This account uses social sign-in. Continue with Google, Apple, or LinkedIn, or reset your password." },
+        { error: "This account uses social sign-in. Continue with Google or LinkedIn, or reset your password." },
         { status: 400 }
       );
     }

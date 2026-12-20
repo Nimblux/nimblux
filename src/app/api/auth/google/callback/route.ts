@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signJwt, AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME } from "@/lib/auth";
 import { sanitizeRedirectPath } from "@/lib/security";
+import { applyReferralCookieForSignup } from "@/lib/referrals";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -154,6 +155,7 @@ export async function GET(req: NextRequest) {
         OR: [{ email: normalizedEmail }, { googleId }],
       },
     });
+    const isNewOrPendingUser = !user || user.status === "PENDING_VERIFICATION";
 
     if (user) {
       // Existing NIMBLUX account: link Google credentials
@@ -241,6 +243,15 @@ export async function GET(req: NextRequest) {
       path: "/",
     });
     response.cookies.delete("nimblux_oauth_nonce");
+
+    if (isNewOrPendingUser) {
+      await applyReferralCookieForSignup({
+        req,
+        userId: user.id,
+        storedCode: user.referredByCode,
+        response,
+      });
+    }
 
     return response;
   } catch (err: any) {

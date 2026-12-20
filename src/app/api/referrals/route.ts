@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { applyReferralAttribution } from "@/lib/referrals";
 
 export async function GET() {
   try {
@@ -50,6 +51,7 @@ export async function GET() {
       referralUrl: `https://www.nimblux.xyz/register?ref=${user.referralCode}`,
       referredByCode: user.referredByCode,
       pointsBalance: user.pointsBalance,
+      referralCount: referrals.length,
       referrals,
       transactions,
     });
@@ -69,60 +71,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Referral code is required" }, { status: 400 });
     }
 
-    const existingAttribution = await prisma.referralAttribution.findUnique({
-      where: { referredUserId: session.id },
-    });
-    if (existingAttribution) {
+    const result = await applyReferralAttribution({ referredUserId: session.id, code: cleanedCode });
+    if (result.status === "already_attributed") {
       return NextResponse.json({ error: "A referral attribution is already recorded for your account." }, { status: 400 });
     }
-
-    const referrer = await prisma.user.findUnique({
-      where: { referralCode: cleanedCode },
-      select: { id: true, name: true, referralCode: true },
-    });
-
-    if (!referrer) {
+    if (result.status === "code_not_found") {
       return NextResponse.json({ error: "Referral code not found." }, { status: 404 });
     }
-
-    if (referrer.id === session.id) {
+    if (result.status === "self_referral") {
       return NextResponse.json({ error: "Self-referrals are not permitted." }, { status: 400 });
     }
-
-    const BONUS_POINTS = 50;
-    const attribution = await prisma.$transaction(async (tx) => {
-      const created = await tx.referralAttribution.create({
-        data: {
-          referrerId: referrer.id,
-          referredUserId: session.id,
-          referralCode: cleanedCode,
-          status: "QUALIFIED",
-          pointsAwarded: BONUS_POINTS,
-        },
-      });
-
-      await tx.user.update({
-        where: { id: session.id },
-        data: { referredByCode: cleanedCode },
-      });
-
-      await tx.user.update({
-        where: { id: referrer.id },
-        data: { pointsBalance: { increment: BONUS_POINTS } },
-      });
-
-      await tx.pointTransaction.create({
-        data: {
-          userId: referrer.id,
-          amount: BONUS_POINTS,
-          reason: `Verified student referral (${cleanedCode})`,
-          sourceType: "REFERRAL",
-          sourceId: created.id,
-        },
-      });
-
-      return created;
-    });
+    if (result.status !== "applied") {
+      return NextResponse.json({ error: "Referral code is required" }, { status: 400 });
+    }
+    const attribution = { id: result.attributionId };
 
     return NextResponse.json({ success: true, attribution });
   } catch (error: unknown) {

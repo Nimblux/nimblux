@@ -96,6 +96,20 @@ export default function OpportunityCard({
   const timeline = deriveTimelineDisplay(opportunity);
   const isExpired = timeline.isClosed && !timeline.isRolling;
   const modeBadge = getWorkModeBadge(opportunity.mode);
+  const deadlineMs = opportunity.deadline ? new Date(opportunity.deadline).getTime() : NaN;
+  const daysLeft = Number.isNaN(deadlineMs)
+    ? null
+    : Math.ceil((deadlineMs - Date.now()) / 86_400_000);
+  const urgency =
+    isExpired || daysLeft === null || timeline.isRolling
+      ? null
+      : daysLeft <= 0
+        ? { label: "Closes today", cls: "bg-rose-500/15 text-rose-300 border-rose-500/40" }
+        : daysLeft <= 7
+          ? { label: `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`, cls: "bg-rose-500/15 text-rose-300 border-rose-500/40" }
+          : daysLeft <= 30
+            ? { label: `${daysLeft} days left`, cls: "bg-amber-500/15 text-amber-300 border-amber-500/40" }
+            : { label: `${daysLeft} days left`, cls: "bg-white/[0.05] text-[#A9AAA5] border-white/[0.1]" };
 
   const handleBookmark = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -179,6 +193,12 @@ export default function OpportunityCard({
     : [];
 
   const financial = deriveFinancialDisplay(opportunity);
+  const feePillCls =
+    financial.feeType === "FREE"
+      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
+      : financial.feeType === "PAID"
+        ? "bg-[#D8B77A]/15 text-[#D8B77A] border-[#D8B77A]/40"
+        : "bg-white/[0.05] text-[#A9AAA5] border-white/[0.1]";
   const isUnverifiedState =
     !opportunity.verified ||
     (opportunity.category?.toLowerCase() === "courses" && !financial.isCourseCompleteForFeature);
@@ -202,7 +222,6 @@ export default function OpportunityCard({
           <span className="text-[#D8B77A] font-medium font-mono text-[12px]">
             Prize: {formatCurrency(opportunity.totalPrizePool, opportunity.prizeCurrency || "INR")}
           </span>
-          <span className="text-[10.5px] font-mono text-[#A9AAA5]">{financial.feeLabel}</span>
         </div>
       );
     }
@@ -212,7 +231,6 @@ export default function OpportunityCard({
           <span className="text-[#8FA58E] font-medium font-mono text-[12px] leading-snug break-words">
             {financial.compensationLabel}
           </span>
-          <span className="text-[10.5px] font-mono text-[#A9AAA5]">{financial.feeLabel}</span>
         </div>
       );
     }
@@ -220,13 +238,11 @@ export default function OpportunityCard({
       return (
         <div className="flex flex-col items-start gap-0.5">
           <span className="text-[#A9AAA5] font-medium font-mono text-[11.5px]">Unpaid</span>
-          <span className="text-[10.5px] font-mono text-[#7E807B]">{financial.feeLabel}</span>
         </div>
       );
     }
     return (
       <div className="flex flex-col items-start gap-0.5">
-        <span className="text-[#A9AAA5] font-mono text-[11px]">{financial.feeLabel}</span>
         {["INTERNSHIP", "INTERNSHIPS", "JOB", "JOBS", "APPRENTICESHIP", "FELLOWSHIP", "FELLOWSHIPS"].includes(oppType) && (
           <span className="text-[10px] font-mono text-[#7E807B]">Comp. not disclosed</span>
         )}
@@ -340,10 +356,28 @@ export default function OpportunityCard({
           href={`/opportunity/${opportunity.slug}`}
           className="block group/title focus:outline-none"
         >
-          <h3 className="font-semibold text-[15px] text-[#F5F1E8] group-hover/title:text-[#D8B77A] transition-colors line-clamp-2 leading-snug">
+          <h3 className="font-semibold text-base text-[#F5F1E8] group-hover/title:text-[#D8B77A] transition-colors line-clamp-2 leading-snug">
             {opportunity.title}
           </h3>
         </Link>
+
+        {/* Fee + deadline urgency badges (decision info first) */}
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Fee and deadline">
+          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-bold border ${feePillCls}`}>
+            {financial.feeLabel}
+          </span>
+          {urgency && (
+            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-bold border ${urgency.cls}`}>
+              <Clock className="w-3 h-3" aria-hidden="true" />
+              {urgency.label}
+            </span>
+          )}
+          {isExpired && (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-bold border bg-white/[0.05] text-[#7E807B] border-white/[0.1]">
+              Closed
+            </span>
+          )}
+        </div>
 
         {/* Description */}
         {!compact && opportunity.description && (
