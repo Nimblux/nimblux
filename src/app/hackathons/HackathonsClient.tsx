@@ -15,6 +15,7 @@ import HackathonCard from "@/components/cards/HackathonCard";
 import OpportunityCard from "@/components/cards/OpportunityCard";
 import {
   filterHackathonCatalog,
+  isHackathonRegistrationOpen,
   type ExternalHackathonListing,
   type NativeHackathonListing,
 } from "@/lib/hackathon-catalog";
@@ -65,6 +66,20 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
     onlyPrize: prizeFilter === "prize",
     sort: sortFilter,
   }, referenceTime), [initialHackathons, externalHackathons, searchQuery, modeFilter, statusFilter, prizeFilter, sortFilter, referenceTime]);
+
+  const openEntries = filtered.filter((e) => isHackathonRegistrationOpen(e, referenceTime));
+  const pastEntries = filtered.filter((e) => !isHackathonRegistrationOpen(e, referenceTime));
+  const renderEntry = (entry: (typeof filtered)[number]) => entry.source === "native" ? (
+    <HackathonCard
+      key={`native:${entry.data.id}`}
+      hackathon={{
+        ...entry.data,
+        isUserRegistered: entry.data.isUserRegistered || registeredIds.has(entry.data.id),
+      }}
+    />
+  ) : (
+    <OpportunityCard key={`external:${entry.data.id}`} opportunity={entry.data} />
+  );
 
   return (
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-10">
@@ -193,7 +208,8 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
       {/* 3. RESULTS SUMMARY */}
       <div className="flex items-center justify-between pb-2 border-b border-charcoal-cardBorder text-xs text-ivory-500 font-mono">
         <div role="status">
-          Showing <span className="font-bold text-ivory-100">{filtered.length}</span> hackathons
+          Showing <span className="font-bold text-ivory-100">{openEntries.length}</span> open
+          {pastEntries.length > 0 && <> · {pastEntries.length} past/closed</>} hackathons
         </div>
         {searchQuery && (
           <div>
@@ -225,18 +241,23 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filtered.map((entry) => entry.source === "native" ? (
-            <HackathonCard
-              key={`native:${entry.data.id}`}
-              hackathon={{
-                ...entry.data,
-                isUserRegistered: entry.data.isUserRegistered || registeredIds.has(entry.data.id),
-              }}
-            />
-          ) : (
-            <OpportunityCard key={`external:${entry.data.id}`} opportunity={entry.data} />
-          ))}
+        <div className="space-y-12">
+          {openEntries.length > 0 && (
+            <section aria-label="Open and upcoming hackathons">
+              <h2 className="text-lg font-bold text-ivory-100 mb-5">Open &amp; Upcoming</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {openEntries.map(renderEntry)}
+              </div>
+            </section>
+          )}
+          {pastEntries.length > 0 && (
+            <section aria-label="Past and closed hackathons">
+              <h2 className="text-lg font-bold text-ivory-400 mb-5">Past &amp; Closed</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 opacity-80">
+                {pastEntries.map(renderEntry)}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>
