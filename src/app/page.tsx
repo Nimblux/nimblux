@@ -14,6 +14,12 @@ import {
   Lock,
   FileCheck2,
   Images,
+  Briefcase,
+  GraduationCap,
+  Code2,
+  BadgeCheck,
+  IndianRupee,
+  Users,
 } from "lucide-react";
 import { AI_QUIZ_URL, REGISTRATION_CLOSE, QUIZ_END } from "@/lib/ai-quiz";
 import { getHomePublicData } from "@/lib/public-discovery";
@@ -58,22 +64,6 @@ export const metadata: Metadata = {
     images: ["/og-image.png"],
   },
 };
-
-const QUICK_DISCOVERY_LINKS = [
-  {
-    label: "Paid remote internships",
-    href: "/opportunities?category=internships&mode=remote&comp=paid&deadline=open",
-    highlight: true,
-  },
-  {
-    label: "Free hackathons for 1st & 2nd year students",
-    href: "/free-hackathons-for-first-and-second-year-students-india",
-    highlight: true,
-  },
-  { label: "Closing in 7 days", href: "/opportunities?deadline=7d&sort=deadline", highlight: false },
-  { label: "Open scholarships", href: "/scholarships", highlight: false },
-  { label: "AI ML Internships", href: "/ai-ml-internships", highlight: false },
-];
 
 export default async function HomePage() {
   const now = new Date();
@@ -173,198 +163,222 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
       />
 
-      {/* Subtle Ambient Glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[520px] pointer-events-none overflow-hidden z-0">
-        <div className="absolute top-[-15%] left-1/2 -translate-x-1/2 w-[780px] h-[400px] bg-gold-radial opacity-60 blur-[100px] rounded-full" />
+      {/* Ambient glow + grid */}
+      <div className="absolute inset-x-0 top-0 h-[640px] pointer-events-none overflow-hidden z-0" aria-hidden="true">
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[480px] rounded-full bg-[#D8B77A]/[0.16] blur-[110px]" />
+        <div className="absolute top-24 -left-32 w-[420px] h-[420px] rounded-full bg-emerald-500/[0.10] blur-[100px]" />
+        <div className="absolute top-40 -right-32 w-[420px] h-[420px] rounded-full bg-violet-500/[0.10] blur-[100px]" />
+        <div
+          className="absolute inset-0 opacity-[0.35] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,black,transparent)]"
+          style={{
+            backgroundImage:
+              "linear-gradient(rgba(245,241,232,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(245,241,232,0.045) 1px, transparent 1px)",
+            backgroundSize: "44px 44px",
+          }}
+        />
       </div>
 
       {/* 1. HERO SECTION */}
-      <section className="relative z-10 pt-8 sm:pt-14 pb-10 sm:pb-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-[6px] bg-white/[0.04] border border-white/[0.08] text-[#A9AAA5] text-[11px] font-mono tracking-wider uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D8B77A]" aria-hidden="true" />
-              <span>VERIFIED STUDENT OPPORTUNITIES • INDIA &amp; REMOTE</span>
+      <section className="relative z-10 pt-10 sm:pt-16 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+          <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.05] border border-[#D8B77A]/30 text-[#E7D5B2] text-[11px] sm:text-xs font-semibold tracking-wide shadow-[0_0_24px_rgba(216,183,122,0.15)]">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-70" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+              </span>
+              Tier-2 &amp; Tier-3 students ke liye banaya gaya
             </div>
 
-            <h1 className="text-[32px] sm:text-[46px] lg:text-[52px] font-bold text-[#F5F1E8] tracking-[-0.035em] leading-[1.08]">
-              Verified Internships, Hackathons{" "}
-              <span className="text-[#D8B77A]">&amp; Scholarships.</span>
+            <h1 className="text-[38px] leading-[1.05] sm:text-[56px] lg:text-[64px] font-extrabold tracking-[-0.03em] text-[#F5F1E8]">
+              Sahi opportunity,
+              <br />
+              <span className="bg-gradient-to-r from-[#D8B77A] via-[#F0D9A8] to-emerald-300 bg-clip-text text-transparent">
+                bina confusion ke.
+              </span>
             </h1>
 
-            <p className="text-[14px] sm:text-[16px] text-[#A9AAA5] leading-relaxed max-w-xl font-normal">
-              Discover open student roles, beginner hackathons, and fellowships with source-checked pay, transparent registration fees, and direct official links.
+            <p className="text-[15px] sm:text-lg text-[#C9CAC4] leading-relaxed max-w-xl mx-auto lg:mx-0">
+              Internships, hackathons aur scholarships — <strong className="text-[#F5F1E8] font-semibold">fee, deadline aur eligibility pehle se clear</strong>, taaki tum bina time waste kiye seedha apply karo.
             </p>
 
-            {/* Primary Action */}
-            <div className="flex flex-wrap items-center gap-3 pt-0.5">
-              <Link
-                href="/opportunities"
-                className="inline-flex items-center justify-center space-x-2 min-h-[44px] px-6 py-2.5 rounded-[9px] text-[14px] font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8B77A]"
-              >
-                <span>Explore Opportunities</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
-            </div>
-
-            {/* Global Search Bar + Direct Discovery Links */}
-            <div className="pt-1 w-full max-w-[680px] space-y-3">
-              <SearchBar largeHero />
-              <nav aria-label="Direct discovery paths" className="flex items-center flex-wrap gap-2">
-                <span className="text-[11px] text-[#7E807B] font-mono mr-0.5">Popular:</span>
-                {QUICK_DISCOVERY_LINKS.map(({ label, href, highlight }) => (
+            {/* Search */}
+            <div className="w-full max-w-[680px] mx-auto lg:mx-0 space-y-3.5">
+              <div className="rounded-2xl p-[1px] bg-gradient-to-r from-[#D8B77A]/60 via-white/15 to-emerald-400/40 shadow-[0_12px_44px_rgba(216,183,122,0.18)]">
+                <SearchBar largeHero />
+              </div>
+              <nav aria-label="Categories" className="flex flex-wrap justify-center lg:justify-start gap-2">
+                {[
+                  { label: "Internships", href: "/internships", Icon: Briefcase },
+                  { label: "Hackathons", href: "/hackathons", Icon: Code2 },
+                  { label: "Scholarships", href: "/scholarships", Icon: GraduationCap },
+                  { label: "Free only", href: "/opportunities?fee=free&deadline=open", Icon: IndianRupee },
+                  { label: "Closing in 7 days", href: "/opportunities?deadline=7d&sort=deadline", Icon: Flame },
+                ].map(({ label, href, Icon }) => (
                   <Link
                     key={href}
                     href={href}
-                    className={`inline-flex items-center min-h-[36px] px-3 py-1.5 rounded-lg border text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A] ${
-                      highlight
-                        ? "bg-[#151A18] border-[#D8B77A]/40 text-[#F5F1E8] hover:border-[#D8B77A] hover:text-[#D8B77A] font-medium"
-                        : "bg-[#111615] border-white/[0.08] text-[#A9AAA5] hover:text-[#D8B77A] hover:border-[#D8B77A]/35"
-                    }`}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-white/[0.05] border border-white/[0.12] text-[13px] font-medium text-[#F5F1E8] backdrop-blur transition-all hover:border-[#D8B77A]/70 hover:bg-[#D8B77A]/10 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
                   >
+                    <Icon className="w-4 h-4 text-[#D8B77A]" aria-hidden="true" />
                     {label}
                   </Link>
                 ))}
               </nav>
             </div>
 
-            {/* Compact NIMBLUX AI Entry */}
-            <div className="max-w-[680px] rounded-xl border border-white/[0.1] bg-[#111615]/90 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-[#D8B77A]/15 border border-[#D8B77A]/30 flex items-center justify-center text-[#D8B77A] shrink-0 mt-0.5">
-                  <Sparkles className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-semibold text-[#F5F1E8]">
-                    NIMBLUX AI Career Tools
-                  </div>
-                  <p className="text-[11.5px] sm:text-xs text-[#A9AAA5] leading-snug mt-0.5">
-                    Analyze a résumé, build one from scratch, or find matching jobs.
-                  </p>
-                </div>
+            {/* Trust stats — verified numbers only */}
+            <dl className="flex flex-wrap justify-center lg:justify-start gap-x-8 gap-y-3 pt-1">
+              <div>
+                <dt className="sr-only">InnovaThon registrations</dt>
+                <dd className="flex items-center gap-1.5 text-xl sm:text-2xl font-extrabold text-[#F5F1E8]">
+                  <Users className="w-5 h-5 text-[#D8B77A]" aria-hidden="true" /> 2,091
+                </dd>
+                <dd className="text-[11px] uppercase tracking-wider text-[#A9AAA5] mt-0.5">InnovaThon registrations</dd>
               </div>
+              {totalApprovedCount > 0 && (
+                <div>
+                  <dt className="sr-only">Live verified listings</dt>
+                  <dd className="flex items-center gap-1.5 text-xl sm:text-2xl font-extrabold text-[#F5F1E8]">
+                    <BadgeCheck className="w-5 h-5 text-emerald-300" aria-hidden="true" />
+                    {totalApprovedCount.toLocaleString("en-IN")}
+                  </dd>
+                  <dd className="text-[11px] uppercase tracking-wider text-[#A9AAA5] mt-0.5">Live verified listings</dd>
+                </div>
+              )}
+              <div>
+                <dt className="sr-only">Cost to browse</dt>
+                <dd className="flex items-center gap-1.5 text-xl sm:text-2xl font-extrabold text-[#F5F1E8]">
+                  <ShieldCheck className="w-5 h-5 text-[#D8B77A]" aria-hidden="true" /> ₹0
+                </dd>
+                <dd className="text-[11px] uppercase tracking-wider text-[#A9AAA5] mt-0.5">Browse karna bilkul free</dd>
+              </div>
+            </dl>
+
+            <div className="flex flex-wrap justify-center lg:justify-start items-center gap-3">
+              <Link
+                href="/opportunities"
+                className="inline-flex items-center justify-center gap-2 min-h-[50px] px-7 py-3 rounded-xl text-[15px] font-bold text-[#090B0B] bg-gradient-to-r from-[#E7D5B2] to-[#D8B77A] shadow-[0_10px_32px_rgba(216,183,122,0.35)] transition-all hover:shadow-[0_14px_40px_rgba(216,183,122,0.5)] hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8B77A]"
+              >
+                Explore Opportunities
+                <ArrowRight className="w-5 h-5" aria-hidden="true" />
+              </Link>
               <Link
                 href="/ai"
-                className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#151A18] hover:bg-[#181F1C] border border-[#D8B77A]/35 text-xs font-semibold text-[#D8B77A] whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
+                className="inline-flex items-center justify-center gap-2 min-h-[50px] px-6 py-3 rounded-xl text-[15px] font-semibold text-[#F5F1E8] bg-white/[0.05] border border-white/[0.14] backdrop-blur transition-all hover:border-[#D8B77A]/60 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
               >
-                <span>Open NIMBLUX AI</span>
-                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <Sparkles className="w-4 h-4 text-[#D8B77A]" aria-hidden="true" />
+                NIMBLUX AI Tools
+              </Link>
+            </div>
+          </div>
+
+          {/* Right: floating live cards */}
+          <div className="lg:col-span-5 relative">
+            <div className="absolute inset-8 rounded-full bg-[#D8B77A]/[0.14] blur-[70px]" aria-hidden="true" />
+            <div className="relative flex items-center justify-between gap-3 pb-4 px-1">
+              <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-widest text-[#F5F1E8]">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                Live now
+              </div>
+              <Link href="/opportunities?sort=deadline&deadline=open" className="text-[13px] font-semibold text-[#D8B77A] hover:text-[#E7D5B2]">
+                View all →
               </Link>
             </div>
 
-            {hasNativeQuiz && now.getTime() < QUIZ_END && (
-              <Link
-                href={AI_QUIZ_URL}
-                className="flex max-w-xl items-center justify-between gap-4 rounded-xl border border-[#D8B77A]/30 bg-[#D8B77A]/5 px-4 py-2.5 hover:bg-[#D8B77A]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
-              >
-                <span>
-                  <span className="block text-xs sm:text-sm font-semibold text-[#F5F1E8]">
-                    AI Quiz: From Prompts to Predictions
-                  </span>
-                  <span className="text-[11px] sm:text-xs text-[#D8B77A]">
-                    {now.getTime() < REGISTRATION_CLOSE
-                      ? "Free registration closes 1 Jan, 11:59 PM IST"
-                      : "Quiz window: 3 Jan, 6–9 PM IST"}
-                  </span>
-                </span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#D8B77A]" aria-hidden="true" />
-              </Link>
-            )}
-          </div>
-
-          {/* Right Column: live opportunity cards (no stock image) */}
-          <div className="lg:col-span-5 relative">
-            <div className="rounded-[20px] border border-white/[0.08] bg-[#111615]/95 shadow-2xl p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-3 pb-3">
-                <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#F5F1E8]">
-                  <span className="w-2 h-2 rounded-full bg-[#8FA58E] animate-pulse" aria-hidden="true" />
-                  Live now — fee &amp; deadline clear
-                </div>
-                <Link
-                  href="/opportunities?sort=deadline&deadline=open"
-                  className="text-[12px] font-semibold text-[#D8B77A] hover:text-[#E7D5B2] whitespace-nowrap"
-                >
-                  View all →
-                </Link>
-              </div>
-
-              {heroOpportunities.length > 0 ? (
-                <ul className="space-y-3">
-                  {heroOpportunities.map((opp) => {
-                    const financial = deriveFinancialDisplay(opp as any);
-                    const deadlineDate = opp.deadline ? new Date(opp.deadline as any) : null;
-                    const daysLeft =
-                      deadlineDate && !isNaN(deadlineDate.getTime())
-                        ? Math.ceil((deadlineDate.getTime() - now.getTime()) / 86400000)
-                        : null;
-                    const reward =
-                      financial.prizeLabel ||
-                      (financial.compensationLabel !== "Compensation not disclosed"
-                        ? financial.compensationLabel
-                        : null);
-                    return (
-                      <li key={opp.id}>
-                        <Link
-                          href={`/opportunity/${opp.slug}`}
-                          className="block rounded-[14px] border border-white/[0.08] bg-[#151A18] p-4 transition-colors hover:border-[#D8B77A]/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
-                        >
-                          <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider">
-                            <span className="text-[#D8B77A] truncate">
+            {heroOpportunities.length > 0 ? (
+              <ul className="relative space-y-4">
+                {heroOpportunities.map((opp, i) => {
+                  const financial = deriveFinancialDisplay(opp as any);
+                  const deadlineDate = opp.deadline ? new Date(opp.deadline as any) : null;
+                  const daysLeft =
+                    deadlineDate && !isNaN(deadlineDate.getTime())
+                      ? Math.ceil((deadlineDate.getTime() - now.getTime()) / 86400000)
+                      : null;
+                  const reward =
+                    financial.prizeLabel ||
+                    (financial.compensationLabel !== "Compensation not disclosed"
+                      ? financial.compensationLabel
+                      : null);
+                  return (
+                    <li key={opp.id} className={i === 1 ? "sm:ml-8" : i === 2 ? "sm:ml-3" : ""}>
+                      <Link
+                        href={`/opportunity/${opp.slug}`}
+                        className="group block rounded-[20px] p-[1px] bg-gradient-to-br from-white/[0.22] via-white/[0.06] to-[#D8B77A]/[0.35] shadow-[0_20px_50px_rgba(0,0,0,0.45)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_28px_60px_rgba(216,183,122,0.22)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
+                      >
+                        <div className="rounded-[19px] bg-[#121714]/95 backdrop-blur p-5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#D8B77A]">
+                              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                               {(opp.opportunityType || opp.category || "Opportunity").replace(/_/g, " ")}
                             </span>
                             {daysLeft !== null && daysLeft >= 0 && (
-                              <span className={daysLeft <= 7 ? "text-rose-300 font-semibold" : "text-[#A9AAA5]"}>
-                                {daysLeft === 0 ? "Closes today" : daysLeft === 1 ? "1 day left" : `${daysLeft} days left`}
+                              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${daysLeft <= 7 ? "bg-rose-500/15 text-rose-300 border border-rose-400/30" : "bg-amber-400/10 text-amber-200 border border-amber-300/25"}`}>
+                                <Clock className="w-3 h-3" aria-hidden="true" />
+                                {daysLeft === 0 ? "Closes today!" : daysLeft === 1 ? "1 day left" : `${daysLeft} days left`}
                               </span>
                             )}
                           </div>
-                          <div className="mt-1.5 text-[15px] sm:text-base font-semibold leading-snug text-[#F5F1E8] line-clamp-2">
+                          <div className="mt-2.5 text-[17px] sm:text-lg font-bold leading-snug text-[#F5F1E8] line-clamp-2 group-hover:text-[#F0D9A8] transition-colors">
                             {opp.title}
                           </div>
-                          <div className="mt-0.5 text-[13px] text-[#A9AAA5] truncate">{opp.organization}</div>
-                          <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px]">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.05] border border-white/[0.08] px-2 py-1 text-[#F5F1E8]">
-                              <Calendar className="w-3.5 h-3.5 text-[#D8B77A]" aria-hidden="true" />
-                              Deadline: {formatDate(opp.deadline as any)}
-                            </span>
-                            <span
-                              className={`inline-flex items-center rounded-md border px-2 py-1 font-medium ${
-                                financial.feeType === "FREE"
-                                  ? "bg-[#8FA58E]/15 border-[#8FA58E]/35 text-[#B9CCB8]"
-                                  : "bg-[#D8B77A]/10 border-[#D8B77A]/35 text-[#E7D5B2]"
-                              }`}
-                            >
+                          <div className="mt-1 text-[13px] text-[#A9AAA5] truncate">{opp.organization}</div>
+                          <div className="mt-4 flex flex-wrap items-center gap-2">
+                            <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12.5px] font-bold ${financial.feeType === "FREE" ? "bg-emerald-400/15 text-emerald-300 border border-emerald-300/30" : "bg-[#D8B77A]/15 text-[#E7D5B2] border border-[#D8B77A]/40"}`}>
+                              <IndianRupee className="w-3.5 h-3.5" aria-hidden="true" />
                               {financial.feeLabel}
                             </span>
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/[0.1] px-3 py-1.5 text-[12.5px] font-medium text-[#F5F1E8]">
+                              <Calendar className="w-3.5 h-3.5 text-[#D8B77A]" aria-hidden="true" />
+                              {formatDate(opp.deadline as any)}
+                            </span>
                             {reward && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.05] border border-white/[0.08] px-2 py-1 text-[#F5F1E8]">
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/[0.1] px-3 py-1.5 text-[12.5px] font-medium text-[#F5F1E8]">
                                 <Trophy className="w-3.5 h-3.5 text-[#D8B77A]" aria-hidden="true" />
                                 {reward}
                               </span>
                             )}
+                            <span className="ml-auto inline-flex items-center gap-1 text-[13px] font-bold text-[#D8B77A]">
+                              Apply <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                            </span>
                           </div>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <div className="rounded-[14px] border border-white/[0.08] bg-[#151A18] p-5 text-sm text-[#A9AAA5]">
-                  Fresh verified listings are being checked. Browse all open opportunities with fees
-                  and deadlines shown upfront.
-                </div>
-              )}
-
-              <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
-                <div className="flex items-center gap-2 text-[12.5px] text-[#A9AAA5]">
-                  <ShieldCheck className="w-4 h-4 text-[#8FA58E]" aria-hidden="true" />
-                  Verified sources • Official apply links
-                </div>
-                <span className="text-[12px] font-mono font-medium text-[#D8B77A]">Free to browse</span>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="relative rounded-[20px] border border-white/[0.1] bg-[#121714]/95 p-6 text-sm text-[#A9AAA5]">
+                Fresh verified listings check ho rahi hain. Saari open opportunities fee aur deadline ke saath dekho.
               </div>
+            )}
+
+            <div className="relative mt-5 flex items-center justify-center gap-2 text-[12.5px] text-[#A9AAA5]">
+              <ShieldCheck className="w-4 h-4 text-emerald-300" aria-hidden="true" />
+              Verified sources • Official apply links • No hidden charges
             </div>
           </div>
         </div>
+
+        {hasNativeQuiz && now.getTime() < QUIZ_END && (
+          <Link
+            href={AI_QUIZ_URL}
+            className="mt-10 flex items-center justify-between gap-4 rounded-2xl border border-[#D8B77A]/35 bg-gradient-to-r from-[#D8B77A]/[0.12] to-emerald-400/[0.08] px-5 py-4 hover:border-[#D8B77A]/70 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
+          >
+            <span>
+              <span className="block text-sm sm:text-base font-bold text-[#F5F1E8]">
+                AI Quiz: From Prompts to Predictions
+              </span>
+              <span className="text-xs sm:text-sm text-[#D8B77A]">
+                {now.getTime() < REGISTRATION_CLOSE
+                  ? "Free registration closes 1 Jan, 11:59 PM IST"
+                  : "Quiz window: 3 Jan, 6–9 PM IST"}
+              </span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-[#D8B77A]" aria-hidden="true" />
+          </Link>
+        )}
       </section>
 
       {/* 2. VERIFIED PLATFORM STATISTICS (REAL DB COUNTS) */}
