@@ -176,6 +176,16 @@ export default function ProfilePage() {
     );
   }
 
+  const completenessFields: Array<[string, string]> = [
+    ["Name", formData.name], ["College", formData.college], ["Degree / course", formData.degree || formData.currentCourse],
+    ["Skills", formData.skills], ["Location", formData.location], ["About you", formData.bio],
+    ["Profile photo", formData.profileImage], ["Resume link", formData.resumeUrl],
+    ["LinkedIn or GitHub", formData.linkedinUrl || formData.githubUrl], ["Career goals", formData.careerGoals],
+  ];
+  const completedCount = completenessFields.filter(([, v]) => v && String(v).trim()).length;
+  const completeness = Math.round((completedCount / completenessFields.length) * 100);
+  const missingFields = completenessFields.filter(([, v]) => !v || !String(v).trim()).map(([label]) => label);
+
   const isGoogleConnected = Boolean(
     formData.googleId ||
     formData.authProvider === "google" ||
@@ -192,6 +202,22 @@ export default function ProfilePage() {
           Manage your credentials, uploaded photo, education, and connected accounts.
         </p>
       </div>
+
+      <section aria-label="Profile completeness" className="rounded-[18px] border border-[#D8B77A]/25 bg-gradient-to-b from-[#151A18] to-[#111615] p-5 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-[#F5F1E8]">Profile completeness</h3>
+            <p className="mt-0.5 text-xs text-[#A9AAA5]">{completeness === 100 ? "Your profile is complete. Nice work." : "A complete profile helps organisers and recruiters trust your application."}</p>
+          </div>
+          <span className="text-2xl font-bold text-[#D8B77A]">{completeness}%</span>
+        </div>
+        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/[0.07]" role="progressbar" aria-valuenow={completeness} aria-valuemin={0} aria-valuemax={100} aria-label="Profile completeness">
+          <div className="h-full rounded-full bg-gradient-to-r from-[#8FA58E] to-[#D8B77A] transition-all" style={{ width: `${completeness}%` }} />
+        </div>
+        {missingFields.length > 0 && (
+          <p className="mt-3 text-xs leading-relaxed text-[#A9AAA5]">Still to add: <span className="font-medium text-[#F5F1E8]">{missingFields.join(", ")}</span></p>
+        )}
+      </section>
 
       <div className="rounded-[18px] bg-[#111615] p-6 sm:p-8 border border-white/[0.08] shadow-2xl space-y-8">
         {message && (
