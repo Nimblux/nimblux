@@ -12,16 +12,16 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  preference: "dark",
-  resolvedTheme: "dark",
+  preference: "light",
+  resolvedTheme: "light",
   setPreference: () => {},
 });
 
 const STORAGE_KEY = "nimblux_theme_preference";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [preference, setPreferenceState] = useState<ThemePreference>("dark");
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
+  const [preference, setPreferenceState] = useState<ThemePreference>("light");
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
 
   useEffect(() => {
     try {
@@ -36,8 +36,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
     const applyTheme = () => {
-      const nextResolved: ResolvedTheme =
-        preference === "system" ? (mediaQuery.matches ? "dark" : "light") : preference;
+      const nextResolved: ResolvedTheme = "light"; // Professional white & black is the NIMBLUX look.
 
       setResolvedTheme(nextResolved);
       const root = document.documentElement;
