@@ -31,6 +31,21 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      // Legacy listing URLs (/opportunities/<type>/<slug>-<id>) -> live route.
+      {
+        source: "/opportunities/:type/:slug(.*)-:id(\\d+)",
+        destination: "/opportunity/:slug",
+        permanent: true,
+      },
+      {
+        source: "/opportunities/:type/:slug",
+        destination: "/opportunity/:slug",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
