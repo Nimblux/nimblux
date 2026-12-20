@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signJwt, AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME } from "@/lib/auth";
+import { applyReferralCookieForSignup } from "@/lib/referrals";
 
 export async function POST(req: NextRequest) {
   try {
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
     });
 
     let isNewUser = false;
+    const wasPendingVerification = user?.status === "PENDING_VERIFICATION";
 
     if (user) {
       // Existing user: Link Google ID and update profile image if empty
@@ -150,6 +152,15 @@ export async function POST(req: NextRequest) {
       maxAge: 60 * 60 * 24 * 7,
       path: "/",
     });
+
+    if (isNewUser || wasPendingVerification) {
+      await applyReferralCookieForSignup({
+        req,
+        userId: user.id,
+        storedCode: user.referredByCode,
+        response,
+      });
+    }
 
     return response;
   } catch (error: any) {
