@@ -187,19 +187,19 @@ export default async function HomePage() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-70" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
               </span>
-              Tier-2 &amp; Tier-3 students ke liye banaya gaya
+              Built for Tier-2 &amp; Tier-3 students
             </div>
 
             <h1 className="text-[38px] leading-[1.05] sm:text-[56px] lg:text-[64px] font-extrabold tracking-[-0.03em] text-[#F5F1E8]">
-              Sahi opportunity,
+              The right opportunity,
               <br />
               <span className="bg-gradient-to-r from-[#D8B77A] via-[#F0D9A8] to-emerald-300 bg-clip-text text-transparent">
-                bina confusion ke.
+                without the confusion.
               </span>
             </h1>
 
             <p className="text-[15px] sm:text-lg text-[#C9CAC4] leading-relaxed max-w-xl mx-auto lg:mx-0">
-              Internships, hackathons aur scholarships — <strong className="text-[#F5F1E8] font-semibold">fee, deadline aur eligibility pehle se clear</strong>, taaki tum bina time waste kiye seedha apply karo.
+              Internships, hackathons and scholarships — <strong className="text-[#F5F1E8] font-semibold">fees, deadlines and eligibility clear upfront</strong>, so you can apply directly without wasting time.
             </p>
 
             {/* Search */}
@@ -251,7 +251,7 @@ export default async function HomePage() {
                 <dd className="flex items-center gap-1.5 text-xl sm:text-2xl font-extrabold text-[#F5F1E8]">
                   <ShieldCheck className="w-5 h-5 text-[#D8B77A]" aria-hidden="true" /> ₹0
                 </dd>
-                <dd className="text-[11px] uppercase tracking-wider text-[#A9AAA5] mt-0.5">Browse karna bilkul free</dd>
+                <dd className="text-[11px] uppercase tracking-wider text-[#A9AAA5] mt-0.5">Free to browse</dd>
               </div>
             </dl>
 
@@ -350,7 +350,7 @@ export default async function HomePage() {
               </ul>
             ) : (
               <div className="relative rounded-[20px] border border-white/[0.1] bg-[#121714]/95 p-6 text-sm text-[#A9AAA5]">
-                Fresh verified listings check ho rahi hain. Saari open opportunities fee aur deadline ke saath dekho.
+                Fresh verified listings are being checked. Browse all open opportunities with fees and deadlines clear.
               </div>
             )}
 
