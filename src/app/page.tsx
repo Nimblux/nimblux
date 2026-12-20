@@ -163,7 +163,7 @@ export default async function HomePage() {
   const orgSchema = generateOrganizationSchema();
 
   return (
-    <div className="relative min-h-screen bg-[#090B0B] text-[#F5F1E8] overflow-hidden">
+    <div className="relative min-h-screen bg-white text-neutral-900">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
@@ -172,11 +172,6 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
       />
-
-      {/* Subtle Ambient Glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[520px] pointer-events-none overflow-hidden z-0">
-        <div className="absolute top-[-15%] left-1/2 -translate-x-1/2 w-[780px] h-[400px] bg-gold-radial opacity-60 blur-[100px] rounded-full" />
-      </div>
 
       {/* 1. HERO SECTION */}
       <section className="relative z-10 pt-8 sm:pt-14 pb-10 sm:pb-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
@@ -274,7 +269,7 @@ export default async function HomePage() {
 
           {/* Right Column: live opportunity cards (no stock image) */}
           <div className="lg:col-span-5 relative">
-            <div className="rounded-[20px] border border-white/[0.08] bg-[#111615]/95 shadow-2xl p-4 sm:p-5">
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3 pb-3">
                 <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#F5F1E8]">
                   <span className="w-2 h-2 rounded-full bg-[#8FA58E] animate-pulse" aria-hidden="true" />
@@ -364,6 +359,26 @@ export default async function HomePage() {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+
+      {/* Category tiles: one-tap wayfinding, professional white & black */}
+      <section aria-label="Browse by category" className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {[
+            { label: "Internships", sub: "Paid & remote roles", href: "/internships" },
+            { label: "Hackathons", sub: "Beginner friendly", href: "/hackathons" },
+            { label: "Scholarships", sub: "Open applications", href: "/scholarships" },
+            { label: "Jobs", sub: "Fresher roles", href: "/jobs" },
+            { label: "Competitions", sub: "Win prizes", href: "/competitions" },
+            { label: "Free only", sub: "No fee to apply", href: "/opportunities?fee=free&deadline=open" },
+          ].map((tile) => (
+            <Link key={tile.label} href={tile.href} className="rounded-xl border border-neutral-200 bg-white p-4 hover:border-black transition-colors">
+              <div className="text-sm font-semibold text-neutral-900">{tile.label}</div>
+              <div className="mt-0.5 text-xs text-neutral-500">{tile.sub}</div>
+            </Link>
+          ))}
         </div>
       </section>
 
@@ -1014,7 +1029,7 @@ export default async function HomePage() {
 
       {/* 14. ORGANIZER CTA */}
       <section className="py-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10">
-        <div className="rounded-[20px] p-8 sm:p-12 border border-white/[0.08] bg-gradient-to-b from-[#151A18] to-[#111615] text-center shadow-card">
+        <div className="rounded-[20px] p-8 sm:p-12 border border-white/[0.08] bg-neutral-50 text-center shadow-card">
           <div className="max-w-2xl mx-auto space-y-4">
             <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F1E8] tracking-tight">
               Hosting a hackathon, internship, or workshop?

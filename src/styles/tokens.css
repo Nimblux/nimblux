@@ -1,35 +1,17 @@
-/* NIMBLUX Design System Tokens — Light, Dark & System Themes */
-:root,
-html.dark {
-  --nmx-bg: #090b0b;
-  --nmx-surface: #0e1110;
-  --nmx-card: #111615;
-  --nmx-card-elevated: #151a18;
-  --nmx-border: rgba(255, 255, 255, 0.08);
-  --nmx-border-strong: rgba(255, 255, 255, 0.14);
-  --nmx-text-primary: #f5f1e8;
-  --nmx-text-secondary: #a9aaa5;
-  --nmx-text-muted: #7e807b;
-  --nmx-accent: #d8b77a;
-  --nmx-accent-hover: #e7d5b2;
-  --nmx-success: #8fa58e;
-  --nmx-nav-bg: rgba(9, 11, 11, 0.88);
-  color-scheme: dark;
-}
-
-html.light {
-  --nmx-bg: #f8f7f4;
+/* NIMBLUX professional white & black design tokens. No glass, no glow. */
+:root, html.dark, html.light {
+  --nmx-bg: #ffffff;
   --nmx-surface: #ffffff;
   --nmx-card: #ffffff;
-  --nmx-card-elevated: #f1efe9;
-  --nmx-border: rgba(15, 23, 22, 0.1);
-  --nmx-border-strong: rgba(15, 23, 22, 0.18);
-  --nmx-text-primary: #141716;
-  --nmx-text-secondary: #4a4e4c;
-  --nmx-text-muted: #6c706d;
-  --nmx-accent: #9a6f28;
-  --nmx-accent-hover: #7c581c;
-  --nmx-success: #2f6b47;
-  --nmx-nav-bg: rgba(248, 247, 244, 0.92);
+  --nmx-card-elevated: #f7f7f7;
+  --nmx-border: #e5e5e5;
+  --nmx-border-strong: #d4d4d4;
+  --nmx-text-primary: #111111;
+  --nmx-text-secondary: #525252;
+  --nmx-text-muted: #737373;
+  --nmx-accent: #111111;
+  --nmx-accent-hover: #262626;
+  --nmx-success: #166534;
+  --nmx-nav-bg: #ffffff;
   color-scheme: light;
 }

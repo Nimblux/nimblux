@@ -788,7 +788,15 @@ export default function OpportunityDetailClient({
 
         {/* Right Sticky Sidebar */}
         <div className="lg:col-span-1 space-y-5 lg:sticky lg:top-24">
-          <div className="rounded-[18px] bg-[#111615] p-6 border border-white/[0.08] space-y-4 shadow-card">
+          <div className="rounded-[18px] bg-gradient-to-b from-[#151A18] to-[#111615] p-6 border border-[#D8B77A]/25 space-y-4 shadow-card">
+            <div className="space-y-2" aria-label="Decision summary">
+              <p className="nimblux-eyebrow text-[11px] font-semibold text-[#D8B77A]">Before you apply</p>
+              <dl className="grid grid-cols-2 gap-2 text-[12px]">
+                <div className="rounded-[10px] bg-[#0E1110] border border-white/[0.06] p-2.5"><dt className="text-[#7E807B]">Fee</dt><dd className="mt-0.5 font-semibold text-[#F5F1E8]">{financial.feeLabel}</dd></div>
+                <div className="rounded-[10px] bg-[#0E1110] border border-white/[0.06] p-2.5"><dt className="text-[#7E807B]">Deadline</dt><dd className="mt-0.5 font-semibold text-[#F5F1E8]">{timeline.primaryValue}</dd></div>
+              </dl>
+              <p className="text-[11.5px] leading-relaxed text-[#A9AAA5]">Check eligibility below, then apply on the official link. NIMBLUX never asks for your OTP or password.</p>
+            </div>
             {isExpired && !isNativeQuiz && (
               <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs flex items-start space-x-2">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -1104,15 +1112,15 @@ export default function OpportunityDetailClient({
       />
 
       {/* Sticky Mobile Bottom Apply Bar */}
-      <div className="lg:hidden fixed bottom-[56px] left-0 right-0 z-30 bg-[#111615]/95 backdrop-blur-md border-t border-white/[0.1] px-4 py-2.5 flex items-center justify-between gap-3">
+      <div className="lg:hidden fixed bottom-[56px] left-0 right-0 z-30 bg-[#111615]/95 backdrop-blur-md border-t border-[#D8B77A]/25 px-4 py-2.5 flex items-center justify-between gap-3 shadow-[0_-12px_30px_rgba(0,0,0,0.45)]">
         <div className="min-w-0">
           <div className="text-xs font-semibold text-[#F5F1E8] truncate">{opportunity.title}</div>
           <div className="text-[10.5px] font-mono text-[#A9AAA5]">
-            {isNativeQuiz ? "Cutoff: 1 Jan 2027, 11:59 PM IST" : timeline.statusBadgeText}
+            {financial.feeLabel} • {isNativeQuiz ? "Cutoff: 1 Jan 2027, 11:59 PM IST" : timeline.statusBadgeText}
           </div>
         </div>
         {isNativeQuiz ? (
-          <Link href={AI_QUIZ_URL} className="px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0">
+          <Link href={AI_QUIZ_URL} className="nimblux-focus inline-flex min-h-[44px] items-center px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0">
             Open AI Quiz
           </Link>
         ) : isExpired ? (
@@ -1125,7 +1133,7 @@ export default function OpportunityDetailClient({
             target="_blank"
             rel="noopener noreferrer"
             onClick={handleExternalClick}
-            className="px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0"
+            className="nimblux-focus inline-flex min-h-[44px] items-center px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0"
           >
             Apply on official site
           </a>
@@ -1133,7 +1141,7 @@ export default function OpportunityDetailClient({
           <button
             type="button"
             onClick={["COURSE", "BOOTCAMP"].includes(oppType) || !isApplicationFlow ? handleRegisterClick : handleApplyClick}
-            className="px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0"
+            className="nimblux-focus inline-flex min-h-[44px] items-center px-4 py-2 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-semibold flex-shrink-0"
           >
             {["COURSE", "BOOTCAMP"].includes(oppType)
               ? "Enroll"

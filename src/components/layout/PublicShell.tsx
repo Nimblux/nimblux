@@ -39,7 +39,6 @@ import {
 } from "lucide-react";
 import NimbluxLogo, { NimbluxIcon } from "@/components/common/NimbluxLogo";
 import UserAvatar from "@/components/common/UserAvatar";
-import ThemeSwitcher from "@/components/theme/ThemeSwitcher";
 import CommandSearchDialog from "@/components/search/CommandSearchDialog";
 import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 import OrganizerNavbar from "./OrganizerNavbar";
@@ -404,6 +403,30 @@ export default function PublicShell({ children }: { children: React.ReactNode })
             sidebarCollapsed ? "px-2 overflow-visible" : "px-3 overflow-y-auto"
           }`}
         >
+          {/* Viewing as: Student / Organizer switcher (Unstop-style flow, NIMBLUX look) */}
+          {!sidebarCollapsed ? (
+            <div className="space-y-2">
+              <div className="px-2.5 text-[11px] font-medium uppercase tracking-widest text-neutral-500">
+                You are viewing as
+              </div>
+              <div className="grid grid-cols-2 rounded-lg border border-neutral-200 bg-neutral-50 p-1" role="group" aria-label="Switch between student and organizer">
+                <Link href="/opportunities" aria-current="page" className="rounded-md bg-black px-2 py-1.5 text-center text-[12.5px] font-semibold text-white">
+                  Student
+                </Link>
+                <Link href={user?.isOrganizer ? "/organizer" : "/organizer/onboarding"} className="rounded-md px-2 py-1.5 text-center text-[12.5px] font-medium text-neutral-600 hover:text-black">
+                  Organizer
+                </Link>
+              </div>
+              <Link href="/submit-opportunity" className="flex items-center justify-center gap-1.5 rounded-lg border border-black px-3 py-2 text-[13px] font-semibold text-black hover:bg-black hover:text-white transition-colors">
+                + Post an opportunity
+              </Link>
+            </div>
+          ) : (
+            <Link href={user?.isOrganizer ? "/organizer" : "/organizer/onboarding"} aria-label="Switch to organizer" title="Switch to organizer" className="flex justify-center rounded-[10px] border border-neutral-200 p-2.5 text-neutral-600 hover:text-black">
+              <Building2 className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          )}
+
           {/* Primary Destinations */}
           <div className="space-y-1">
             {!sidebarCollapsed && (
@@ -631,7 +654,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
       {/* RESIZABLE CONTENT COLUMN */}
       <div className="flex flex-1 min-w-0 flex-col">
         {/* TOP UTILITY BAR */}
-        <header className="sticky top-0 z-20 w-full h-[64px] bg-[#090B0B]/92 backdrop-blur-md border-b border-white/[0.08] print:hidden">
+        <header className="sticky top-0 z-20 w-full h-[64px] bg-white border-b border-white/[0.08] print:hidden">
           <div className="h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
             {/* Left: Mobile Drawer Button + Logo (Mobile) OR Quick Search Prompt (Desktop) */}
             <div className="flex items-center gap-2.5 min-w-0">
@@ -681,8 +704,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
                 <Search className="w-4 h-4 text-[#D8B77A]" aria-hidden="true" />
               </button>
 
-              <ThemeSwitcher compact />
-
+              
               <Link
                 href={user ? "/dashboard/saved" : "/saved"}
                 className="hidden sm:inline-flex p-2 rounded-[9px] text-[#A9AAA5] hover:text-[#D8B77A] hover:bg-white/[0.04] transition-colors"
@@ -945,7 +967,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
         <div className="lg:hidden fixed inset-0 z-50 flex print:hidden">
           <div
             data-testid="mobile-drawer-backdrop"
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/50"
             onClick={() => closeMobileDrawer(true)}
             aria-hidden="true"
           />
@@ -1127,7 +1149,7 @@ export default function PublicShell({ children }: { children: React.ReactNode })
 
       {/* Mobile Bottom Quick Navigation */}
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#090B0B]/95 backdrop-blur-md border-t border-white/[0.08] px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around print:hidden"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-white/[0.08] px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around print:hidden"
         aria-label="Mobile quick navigation"
       >
         {[

@@ -65,7 +65,7 @@ export default function NimbluxLogo({
           <img
             src={logoSrc}
             alt="NIMBLUX"
-            className={`${currentHeight} w-auto object-contain transition-transform duration-200 group-hover:scale-[1.01] filter drop-shadow-[0_2px_10px_rgba(197,168,128,0.12)]`}
+            className={`${currentHeight} w-auto object-contain transition-transform duration-200 group-hover:scale-[1.01]`}
           />
           {showTagline && (
             <span className="text-[9px] sm:text-[9.5px] font-medium tracking-[0.18em] text-ivory-500 uppercase mt-0.5 pl-0.5 font-mono">
