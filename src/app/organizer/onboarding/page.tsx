@@ -172,10 +172,10 @@ export default function OrganizerOnboardingPage() {
           <span>NIMBLUX ORGANIZER ONBOARDING</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-[#F5F1E8] tracking-tight">
-          Activate Your Organizer Workspace
+          Reach students who are ready to start
         </h1>
         <p className="text-xs sm:text-sm text-[#A9AAA5] leading-relaxed">
-          Post internships, recruit students, host hackathons, and evaluate applicants with verified credentials. One unified NIMBLUX account.
+          Post internships, host hackathons and review applicants from Tier-2 and Tier-3 colleges — with fee, eligibility and deadline clear on every listing. One NIMBLUX account for students and organisers.
         </p>
       </div>
 
@@ -185,9 +185,9 @@ export default function OrganizerOnboardingPage() {
           <div className="w-9 h-9 rounded-[10px] bg-[#D8B77A]/10 text-[#D8B77A] flex items-center justify-center">
             <Briefcase className="w-4 h-4" />
           </div>
-          <h3 className="text-sm font-semibold text-[#F5F1E8]">Direct Hiring Pipeline</h3>
+          <h3 className="text-sm font-semibold text-[#F5F1E8]">Clear listings, better applicants</h3>
           <p className="text-xs text-[#A9AAA5] leading-relaxed">
-            Review candidate portfolios, filter skills, and conduct candidate evaluations.
+            Students see eligibility and fees upfront, so the applications you receive are a closer match.
           </p>
         </div>
 
@@ -195,7 +195,7 @@ export default function OrganizerOnboardingPage() {
           <div className="w-9 h-9 rounded-[10px] bg-[#8FA58E]/10 text-[#8FA58E] flex items-center justify-center">
             <Trophy className="w-4 h-4" />
           </div>
-          <h3 className="text-sm font-semibold text-[#F5F1E8]">Full Hackathon Engine</h3>
+          <h3 className="text-sm font-semibold text-[#F5F1E8]">Hackathons, end to end</h3>
           <p className="text-xs text-[#A9AAA5] leading-relaxed">
             Manage teams, judging rubrics, prize pools, submissions, and leaderboards.
           </p>
@@ -205,7 +205,7 @@ export default function OrganizerOnboardingPage() {
           <div className="w-9 h-9 rounded-[10px] bg-[#D8B77A]/10 text-[#D8B77A] flex items-center justify-center">
             <ShieldCheck className="w-4 h-4" />
           </div>
-          <h3 className="text-sm font-semibold text-[#F5F1E8]">Instant Verifications</h3>
+          <h3 className="text-sm font-semibold text-[#F5F1E8]">Certificates students can verify</h3>
           <p className="text-xs text-[#A9AAA5] leading-relaxed">
             Issue cryptographically verifiable participation and winner certificates.
           </p>
