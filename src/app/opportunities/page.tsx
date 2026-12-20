@@ -343,30 +343,29 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
                 <Inbox className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-[#F5F1E8]">
-                Kuch nahi mila — no matching opportunities
+                No matching opportunities
               </h3>
               <p className="text-sm text-[#A9AAA5] max-w-md mx-auto leading-relaxed">
-                Filters thode kam karke try karo, ya neeche se ek category chuno. Fee aur
-                deadline har card par pehle se clear dikhega.
+                Try fewer filters, or pick a category below. Fee and deadline are clear on every card.
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-2">
                 <Link
                   href="/opportunities"
                   className="inline-flex px-4 py-2.5 rounded-full bg-[#D8B77A] text-[#090B0B] text-sm font-semibold hover:bg-[#E7D5B2]"
                 >
-                  Sab opportunities dekho
+                  View all opportunities
                 </Link>
                 <Link
                   href="/opportunities?fee=free&deadline=open&sort=deadline"
                   className="inline-flex px-4 py-2.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-sm font-semibold"
                 >
-                  Free wale dekho
+                  View free ones
                 </Link>
                 <Link
                   href="/opportunities?deadline=7d&sort=deadline"
                   className="inline-flex px-4 py-2.5 rounded-full border border-white/10 bg-[#0E1110] text-[#F5F1E8] text-sm font-semibold"
                 >
-                  7 din me closing
+                  Closing in 7 days
                 </Link>
               </div>
             </div>
