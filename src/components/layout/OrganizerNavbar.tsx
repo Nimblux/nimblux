@@ -189,9 +189,10 @@ export default function OrganizerNavbar() {
         {/* Left: NIMBLUX Organizer Brand */}
         <div className="flex items-center space-x-3 flex-shrink-0">
           <NimbluxLogo size="md" href="/organizer" showTagline={false} />
-          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-[6px] text-[10.5px] font-mono font-bold uppercase tracking-wider text-[#D8B77A] bg-[#D8B77A]/15 border border-[#D8B77A]/30">
-            <span>Organizer</span>
-          </span>
+          <div className="hidden sm:grid grid-cols-2 rounded-[10px] border border-white/[0.08] bg-white/[0.03] p-1" role="group" aria-label="Switch between student and organizer">
+            <Link href="/opportunities" className="rounded-[8px] border border-transparent px-2.5 py-1 text-center text-[12px] font-medium text-[#A9AAA5] hover:text-[#F5F1E8] transition-colors">Student</Link>
+            <span aria-current="page" className="rounded-[8px] bg-[#D8B77A]/15 border border-[#D8B77A]/40 px-2.5 py-1 text-center text-[12px] font-semibold text-[#D8B77A]">Organizer</span>
+          </div>
         </div>
 
         {/* Center: Organizer Navigation Links */}

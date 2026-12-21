@@ -404,6 +404,27 @@ export default function PublicShell({ children }: { children: React.ReactNode })
             sidebarCollapsed ? "px-2 overflow-visible" : "px-3 overflow-y-auto"
           }`}
         >
+          {/* Viewing as: Student / Organizer switcher */}
+          {!sidebarCollapsed ? (
+            <div className="space-y-2">
+              <div className="px-2.5 text-[11px] font-mono uppercase tracking-widest text-[#A9AAA5]">
+                You are viewing as
+              </div>
+              <div className="grid grid-cols-2 rounded-[10px] border border-white/[0.08] bg-white/[0.03] p-1" role="group" aria-label="Switch between student and organizer">
+                <Link href="/opportunities" aria-current="page" className="rounded-[8px] bg-[#D8B77A]/15 border border-[#D8B77A]/40 px-2 py-1.5 text-center text-[12.5px] font-semibold text-[#D8B77A]">
+                  Student
+                </Link>
+                <Link href={user?.isOrganizer ? "/organizer" : "/organizer/onboarding"} className="rounded-[8px] border border-transparent px-2 py-1.5 text-center text-[12.5px] font-medium text-[#A9AAA5] hover:text-[#F5F1E8] transition-colors">
+                  Organizer
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <Link href={user?.isOrganizer ? "/organizer" : "/organizer/onboarding"} aria-label="Switch to organizer" title="Switch to organizer" className="flex justify-center rounded-[10px] border border-white/[0.08] p-2.5 text-[#A9AAA5] hover:text-[#D8B77A] transition-colors">
+              <Building2 className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          )}
+
           {/* Primary Destinations */}
           <div className="space-y-1">
             {!sidebarCollapsed && (
@@ -971,6 +992,21 @@ export default function PublicShell({ children }: { children: React.ReactNode })
             </div>
 
             <nav aria-label="Mobile drawer links" className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+              {/* Viewing as: Student / Organizer switcher */}
+              <div className="space-y-2">
+                <div className="px-2 text-[11px] font-mono uppercase tracking-widest text-[#A9AAA5]">
+                  You are viewing as
+                </div>
+                <div className="grid grid-cols-2 rounded-[10px] border border-white/[0.08] bg-white/[0.03] p-1" role="group" aria-label="Switch between student and organizer">
+                  <Link href="/opportunities" aria-current="page" onClick={() => closeMobileDrawer(false)} className="rounded-[8px] bg-[#D8B77A]/15 border border-[#D8B77A]/40 px-2 py-2 text-center text-[13px] font-semibold text-[#D8B77A]">
+                    Student
+                  </Link>
+                  <Link href={user?.isOrganizer ? "/organizer" : "/organizer/onboarding"} onClick={() => closeMobileDrawer(false)} className="rounded-[8px] border border-transparent px-2 py-2 text-center text-[13px] font-medium text-[#A9AAA5] hover:text-[#F5F1E8] transition-colors">
+                    Organizer
+                  </Link>
+                </div>
+              </div>
+
               <div className="space-y-1">
                 <div className="px-2 pb-1 text-[11px] font-mono uppercase tracking-widest text-[#A9AAA5]">
                   Navigation
