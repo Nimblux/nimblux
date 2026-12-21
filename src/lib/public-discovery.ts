@@ -386,7 +386,7 @@ function normalizeOpportunityTruth<T extends Record<string, any>>(opp: T): T {
  */
 export async function getHomePublicData() {
   return loadPublicWithResilience({
-    cacheKey: "public:home:v3",
+    cacheKey: "public:home:v4",
     route: "/",
     revalidateSeconds: 1800,
     tags: ["public-home", "opportunities"],
@@ -516,13 +516,27 @@ export async function getHomePublicData() {
         }),
       ]);
 
-      const [hackathonsCount, eventsCount, issuedCertsCount] = await Promise.all([
+      const [nativeHackathonsCount, nativeEventsCount, issuedCertsCount, externalHackathonsCount, externalEventsCount] = await Promise.all([
         prisma.hackathon.count({
           where: { status: { in: ["PUBLISHED", "APPROVED"] }, endDate: { gte: now } },
         }),
         prisma.event.count({ where: { eventDate: { gte: now } } }),
         prisma.issuedCertificate.count({ where: { verificationStatus: "VALID" } }),
+        // Most live hackathons/events are external Opportunity listings, not
+        // native Hackathon/Event rows — counting only native tables showed 0.
+        prisma.opportunity.count({
+          where: { status: "APPROVED", category: "hackathons", deadline: { gte: now } },
+        }),
+        prisma.opportunity.count({
+          where: {
+            status: "APPROVED",
+            category: { in: ["events", "workshops", "conferences", "webinars", "competitions"] },
+            deadline: { gte: now },
+          },
+        }),
       ]);
+      const hackathonsCount = nativeHackathonsCount + externalHackathonsCount;
+      const eventsCount = nativeEventsCount + externalEventsCount;
 
       const [legacyCertsCount, legacyHackCertsCount, nativeQuiz] = await Promise.all([
         prisma.certificate.count(),
