@@ -48,3 +48,33 @@ export function requiredListingMediaError({
   }
   return null;
 }
+
+/**
+ * Validates logo/banner values on an update (e.g. admin edit). Unlike
+ * creation, an update may omit a field (leave unchanged) or clear it with
+ * null/empty, but a supplied value must be a usable image URL.
+ */
+export function listingMediaUpdateError({
+  logo,
+  banner,
+}: {
+  logo?: unknown;
+  banner?: unknown;
+}): string | null {
+  for (const [value, label] of [
+    [logo, "Organization logo"],
+    [banner, "Opportunity banner"],
+  ] as const) {
+    if (value === undefined || value === null) continue;
+    if (typeof value === "string" && !value.trim()) continue;
+    if (!isUsableImageUrl(value)) {
+      return `${label} must be a valid image URL. Please upload an image or clear the field.`;
+    }
+  }
+  return null;
+}
+
+/** Normalizes an update value: trimmed URL, or null when cleared. */
+export function normalizeListingMediaValue(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
