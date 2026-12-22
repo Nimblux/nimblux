@@ -24,9 +24,10 @@ import CategoryCard from "@/components/cards/CategoryCard";
 import HackathonCard from "@/components/cards/HackathonCard";
 import QuickVerifyCertificate from "@/components/home/QuickVerifyCertificate";
 import RecommendedOpportunitiesStrip from "@/components/home/RecommendedOpportunitiesStrip";
+import FeaturedOpportunitiesCarousel from "@/components/home/FeaturedOpportunitiesCarousel";
 import HomeFaqSection from "@/components/home/HomeFaqSection";
 import { CATEGORIES } from "@/lib/constants";
-import { formatDate } from "@/lib/utils";
+import { formatDate, getWorkModeBadge } from "@/lib/utils";
 import { deriveFinancialDisplay } from "@/lib/compensation";
 import { isSafeUrl } from "@/lib/url-safety";
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/structured-data";
@@ -163,6 +164,27 @@ export default async function HomePage() {
       seenSlugs.add(key);
       return true;
     });
+  // Featured poster cards: admin-flagged featured first, then trending/closing/recent.
+  // Still no repeats — featured slugs are reserved before other sections render.
+  const featuredPool = [
+    ...homeData.trendingOpportunities,
+    ...homeData.closingSoonOpportunities,
+    ...homeData.recentOpportunities,
+    ...homeData.featuredInternships,
+    ...homeData.freeHackathonOpportunities,
+    ...homeData.scholarshipsList,
+  ].filter((opp) => opp?.slug && !seenSlugs.has(opp.slug));
+  const featuredSeen = new Set<string>();
+  const featuredOpportunities = featuredPool
+    .filter((opp) => {
+      if (featuredSeen.has(opp.slug)) return false;
+      featuredSeen.add(opp.slug);
+      return true;
+    })
+    .sort((a, b) => Number(Boolean((b as any).featured)) - Number(Boolean((a as any).featured)))
+    .slice(0, 9);
+  featuredOpportunities.forEach((opp) => seenSlugs.add(opp.slug));
+
   const trendingOpportunities = takeUnique(homeData.trendingOpportunities);
   const closingSoonOpportunities = takeUnique(homeData.closingSoonOpportunities);
   const recentOpportunities = takeUnique(homeData.recentOpportunities);
@@ -431,6 +453,62 @@ export default async function HomePage() {
             fetchedAt={homeRes.fetchedAt}
             retryHref="/"
             sectionName="featured opportunities"
+          />
+        </section>
+      )}
+
+      {/* 2B. FEATURED OPPORTUNITIES — portrait poster cards, NIMBLUX design */}
+      {featuredOpportunities.length > 0 && (
+        <section className="py-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+            <div>
+              <div className="inline-flex items-center space-x-1.5 text-[11px] font-mono uppercase tracking-wider text-[#D8B77A] mb-1">
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Handpicked for students</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F1E8] tracking-tight">
+                Featured opportunities
+              </h2>
+              <p className="mt-1 text-sm text-[#A9AAA5]">
+                Fee, mode and deadline clear before you apply.
+              </p>
+            </div>
+            <Link
+              href="/opportunities"
+              className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#D8B77A] hover:text-[#E7D5B2]"
+            >
+              <span>View all opportunities</span>
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <FeaturedOpportunitiesCarousel
+            items={featuredOpportunities.map((opp) => {
+              const financial = deriveFinancialDisplay(opp as any);
+              const deadlineDate = opp.deadline ? new Date(opp.deadline as any) : null;
+              return {
+                id: String(opp.id),
+                slug: opp.slug,
+                title: opp.title,
+                organization: opp.organization || "",
+                categoryLabel: (opp.opportunityType || opp.category || "Opportunity").replace(/_/g, " "),
+                categoryKey: String(opp.category || opp.opportunityType || ""),
+                banner: (opp as any).banner || null,
+                feeLabel: financial.feeLabel,
+                isFree: financial.feeType === "FREE",
+                modeLabel: getWorkModeBadge((opp as any).mode || "").label,
+                daysLeft:
+                  deadlineDate && !isNaN(deadlineDate.getTime())
+                    ? Math.ceil((deadlineDate.getTime() - now.getTime()) / 86400000)
+                    : null,
+                deadlineLabel: formatDate(opp.deadline as any),
+                reward:
+                  financial.prizeLabel ||
+                  (financial.compensationLabel !== "Compensation not disclosed"
+                    ? financial.compensationLabel
+                    : null),
+              };
+            })}
           />
         </section>
       )}

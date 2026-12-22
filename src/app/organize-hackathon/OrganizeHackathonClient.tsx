@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { calculateTotalPrizePool, formatCurrency } from "@/lib/hackathon";
 import ImageUpload from "@/components/common/ImageUpload";
+import { requiredListingMediaError } from "@/lib/opportunity-media";
 
 export default function OrganizeHackathonPage() {
   const router = useRouter();
@@ -188,6 +189,27 @@ export default function OrganizeHackathonPage() {
     setPrizes(updated);
   };
 
+  const mediaError = () =>
+    requiredListingMediaError({
+      logo: basicInfo.organizerLogo || basicInfo.logo,
+      banner: basicInfo.coverImage,
+      logoLabel: "Organizer logo",
+      bannerLabel: "Cover banner image",
+    });
+
+  const goNextStep = () => {
+    if (currentStep === 1) {
+      const error = mediaError();
+      if (error) {
+        setError(error);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+    }
+    setError("");
+    setCurrentStep(currentStep + 1);
+  };
+
   // Submit Handler (Draft or Submit for Moderation)
   const handleSubmit = async (isDraft: boolean) => {
     setError("");
@@ -195,6 +217,14 @@ export default function OrganizeHackathonPage() {
 
     if (!basicInfo.title.trim() || !basicInfo.shortDescription.trim() || !basicInfo.organizerName.trim()) {
       setError("Please provide a hackathon title, short description, and organizer name.");
+      setLoading(false);
+      return;
+    }
+
+    const requiredMediaError = mediaError();
+    if (requiredMediaError) {
+      setError(requiredMediaError);
+      setCurrentStep(1);
       setLoading(false);
       return;
     }
@@ -401,7 +431,8 @@ export default function OrganizeHackathonPage() {
                       <ImageUpload
                         folder="organizations"
                         label="Organizer Logo"
-                        sublabel="Square PNG, JPG, WEBP (5MB)"
+                        required
+                        sublabel="Required — square PNG, JPG, WEBP (5MB)"
                         aspectRatio="1:1"
                         value={basicInfo.organizerLogo}
                         onChange={(url) => setBasicInfo((prev) => ({ ...prev, organizerLogo: url || "" }))}
@@ -411,7 +442,8 @@ export default function OrganizeHackathonPage() {
                       <ImageUpload
                         folder="hackathons"
                         label="Cover Banner Image"
-                        sublabel="16:9 aspect ratio hero banner image (5MB)"
+                        required
+                        sublabel="Required — 16:9 aspect ratio hero banner image (5MB)"
                         aspectRatio="16:9"
                         value={basicInfo.coverImage}
                         onChange={(url) => setBasicInfo((prev) => ({ ...prev, coverImage: url || "" }))}
@@ -991,7 +1023,7 @@ export default function OrganizeHackathonPage() {
                 {currentStep < 5 ? (
                   <button
                     type="button"
-                    onClick={() => setCurrentStep(currentStep + 1)}
+                    onClick={goNextStep}
                     className="inline-flex items-center space-x-1.5 px-6 py-2.5 rounded-xl font-bold text-xs text-charcoal-950 bg-bronze-500 hover:bg-bronze-400 shadow-button transition-all"
                   >
                     <span>Next Step</span>

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { calculateTotalPrizePool } from "@/lib/hackathon";
+import { requiredListingMediaError } from "@/lib/opportunity-media";
 
 export async function GET(req: NextRequest) {
   try {
@@ -211,6 +212,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const mediaError = requiredListingMediaError({
+      logo: organizerLogo || logo,
+      banner: coverImage || banner,
+      logoLabel: "Organizer logo",
+      bannerLabel: "Cover banner image",
+    });
+    if (mediaError) {
+      return NextResponse.json({ error: mediaError }, { status: 400 });
+    }
+
     // Auto-generate unique slug
     let baseSlug = slugify(title);
     let uniqueSlug = baseSlug;
@@ -235,7 +246,7 @@ export async function POST(req: NextRequest) {
         description: description || shortDescription,
         coverImage: coverImage?.trim() || null,
         logo: logo?.trim() || organizerLogo?.trim() || null,
-        banner: banner?.trim() || null,
+        banner: banner?.trim() || coverImage?.trim() || null,
         organizerName: organizerName.trim(),
         organizerLogo: organizerLogo?.trim() || null,
         organizerDescription: organizerDescription?.trim() || null,

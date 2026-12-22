@@ -41,6 +41,7 @@ import {
 import { OPPORTUNITY_TYPES, WORK_MODES, CATEGORIES } from "@/lib/constants";
 import ImageUpload from "@/components/common/ImageUpload";
 import { slugify } from "@/lib/utils";
+import { requiredListingMediaError } from "@/lib/opportunity-media";
 
 interface CustomQuestion {
   id: string;
@@ -241,6 +242,14 @@ export default function SubmitOpportunityPage() {
         setError("Full Description is required.");
         return false;
       }
+      const mediaError = requiredListingMediaError({
+        logo: formData.logo,
+        banner: formData.banner,
+      });
+      if (mediaError) {
+        setError(mediaError);
+        return false;
+      }
     }
     if (currentStep === 3) {
       if (!formData.deadline) {
@@ -266,6 +275,16 @@ export default function SubmitOpportunityPage() {
 
   const handleSubmit = async (submitStatus: "DRAFT" | "PENDING") => {
     setError("");
+    const mediaError = requiredListingMediaError({
+      logo: formData.logo,
+      banner: formData.banner,
+    });
+    if (mediaError) {
+      setError(mediaError);
+      setCurrentStep(2);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     setLoading(true);
 
     try {
@@ -558,7 +577,8 @@ export default function SubmitOpportunityPage() {
                   <ImageUpload
                     folder="organizations"
                     label="Organization Logo"
-                    sublabel="Square PNG, JPG, WEBP, SVG (5MB)"
+                    required
+                    sublabel="Required — square PNG, JPG, WEBP, SVG (5MB)"
                     aspectRatio="1:1"
                     value={formData.logo}
                     onChange={(url) => setFormData((prev) => ({ ...prev, logo: url || "" }))}
@@ -569,7 +589,8 @@ export default function SubmitOpportunityPage() {
                   <ImageUpload
                     folder="opportunities"
                     label="Opportunity Hero Banner"
-                    sublabel="16:9 aspect ratio hero banner image"
+                    required
+                    sublabel="Required — 16:9 aspect ratio hero banner image"
                     aspectRatio="16:9"
                     value={formData.banner}
                     onChange={(url) => setFormData((prev) => ({ ...prev, banner: url || "" }))}
