@@ -103,12 +103,6 @@ export default async function HomePage() {
   };
 
   const {
-    trendingOpportunities,
-    recentOpportunities,
-    closingSoonOpportunities,
-    featuredInternships,
-    scholarshipsList,
-    freeHackathonOpportunities,
     hackathonsList,
     upcomingEvents,
     pastEvents,
@@ -148,9 +142,9 @@ export default async function HomePage() {
   // Closing-soon first so the deadline is the hook, then trending/recent.
   const heroSeen = new Set<string>();
   const heroOpportunities = [
-    ...closingSoonOpportunities,
-    ...trendingOpportunities,
-    ...recentOpportunities,
+    ...homeData.closingSoonOpportunities,
+    ...homeData.trendingOpportunities,
+    ...homeData.recentOpportunities,
   ]
     .filter((opp) => {
       if (!opp?.slug || heroSeen.has(opp.slug)) return false;
@@ -158,6 +152,23 @@ export default async function HomePage() {
       return true;
     })
     .slice(0, 3);
+
+  // No repeated cards: each opportunity appears once on homepage.
+  // Hero wins first, then sections in display order.
+  const seenSlugs = new Set(heroOpportunities.map((o) => o.slug));
+  const takeUnique = <T extends { slug?: string | null; id?: string }>(list: T[] = []) =>
+    list.filter((opp) => {
+      const key = opp.slug || opp.id;
+      if (!key || seenSlugs.has(key)) return false;
+      seenSlugs.add(key);
+      return true;
+    });
+  const trendingOpportunities = takeUnique(homeData.trendingOpportunities);
+  const closingSoonOpportunities = takeUnique(homeData.closingSoonOpportunities);
+  const recentOpportunities = takeUnique(homeData.recentOpportunities);
+  const featuredInternships = takeUnique(homeData.featuredInternships);
+  const freeHackathonOpportunities = takeUnique(homeData.freeHackathonOpportunities);
+  const scholarshipsList = takeUnique(homeData.scholarshipsList);
 
   const websiteSchema = generateWebsiteSchema();
   const orgSchema = generateOrganizationSchema();
