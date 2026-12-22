@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { join } from "path";
-import { requiredListingMediaError } from "@/lib/opportunity-media";
+import {
+  listingMediaUpdateError,
+  normalizeListingMediaValue,
+  requiredListingMediaError,
+} from "@/lib/opportunity-media";
 
 const LOGO = "https://res.cloudinary.com/demo/image/upload/logo.png";
 const BANNER = "https://res.cloudinary.com/demo/image/upload/banner.jpg";
@@ -54,6 +58,31 @@ describe("requiredListingMediaError", () => {
   });
 });
 
+describe("listingMediaUpdateError (admin edit)", () => {
+  it("allows omitting or clearing logo/banner on update", () => {
+    expect(listingMediaUpdateError({})).toBeNull();
+    expect(listingMediaUpdateError({ logo: null, banner: "" })).toBeNull();
+    expect(listingMediaUpdateError({ banner: BANNER })).toBeNull();
+    expect(listingMediaUpdateError({ logo: LOGO, banner: BANNER })).toBeNull();
+  });
+
+  it("rejects unusable supplied values", () => {
+    expect(listingMediaUpdateError({ logo: "not-a-url" })).toMatch(
+      /Organization logo must be a valid image URL/
+    );
+    expect(listingMediaUpdateError({ banner: "javascript:alert(1)" })).toMatch(
+      /Opportunity banner must be a valid image URL/
+    );
+    expect(listingMediaUpdateError({ banner: 123 })).toMatch(/banner/);
+  });
+
+  it("normalizes cleared values to null and trims URLs", () => {
+    expect(normalizeListingMediaValue("")).toBeNull();
+    expect(normalizeListingMediaValue(null)).toBeNull();
+    expect(normalizeListingMediaValue(`  ${BANNER}  `)).toBe(BANNER);
+  });
+});
+
 describe("logo + banner enforcement is wired into forms and APIs", () => {
   const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
@@ -81,5 +110,21 @@ describe("logo + banner enforcement is wired into forms and APIs", () => {
       expect(source).toContain("requiredListingMediaError");
       expect(source).toContain("status: 400");
     }
+  });
+
+  it("admin edit dialog has logo and banner upload fields", () => {
+    const source = read("src/app/admin/opportunities/page.tsx");
+    expect(source).toContain('label="Organization Logo"');
+    expect(source).toContain('label="Opportunity Banner"');
+    expect(source).toContain("logo: opp.logo");
+    expect(source).toContain("banner: opp.banner");
+  });
+
+  it("opportunity update API validates and saves logo/banner", () => {
+    const source = read("src/app/api/opportunities/[id]/route.ts");
+    expect(source).toContain("listingMediaUpdateError");
+    expect(source).toContain("normalizeListingMediaValue(body.logo)");
+    expect(source).toContain("normalizeListingMediaValue(body.banner)");
+    expect(source).toContain("status: 400");
   });
 });
