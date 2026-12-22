@@ -9,6 +9,7 @@ import { isSafeUrl } from "@/lib/security";
 import { inferCompensationType, inferFeeType } from "@/lib/compensation";
 import { loadPublicWithResilience } from "@/lib/db-health";
 import { buildOpportunityListWhere, buildOpportunityOrderBy } from "@/lib/public-discovery";
+import { requiredListingMediaError } from "@/lib/opportunity-media";
 
 export async function GET(req: NextRequest) {
   try {
@@ -241,6 +242,11 @@ export async function POST(req: NextRequest) {
         { error: "Title, category, organization, and deadline are required." },
         { status: 400 }
       );
+    }
+
+    const mediaError = requiredListingMediaError({ logo, banner });
+    if (mediaError) {
+      return NextResponse.json({ error: mediaError }, { status: 400 });
     }
 
     const resolvedIsExternal = Boolean(isExternal);
