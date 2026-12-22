@@ -24,6 +24,7 @@ import {
 import { getStatusBadge, formatDate } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/constants";
 import RejectReasonModal from "@/components/modals/RejectReasonModal";
+import ImageUpload from "@/components/common/ImageUpload";
 
 function AdminOpportunitiesContent() {
   const searchParams = useSearchParams();
@@ -143,6 +144,8 @@ function AdminOpportunitiesContent() {
     setEditFormData({
       title: opp.title,
       organization: opp.organization,
+      logo: opp.logo || "",
+      banner: opp.banner || "",
       category: opp.category,
       mode: opp.mode,
       location: opp.location,
@@ -607,6 +610,33 @@ function AdminOpportunitiesContent() {
                     }
                     className="w-full px-3.5 py-2 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-ivory-100 focus:outline-none focus:border-bronze-500/50"
                   />
+                </div>
+
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-12 gap-4 p-3 rounded-xl bg-charcoal-950 border border-charcoal-cardBorder">
+                  <div className="sm:col-span-4">
+                    <ImageUpload
+                      folder="organizations"
+                      label="Organization Logo"
+                      sublabel="Square PNG, JPG, WEBP, SVG (5MB)"
+                      aspectRatio="1:1"
+                      value={editFormData.logo || null}
+                      onChange={(url) =>
+                        setEditFormData({ ...editFormData, logo: url || "" })
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-8">
+                    <ImageUpload
+                      folder="opportunities"
+                      label="Opportunity Banner"
+                      sublabel="16:9 hero banner image"
+                      aspectRatio="16:9"
+                      value={editFormData.banner || null}
+                      onChange={(url) =>
+                        setEditFormData({ ...editFormData, banner: url || "" })
+                      }
+                    />
+                  </div>
                 </div>
 
                 <div>

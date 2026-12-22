@@ -4,6 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { registrationFeeInput } from "@/lib/opportunity-fees";
 import { getCurrentUser } from "@/lib/auth";
 import { inferCompensationType, inferFeeType } from "@/lib/compensation";
+import {
+  listingMediaUpdateError,
+  normalizeListingMediaValue,
+} from "@/lib/opportunity-media";
 
 export async function GET(
   req: NextRequest,
@@ -115,6 +119,14 @@ export async function PATCH(
       return NextResponse.json({ error: "Entry fee must be a short text value." }, { status: 400 });
     }
 
+    const mediaError = listingMediaUpdateError({
+      logo: body.logo,
+      banner: body.banner,
+    });
+    if (mediaError) {
+      return NextResponse.json({ error: mediaError }, { status: 400 });
+    }
+
     if (body.applicationUrl !== undefined && body.applicationUrl !== null && String(body.applicationUrl).trim()) {
       const { isSafeUrl } = await import("@/lib/url-safety");
       if (!isSafeUrl(String(body.applicationUrl))) {
@@ -135,6 +147,12 @@ export async function PATCH(
         description: body.description !== undefined ? body.description : existing.description,
         category: body.category !== undefined ? body.category.toLowerCase() : existing.category,
         organization: body.organization !== undefined ? body.organization : existing.organization,
+        ...(body.logo !== undefined
+          ? { logo: normalizeListingMediaValue(body.logo) }
+          : {}),
+        ...(body.banner !== undefined
+          ? { banner: normalizeListingMediaValue(body.banner) }
+          : {}),
         location: body.location !== undefined ? body.location : existing.location,
         mode: body.mode !== undefined ? body.mode.toUpperCase() : existing.mode,
         eligibility: body.eligibility !== undefined ? body.eligibility : existing.eligibility,
