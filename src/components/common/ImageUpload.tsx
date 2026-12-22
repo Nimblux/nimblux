@@ -11,6 +11,7 @@ interface ImageUploadProps {
   value?: string | null;
   onChange: (url: string | null) => void;
   aspectRatio?: "1:1" | "16:9" | "any";
+  required?: boolean;
   className?: string;
   previewHeight?: string;
 }
@@ -22,6 +23,7 @@ export default function ImageUpload({
   value,
   onChange,
   aspectRatio = "any",
+  required = false,
   className = "",
   previewHeight = "h-40",
 }: ImageUploadProps) {
@@ -102,6 +104,7 @@ export default function ImageUpload({
         <div className="flex items-center justify-between">
           <label className="text-[11px] font-mono uppercase tracking-wider text-[#A9AAA5] font-semibold">
             {label}
+            {required && <span className="text-rose-400"> *</span>}
           </label>
           {aspectRatio !== "any" && (
             <span className="text-[10px] font-mono text-[#7E807B]">
