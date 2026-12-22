@@ -24,6 +24,7 @@ import CategoryCard from "@/components/cards/CategoryCard";
 import HackathonCard from "@/components/cards/HackathonCard";
 import QuickVerifyCertificate from "@/components/home/QuickVerifyCertificate";
 import RecommendedOpportunitiesStrip from "@/components/home/RecommendedOpportunitiesStrip";
+import FeaturedOpportunitiesCarousel from "@/components/home/FeaturedOpportunitiesCarousel";
 import HomeFaqSection from "@/components/home/HomeFaqSection";
 import { CATEGORIES } from "@/lib/constants";
 import { formatDate, getWorkModeBadge } from "@/lib/utils";
@@ -181,7 +182,7 @@ export default async function HomePage() {
       return true;
     })
     .sort((a, b) => Number(Boolean((b as any).featured)) - Number(Boolean((a as any).featured)))
-    .slice(0, 3);
+    .slice(0, 9);
   featuredOpportunities.forEach((opp) => seenSlugs.add(opp.slug));
 
   const trendingOpportunities = takeUnique(homeData.trendingOpportunities);
@@ -481,96 +482,34 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="flex gap-5 overflow-x-auto snap-x snap-mandatory pb-2 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
-            {featuredOpportunities.map((opp, index) => {
+          <FeaturedOpportunitiesCarousel
+            items={featuredOpportunities.map((opp) => {
               const financial = deriveFinancialDisplay(opp as any);
-              const modeBadge = getWorkModeBadge((opp as any).mode || "");
               const deadlineDate = opp.deadline ? new Date(opp.deadline as any) : null;
-              const daysLeft =
-                deadlineDate && !isNaN(deadlineDate.getTime())
-                  ? Math.ceil((deadlineDate.getTime() - now.getTime()) / 86400000)
-                  : null;
-              const reward =
-                financial.prizeLabel ||
-                (financial.compensationLabel !== "Compensation not disclosed"
-                  ? financial.compensationLabel
-                  : null);
-              const posterGradients = [
-                "from-[#2A2113] via-[#17130C] to-[#111615]",
-                "from-[#16211A] via-[#101713] to-[#111615]",
-                "from-[#1D1A14] via-[#14120E] to-[#111615]",
-              ];
-              return (
-                <Link
-                  key={opp.id}
-                  href={`/opportunity/${opp.slug}`}
-                  className="group w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-white/[0.08] bg-[#111615] transition-colors hover:border-[#D8B77A]/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A] md:w-auto md:max-w-none"
-                >
-                  {/* Portrait poster area */}
-                  <div className={`relative aspect-[4/5] overflow-hidden bg-gradient-to-b ${posterGradients[index % posterGradients.length]}`}>
-                    {(opp as any).banner ? (
-                      <img
-                        src={(opp as any).banner}
-                        alt={opp.title}
-                        loading="lazy"
-                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex flex-col justify-between p-5">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-[#D8B77A]">
-                          {(opp.opportunityType || opp.category || "Opportunity").replace(/_/g, " ")}
-                        </span>
-                        <div>
-                          <div className="text-[26px] font-bold leading-[1.12] tracking-tight text-[#F5F1E8] line-clamp-4">
-                            {opp.title}
-                          </div>
-                          <div className="mt-2 text-sm text-[#A9AAA5] truncate">{opp.organization}</div>
-                        </div>
-                      </div>
-                    )}
-                    <div className="absolute inset-x-0 top-0 flex flex-wrap items-center gap-2 p-3">
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur ${
-                          financial.feeType === "FREE"
-                            ? "bg-[#8FA58E]/20 border-[#8FA58E]/40 text-[#D7E8D6]"
-                            : "bg-[#090B0B]/70 border-[#D8B77A]/40 text-[#E7D5B2]"
-                        }`}
-                      >
-                        {financial.feeLabel}
-                      </span>
-                      <span className="inline-flex items-center rounded-full border border-white/[0.16] bg-[#090B0B]/70 px-2.5 py-1 text-[11px] font-semibold text-[#F5F1E8] backdrop-blur">
-                        {modeBadge.label}
-                      </span>
-                      {daysLeft !== null && daysLeft >= 0 && daysLeft <= 7 && (
-                        <span className="inline-flex items-center rounded-full border border-rose-400/40 bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-200 backdrop-blur">
-                          {daysLeft === 0 ? "Closes today" : daysLeft === 1 ? "1 day left" : `${daysLeft} days left`}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 p-4">
-                    <h3 className="text-[17px] font-bold leading-snug text-[#F5F1E8] line-clamp-2 group-hover:text-[#D8B77A] transition-colors">
-                      {opp.title}
-                    </h3>
-                    <div className="text-[13px] text-[#A9AAA5] truncate">{opp.organization}</div>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[12px] text-[#A9AAA5]">
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5 text-[#D8B77A]" aria-hidden="true" />
-                        {formatDate(opp.deadline as any)}
-                      </span>
-                      {reward && (
-                        <span className="inline-flex items-center gap-1 text-[#F5F1E8]">
-                          <Trophy className="w-3.5 h-3.5 text-[#D8B77A]" aria-hidden="true" />
-                          {reward}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </Link>
-              );
+              return {
+                id: String(opp.id),
+                slug: opp.slug,
+                title: opp.title,
+                organization: opp.organization || "",
+                categoryLabel: (opp.opportunityType || opp.category || "Opportunity").replace(/_/g, " "),
+                categoryKey: String(opp.category || opp.opportunityType || ""),
+                banner: (opp as any).banner || null,
+                feeLabel: financial.feeLabel,
+                isFree: financial.feeType === "FREE",
+                modeLabel: getWorkModeBadge((opp as any).mode || "").label,
+                daysLeft:
+                  deadlineDate && !isNaN(deadlineDate.getTime())
+                    ? Math.ceil((deadlineDate.getTime() - now.getTime()) / 86400000)
+                    : null,
+                deadlineLabel: formatDate(opp.deadline as any),
+                reward:
+                  financial.prizeLabel ||
+                  (financial.compensationLabel !== "Compensation not disclosed"
+                    ? financial.compensationLabel
+                    : null),
+              };
             })}
-          </div>
+          />
         </section>
       )}
 
