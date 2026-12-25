@@ -9,15 +9,13 @@ import SocialAuthButtons, { formatAuthErrorMessage } from "@/components/auth/Soc
 import SocialAccountLinkCard from "@/components/auth/SocialAccountLinkCard";
 import OtpVerificationCard from "@/components/auth/OtpVerificationCard";
 import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
+import { sanitizeRedirectPath } from "@/lib/url-safety";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawRedirect = searchParams.get("redirect");
-  const redirect =
-    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") && !rawRedirect.startsWith("/\\")
-      ? rawRedirect
-      : "/dashboard";
+  const redirect = sanitizeRedirectPath(rawRedirect);
   const urlError = searchParams.get("error");
   const linkPendingParam = searchParams.get("link_pending");
 
@@ -116,9 +114,9 @@ function LoginForm() {
 
   return (
     <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 rounded-[18px] bg-[#111615] border border-white/[0.08] shadow-2xl overflow-hidden">
+      <div className="nmx-auth-card max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 rounded-[18px] bg-[#111615] border border-white/[0.08] shadow-2xl overflow-hidden">
         {/* Left Side: Brand Story */}
-        <div className="lg:col-span-5 p-8 sm:p-10 bg-gradient-to-br from-[#0E1110] via-[#111615] to-[#090B0B] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col justify-between">
+        <div className="nmx-auth-story lg:col-span-5 p-8 sm:p-10 bg-gradient-to-br from-[#0E1110] via-[#111615] to-[#090B0B] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col justify-between">
           <div>
             <NimbluxLogo size="md" showTagline={false} href="/" />
             <div className="mt-8 space-y-4">
@@ -135,7 +133,8 @@ function LoginForm() {
             </div>
           </div>
 
-          <div className="pt-6 border-t border-white/[0.06] mt-8 space-y-2">
+          <img src="/discover/students.webp" alt="" className="nmx-auth-art hidden lg:block w-full h-auto mt-6" width={1536} height={1024} />
+          <div className="nmx-auth-trust pt-6 border-t border-white/[0.06] mt-8 space-y-2">
             <div className="flex items-center space-x-2 text-xs text-[#A9AAA5]">
               <ShieldCheck className="w-4 h-4 text-[#8FA58E]" />
               <span>Verified student & builder access</span>

@@ -1,3 +1,5 @@
+import { normalizeDiscoveryParams } from "@/lib/discovery-query-limits";
+import { serializeJsonLd } from "@/lib/json-ld";
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -106,6 +108,7 @@ export default async function CategoryPage({
   params,
   searchParams,
 }: CategoryPageProps) {
+  searchParams = normalizeDiscoveryParams(searchParams);
   const categorySlug = params.category.toLowerCase();
   const categoryMeta = CATEGORIES.find((c) => c.slug === categorySlug);
 
@@ -168,7 +171,7 @@ export default async function CategoryPage({
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbs) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbs) }}
       />
 
       {/* Category Header */}

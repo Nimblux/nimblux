@@ -1,3 +1,4 @@
+import { boundedPage, normalizeDiscoveryParams, isCacheableDiscoveryQuery } from "@/lib/discovery-query-limits";
 import type { Prisma } from "@prisma/client";
 import * as React from "react";
 import type { MetadataRoute } from "next";
@@ -270,7 +271,7 @@ export function buildOpportunityListWhere(params: {
   }
 
   if (ids) {
-    const idList = ids.split(",").map((i) => i.trim()).filter(Boolean);
+    const idList = ids.split(",").map((i) => i.trim()).filter(Boolean).slice(0,50);
     if (idList.length > 0) {
       where.id = { in: idList };
     }
@@ -599,7 +600,8 @@ export interface DirectoryQueryParams {
 }
 
 export async function getOpportunitiesDirectoryData(params: DirectoryQueryParams) {
-  const pageNum = Math.max(1, parseInt(params.page || "1", 10) || 1);
+  params = normalizeDiscoveryParams(params);
+  const pageNum = boundedPage(params.page);
   const pageSize = Math.min(50, Math.max(1, params.limit || 12));
   const sort = params.sort || "latest";
   const effectiveDeadline = params.deadline || params.status || "open";
@@ -628,6 +630,7 @@ export async function getOpportunitiesDirectoryData(params: DirectoryQueryParams
   return loadPublicWithResilience({
     cacheKey,
     route: "/opportunities",
+    useNextCache:isCacheableDiscoveryQuery(params),
     revalidateSeconds: 900,
     tags: ["opportunities"],
     fetcher: async () => {
@@ -662,7 +665,8 @@ export async function getOpportunitiesDirectoryData(params: DirectoryQueryParams
 }
 
 export async function getCategoryDirectoryData(categorySlug: string, params: DirectoryQueryParams) {
-  const pageNum = Math.max(1, parseInt(params.page || "1", 10) || 1);
+  params = normalizeDiscoveryParams(params);
+  const pageNum = boundedPage(params.page);
   const pageSize = 12;
   const sort = (params.sort || "latest").toLowerCase();
   const effectiveDeadline = (params.deadline || params.status || "open").toLowerCase();
@@ -688,6 +692,7 @@ export async function getCategoryDirectoryData(categorySlug: string, params: Dir
   return loadPublicWithResilience({
     cacheKey,
     route: `/${categorySlug}`,
+    useNextCache:isCacheableDiscoveryQuery(params),
     revalidateSeconds: 1800,
     tags: ["opportunities", `category:${categorySlug}`],
     fetcher: async () => {

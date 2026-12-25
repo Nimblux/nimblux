@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -29,24 +30,11 @@ export default function DashboardLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
+  const { user, sessionLoaded } = useClientSession();
+  const loading = !sessionLoaded;
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then((res) => res.json())
-      .then((data) => {
-        if (!data.user) {
-          router.push("/login?redirect=" + pathname);
-        } else {
-          setUser(data.user);
-        }
-      })
-      .catch(() => {
-        router.push("/login?redirect=" + pathname);
-      })
-      .finally(() => setLoading(false));
-  }, [pathname, router]);
+    if (sessionLoaded && !user) router.replace("/login?redirect=" + encodeURIComponent(pathname));
+  }, [sessionLoaded, user, pathname, router]);
 
   const navItems = [
     { label: "Overview", href: "/dashboard", icon: Compass },
@@ -64,7 +52,7 @@ export default function DashboardLayout({
     { label: "Settings & Privacy", href: "/dashboard/settings", icon: Settings },
   ];
 
-  if (loading) {
+  if (loading || !user) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center">
         <div className="w-8 h-8 rounded-full border-2 border-bronze-400 border-t-transparent animate-spin" />
@@ -73,7 +61,7 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <div className="nmx-workspace min-h-screen py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       {/* User Greeting & Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 mb-8 border-b border-charcoal-cardBorder gap-4">
         <div className="flex items-center space-x-4">
@@ -96,7 +84,7 @@ export default function DashboardLayout({
                 {user?.name}
               </h1>
               <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#D8B77A]/10 text-[#D8B77A] border border-[#D8B77A]/20 uppercase">
-                STUDENT
+                {user.role === "ADMIN" ? "ADMIN" : user.isOrganizer ? "ORGANIZER" : "STUDENT"}
               </span>
             </div>
             <p className="text-xs text-[#A9AAA5] mt-0.5 font-mono">
@@ -126,7 +114,7 @@ export default function DashboardLayout({
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex items-center space-x-2 overflow-x-auto pb-4 mb-8 border-b border-charcoal-cardBorder scrollbar-none">
+      <div className="nmx-workspace-tabs flex flex-wrap items-center gap-2 pb-4 mb-8 border-b border-charcoal-cardBorder">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           return (

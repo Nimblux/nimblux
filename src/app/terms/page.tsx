@@ -1,3 +1,4 @@
+import { serializeJsonLd } from "@/lib/json-ld";
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -25,7 +26,7 @@ export default function TermsOfServicePage() {
     <div className="relative min-h-screen bg-[#090B0B] text-[#F5F1E8]">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbSchema) }}
       />
 
       <section className="relative z-10 pt-20 pb-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">

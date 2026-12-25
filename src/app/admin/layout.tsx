@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 import { useRouter, usePathname } from "next/navigation";
 import AdminSidebar from "@/components/layout/AdminSidebar";
 import { Shield, Lock, ArrowLeft } from "lucide-react";
@@ -13,31 +14,14 @@ export default function AdminLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [adminUser, setAdminUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [authorized, setAuthorized] = useState(false);
-
+  const { user: adminUser, sessionLoaded } = useClientSession();
+  const loading = !sessionLoaded;
+  const authorized = adminUser?.role === "ADMIN";
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then((res) => res.json())
-      .then((data) => {
-        if (!data.user) {
-          router.push(`/login?redirect=${pathname}`);
-        } else if (data.user.role !== "ADMIN") {
-          setAuthorized(false);
-          setLoading(false);
-        } else {
-          setAdminUser(data.user);
-          setAuthorized(true);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        router.push(`/login?redirect=${pathname}`);
-      });
-  }, [pathname, router]);
+    if (sessionLoaded && !adminUser) router.replace("/login?redirect=" + encodeURIComponent(pathname));
+  }, [sessionLoaded, adminUser, pathname, router]);
 
-  if (loading) {
+  if (loading || !adminUser) {
     return (
       <div className="min-h-screen bg-charcoal-950 flex items-center justify-center">
         <div className="text-center space-y-3">
@@ -79,7 +63,7 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-charcoal-950 text-ivory-100 flex flex-col md:flex-row">
+    <div className="nmx-workspace min-h-screen bg-charcoal-950 text-ivory-100 flex flex-col md:flex-row">
       {/* Fixed Admin Sidebar */}
       <AdminSidebar />
 

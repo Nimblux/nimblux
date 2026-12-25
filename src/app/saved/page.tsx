@@ -14,6 +14,7 @@ import {
   Layers,
   ExternalLink,
 } from "lucide-react";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 import OpportunityCard from "@/components/cards/OpportunityCard";
 import { formatDate, getDaysRemaining } from "@/lib/utils";
 
@@ -34,60 +35,42 @@ export default function SavedOpportunitiesPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [isGuest, setIsGuest] = useState(false);
 
-  const fetchSaved = async () => {
-    try {
-      const meRes = await fetch("/api/auth/me");
-      const meData = meRes.ok ? await meRes.json() : { user: null };
-      if (!meData?.user) {
-        setIsGuest(true);
-        loadGuestBookmarks();
-        return;
-      }
-      const res = await fetch("/api/bookmarks");
-      if (res.ok) {
-        const data = await res.json();
-        setOpportunities(data.opportunities || []);
-        setIsGuest(false);
-      } else {
-        setIsGuest(true);
-        loadGuestBookmarks();
-      }
-    } catch {
-      setIsGuest(true);
-      loadGuestBookmarks();
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadGuestBookmarks = () => {
-    try {
-      const raw = localStorage.getItem("nimblux_guest_bookmarks");
-      if (raw) {
-        const ids = JSON.parse(raw);
-        if (Array.isArray(ids) && ids.length > 0) {
-          fetch(`/api/opportunities?ids=${ids.join(",")}`)
-            .then((r) => r.json())
-            .then((data) => {
-              if (data.opportunities) {
-                setOpportunities(
-                  data.opportunities.map((o: any) => ({
-                    ...o,
-                    isBookmarked: true,
-                    applicationStatus: "SAVED",
-                  }))
-                );
-              }
-            })
-            .catch(() => {});
-        }
-      }
-    } catch {}
-  };
-
+  const {user, sessionLoaded} = useClientSession();
   useEffect(() => {
-    fetchSaved();
-  }, []);
+    if (!sessionLoaded) return;
+    let cancelled = false;
+    setLoading(true);
+    setIsGuest(!user);
+    const load = async () => {
+      try {
+        if (user) {
+          const res = await fetch("/api/bookmarks", {cache:"no-store"});
+          if (!res.ok) throw new Error("Saved opportunities unavailable");
+          const data = await res.json();
+          if (!cancelled) setOpportunities(data.opportunities || []);
+          return;
+        }
+        const parsed = JSON.parse(localStorage.getItem("nimblux_guest_bookmarks") || "[]");
+        const ids = Array.isArray(parsed) ? Array.from(new Set<string>(parsed.filter((id:unknown) => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id)))) : [];
+        let opportunities: any[] = [];
+        // Batch sequentially so a large saved list never creates a request burst.
+        for (let i = 0; i < ids.length && !cancelled; i += 50) {
+          const query = new URLSearchParams({ids:ids.slice(i,i+50).join(","),limit:"50",includeExpired:"true"});
+          const res = await fetch("/api/opportunities?" + query);
+          if (!res.ok) throw new Error("Saved opportunities unavailable");
+          const data = await res.json();
+          opportunities = opportunities.concat((data.opportunities || []).map((o:any) => ({...o,isBookmarked:true,applicationStatus:"SAVED"})));
+        }
+        if (!cancelled) setOpportunities(opportunities);
+      } catch {
+        if (!cancelled) setOpportunities([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [user, sessionLoaded]);
 
   const handleStatusChange = async (opportunityId: string, newStatus: string) => {
     setOpportunities((prev) =>

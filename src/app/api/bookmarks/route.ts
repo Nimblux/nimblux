@@ -3,6 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+const validStatuses = ["SAVED", "INTERESTED", "APPLIED", "UNDER_REVIEW", "SHORTLISTED", "INTERVIEW", "SELECTED", "REJECTED", "WITHDRAWN"];
+const validId = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id);
+const validStatus = (status: unknown): status is string => typeof status === "string" && validStatuses.includes(status);
+async function publicOpportunityExists(id: string) {
+  return !!await prisma.opportunity.findFirst({ where: { id, status: "APPROVED" }, select: { id: true } });
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -49,7 +55,7 @@ export async function GET(req: NextRequest) {
     );
   } catch (error: any) {
     return NextResponse.json(
-      { error: error.message },
+      { error: "Unable to complete bookmark request" },
       { status: 500, headers: { "Cache-Control": "private, no-store" } }
     );
   }
@@ -62,8 +68,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
 
-    const { opportunityId, status } = await req.json();
-    if (!opportunityId) {
+    const { opportunityId, status } = await req.json().catch(() => ({}));
+    if (!validId(opportunityId) || (status !== undefined && !validStatus(status))) {
       return NextResponse.json({ error: "opportunityId required" }, { status: 400 });
     }
 
@@ -82,6 +88,7 @@ export async function POST(req: NextRequest) {
       });
       return NextResponse.json({ saved: false, message: "Bookmark removed" });
     } else {
+      if (!await publicOpportunityExists(opportunityId)) return NextResponse.json({ error: "Opportunity unavailable" }, { status: 404 });
       const created = await prisma.bookmark.create({
         data: {
           userId: user.id,
@@ -92,7 +99,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ saved: true, message: "Opportunity saved", bookmark: created });
     }
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Unable to complete bookmark request" }, { status: 500 });
   }
 }
 
@@ -103,26 +110,12 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { opportunityId, status, notes } = await req.json();
-    if (!opportunityId || !status) {
-      return NextResponse.json({ error: "opportunityId and status required" }, { status: 400 });
+    const { opportunityId, status, notes } = await req.json().catch(() => ({}));
+    if (!validId(opportunityId) || !validStatus(status) || (notes !== undefined && notes !== null && (typeof notes !== "string" || notes.length > 4000))) {
+      return NextResponse.json({ error: "Invalid application tracking input" }, { status: 400 });
     }
-
-    const validStatuses = [
-      "SAVED",
-      "INTERESTED",
-      "APPLIED",
-      "UNDER_REVIEW",
-      "SHORTLISTED",
-      "INTERVIEW",
-      "SELECTED",
-      "REJECTED",
-      "WITHDRAWN",
-    ];
-
-    if (!validStatuses.includes(status)) {
-      return NextResponse.json({ error: "Invalid tracking status" }, { status: 400 });
-    }
+    const existing = await prisma.bookmark.findUnique({ where: { userId_opportunityId: { userId: user.id, opportunityId } }, select: { id: true } });
+    if (!existing && !await publicOpportunityExists(opportunityId)) return NextResponse.json({ error: "Opportunity unavailable" }, { status: 404 });
 
     const updated = await prisma.bookmark.upsert({
       where: {
@@ -145,7 +138,7 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true, bookmark: updated });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Unable to complete bookmark request" }, { status: 500 });
   }
 }
 
@@ -156,34 +149,25 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { opportunityIds } = await req.json();
+    const { opportunityIds } = await req.json().catch(() => ({}));
     if (!Array.isArray(opportunityIds) || opportunityIds.length === 0) {
       return NextResponse.json({ success: true, synced: 0 });
     }
 
-    let synced = 0;
-    for (const oppId of opportunityIds) {
-      try {
-        await prisma.bookmark.upsert({
-          where: {
-            userId_opportunityId: {
-              userId: user.id,
-              opportunityId: oppId,
-            },
-          },
-          update: {},
-          create: {
-            userId: user.id,
-            opportunityId: oppId,
-            status: "SAVED",
-          },
-        });
-        synced++;
-      } catch {}
+    if (opportunityIds.length > 50 || !opportunityIds.every(validId)) {
+      return NextResponse.json({ error: "Invalid or excessive opportunity IDs" }, { status: 400 });
     }
+    const approved = await prisma.opportunity.findMany({
+      where: { id: { in: Array.from(new Set<string>(opportunityIds)) }, status: "APPROVED" }, select: { id: true }
+    });
+    await prisma.bookmark.createMany({
+      data: approved.map(({ id }) => ({ userId: user.id, opportunityId: id, status: "SAVED" })),
+      skipDuplicates: true,
+    });
+    const synced = approved.length;
 
     return NextResponse.json({ success: true, synced });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Unable to complete bookmark request" }, { status: 500 });
   }
 }

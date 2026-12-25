@@ -1,3 +1,4 @@
+import { boundedText, boundedPage, boundedIds, isCacheableDiscoveryQuery, normalizeDiscoveryParams } from "@/lib/discovery-query-limits";
 import { revalidateOpportunityCaches } from "@/lib/revalidate-public";
 import { registrationFeeInput } from "@/lib/opportunity-fees";
 import { NextRequest, NextResponse } from "next/server";
@@ -14,27 +15,31 @@ import { requiredListingMediaError } from "@/lib/opportunity-media";
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const q = searchParams.get("q") || undefined;
-    const category = searchParams.get("category") || undefined;
-    const type = searchParams.get("type") || undefined;
-    const mode = searchParams.get("mode") || undefined;
-    const paid = searchParams.get("paid") || undefined;
-    const comp = searchParams.get("comp") || undefined;
-    const fee = searchParams.get("fee") || undefined;
-    const skills = searchParams.get("skills") || undefined;
-    const location = searchParams.get("location") || undefined;
-    const experience = searchParams.get("experience") || undefined;
-    const education = searchParams.get("education") || undefined;
-    const deadline = searchParams.get("deadline") || undefined;
-    const verified = searchParams.get("verified") || undefined;
-    const sort = searchParams.get("sort") || "latest";
-    const featured = searchParams.get("featured") || undefined;
-    const includeExpired = searchParams.get("includeExpired") || undefined;
-    const idsParam = searchParams.get("ids") || undefined;
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const q = boundedText(searchParams.get("q"));
+    const category = boundedText(searchParams.get("category"),60);
+    const type = boundedText(searchParams.get("type"),60);
+    const mode = boundedText(searchParams.get("mode"),60);
+    const paid = boundedText(searchParams.get("paid"),60);
+    const comp = boundedText(searchParams.get("comp"),60);
+    const fee = boundedText(searchParams.get("fee"),60);
+    const skills = boundedText(searchParams.get("skills"));
+    const location = boundedText(searchParams.get("location"));
+    const experience = boundedText(searchParams.get("experience"),60);
+    const education = boundedText(searchParams.get("education"),60);
+    const deadline = boundedText(searchParams.get("deadline"),60);
+    const verified = boundedText(searchParams.get("verified"),60);
+    const sort = boundedText(searchParams.get("sort"),40) || "latest";
+    const featured = boundedText(searchParams.get("featured"),60);
+    const includeExpired = boundedText(searchParams.get("includeExpired"),60);
+    const idsParam = boundedIds(searchParams.get("ids"));
+    const page = boundedPage(searchParams.get("page"));
     const limitParam = searchParams.get("limit");
     const pageSize = Math.min(50, Math.max(1, parseInt(limitParam || "12", 10) || 12));
 
+    const input = { category,mode,paid,comp,fee,experience,education,deadline,verified,sort,featured,includeExpired };
+    const normalized = normalizeDiscoveryParams(input);
+    const canonical = Object.entries(input).every(([key,value]) => !value || !!normalized[key as keyof typeof normalized]);
+    const cacheable = canonical && isCacheableDiscoveryQuery({q,skills,location,ids:idsParam,page:String(page),type,limit:pageSize});
     const currentUser = await getCurrentUser();
     const cacheKey = `api:opportunities:${JSON.stringify({
       q: q?.trim().toLowerCase() || "",
@@ -61,6 +66,7 @@ export async function GET(req: NextRequest) {
     const publicRes = await loadPublicWithResilience({
       cacheKey,
       route: "/api/opportunities",
+      useNextCache:cacheable,
       revalidateSeconds: 300,
       tags: ["opportunities"],
       fetcher: async () => {
@@ -140,6 +146,9 @@ export async function GET(req: NextRequest) {
 
     const enriched = publicRes.data.opportunities.map((opp: any) => ({
       ...opp,
+      rejectionReason: undefined,
+      approvedById: undefined,
+      meetingUrl: undefined,
       isBookmarked: bookmarkedIds.has(opp.id),
       applicationsCount: opp._count?.applications ?? opp.applicationsCount ?? 0,
       registrationsCount: opp._count?.registrations ?? opp.registrationsCount ?? 0,
@@ -158,9 +167,10 @@ export async function GET(req: NextRequest) {
       },
       {
         headers: {
-          "Cache-Control": currentUser
+          "Vary": "Cookie",
+          "Cache-Control": currentUser || req.cookies.has("nimblux_session")
             ? "private, no-store"
-            : publicRes.status === "stale_fallback"
+            : !cacheable || publicRes.status === "stale_fallback"
             ? "no-store"
             : "public, s-maxage=300, stale-while-revalidate=900",
         },
@@ -168,7 +178,7 @@ export async function GET(req: NextRequest) {
     );
   } catch (error: any) {
     return NextResponse.json(
-      { error: error.message || "Failed to fetch opportunities", retryable: true },
+      { error: "Failed to fetch opportunities", retryable: true },
       { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }

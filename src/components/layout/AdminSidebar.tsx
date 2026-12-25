@@ -43,7 +43,7 @@ export default function AdminSidebar() {
         }
       })
       .catch(() => {});
-  }, [pathname]);
+  }, []);
 
   const navItems = [
     {

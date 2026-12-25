@@ -1,3 +1,5 @@
+import { normalizeDiscoveryParams } from "@/lib/discovery-query-limits";
+import { serializeJsonLd } from "@/lib/json-ld";
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -84,6 +86,7 @@ export function generateMetadata({ searchParams }: PageProps): Metadata {
 }
 
 export default async function OpportunitiesPage({ searchParams }: PageProps) {
+  searchParams = normalizeDiscoveryParams(searchParams);
   const {
     q,
     category,
@@ -182,11 +185,11 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbs) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbs) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemList) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(itemList) }}
       />
 
       {/* Header */}

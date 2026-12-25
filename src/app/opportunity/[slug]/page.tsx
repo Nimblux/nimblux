@@ -1,3 +1,4 @@
+import { serializeJsonLd } from "@/lib/json-ld";
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -88,7 +89,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           <script
             key={idx}
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }}
+            dangerouslySetInnerHTML={{ __html: serializeJsonLd(s) }}
           />
         ))}
         {pubRes.status === "stale_fallback" && (
@@ -158,7 +159,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
         <script
           key={idx}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(s) }}
         />
       ))}
       <OpportunityDetailClient
