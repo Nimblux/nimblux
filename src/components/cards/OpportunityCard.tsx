@@ -253,6 +253,7 @@ export default function OpportunityCard({
 
       {/* Main Card Body */}
       <div className="nmx-card-body p-5 space-y-3">
+        <div className="nmx-card-identity space-y-3">
         {/* Organization Header */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center space-x-3 min-w-0">
@@ -295,10 +296,12 @@ export default function OpportunityCard({
                 <span className="text-xs text-[#A9AAA5]">
                   {modeBadge.label}
                 </span>
-                <span className="inline-flex items-center space-x-0.5 text-[11px] text-[#7E807B] truncate max-w-[140px]">
-                  <MapPin className="w-2.5 h-2.5 flex-shrink-0" />
-                  <span className="truncate">{opportunity.location}</span>
-                </span>
+                {opportunity.location && opportunity.location.trim().toLowerCase() !== modeBadge.label.trim().toLowerCase() && (
+                  <span className="nmx-card-location inline-flex items-center space-x-0.5 text-[11px] text-[#7E807B] truncate max-w-[140px]">
+                    <MapPin className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{opportunity.location}</span>
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -340,6 +343,7 @@ export default function OpportunityCard({
             {opportunity.title}
           </h3>
         </Link>
+        </div>
 
         {/* Fee + deadline urgency badges (decision info first) */}
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Fee and deadline">

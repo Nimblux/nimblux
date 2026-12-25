@@ -83,11 +83,11 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
   return (
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
       {/* A quiet, content-first directory heading; no decorative gradient. */}
-      <section className="nmx-hackathon-hero rounded-2xl bg-charcoal-card border border-charcoal-cardBorder p-6 sm:p-8">
+      <section data-category="hackathons" className="nmx-hackathon-hero nmx-listing-hero rounded-2xl bg-charcoal-card border border-charcoal-cardBorder p-6 sm:p-8">
         <Link href="/opportunities" className="text-sm text-ivory-500 hover:underline">All opportunities</Link>
         <div className="mt-3 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
           <div className="max-w-3xl">
-            <p className="text-sm font-semibold text-ivory-400 mb-2">Hackathons</p>
+            <p className="nmx-hero-kicker text-sm font-semibold mb-2">Explore hackathons</p>
             <h1 className="font-bold text-3xl sm:text-4xl text-ivory-100 tracking-tight leading-tight">
               Upcoming Hackathons for College Students in India
             </h1>
@@ -95,13 +95,18 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
               Find online and in-person hackathons, compare registration deadlines, prizes and eligibility, and explore past events.
             </p>
           </div>
-          <Link
-            href="/organize-hackathon"
-            className="nmx-directory-secondary inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-charcoal-cardBorder text-sm font-semibold text-ivory-100 transition-colors shrink-0"
-          >
-            <PlusCircle className="w-4 h-4" />
-            Organize a hackathon
-          </Link>
+          <div className="nmx-hero-insight rounded-xl p-4 lg:min-w-[240px]">
+            <div className="flex items-center gap-3">
+              <span className="nmx-hero-icon"><Trophy className="w-5 h-5" aria-hidden="true" /></span>
+              <div>
+                <p className="nmx-hero-count">{openEntries.length}</p>
+                <p className="text-sm text-ivory-500">Open registrations</p>
+              </div>
+            </div>
+            <Link href="/organize-hackathon" className="nmx-hero-link mt-4 inline-flex items-center gap-2 text-sm font-semibold hover:underline">
+              <PlusCircle className="w-4 h-4" aria-hidden="true" /> Organize a hackathon
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -237,7 +242,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
           {openEntries.length > 0 && (
             <section aria-label="Open and upcoming hackathons">
               <h2 className="text-xl font-bold text-ivory-100 mb-4">Open &amp; Upcoming</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {openEntries.map(renderEntry)}
               </div>
             </section>
@@ -245,7 +250,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
           {pastEntries.length > 0 && (
             <section aria-label="Past and closed hackathons">
               <h2 className="text-lg font-bold text-ivory-400 mb-5">Past &amp; Closed</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {pastEntries.map(renderEntry)}
               </div>
             </section>

@@ -13,11 +13,12 @@ const event: HackathonCardData = {
  hasPrizePool:true,totalPrizePool:"10000",prizeCurrency:"INR",status:"PUBLISHED",verified:true,
 };
 describe("Clean public directory layout",()=>{
- it("keeps the hackathon header and cards neutral rather than dark gradient panels",()=>{
+ it("uses category accents with readable card bodies rather than dark gradient panels",()=>{
    expect(hackathons).not.toContain("bg-forest-radial");
    expect(hackathons).toContain("nmx-hackathon-hero");
    expect(css).toContain(".nmx-directory-card,html.light .nmx-native-hackathon-card {background:#fff!important");
-   expect(css).not.toContain('.nmx-directory-card[data-category=');
+   expect(css).toContain("--nmx-hero-tint:#edf0ff");
+   expect(css).toContain(".nmx-card-identity {background:var(--nmx-card-tint)");
  });
  it("renders native events without inventing cover images and preserves registration details",()=>{
    const html=renderToStaticMarkup(React.createElement(HackathonCard,{hackathon:event}));

@@ -421,14 +421,42 @@ html.light .nmx-search-control input,html.light .nmx-search-control select {colo
 html.light .nmx-search-control input::placeholder {color:var(--nmx-muted)!important}
 
 /* Minimal directory surfaces: leave Discover's reference cards untouched. */
-html.light .nmx-hackathon-hero,html.light .nmx-category-hero {background:#fff!important;border-color:#e0e2ed!important;box-shadow:none!important}
+html.light .nmx-listing-hero {background:var(--nmx-hero-tint,#edf0ff)!important;border-color:var(--nmx-accent-border,#daddf7)!important;box-shadow:none!important}
+html.light :is(.nmx-listing-hero,.nmx-directory-card,.nmx-native-hackathon-card) {
+  --nmx-hero-tint:#edf0ff;--nmx-card-tint:#f3f4ff;--nmx-accent:#5149b7;--nmx-accent-border:#daddf7;
+}
+html.light :is(.nmx-listing-hero,.nmx-directory-card)[data-category="internships"] {
+  --nmx-hero-tint:#fbefdd;--nmx-card-tint:#fff6e9;--nmx-accent:#8b531d;--nmx-accent-border:#efdbc0;
+}
+html.light :is(.nmx-listing-hero,.nmx-directory-card)[data-category="scholarships"] {
+  --nmx-hero-tint:#e1f2ec;--nmx-card-tint:#eef8f3;--nmx-accent:#236b56;--nmx-accent-border:#cde5da;
+}
+html.light :is(.nmx-listing-hero,.nmx-directory-card)[data-category="jobs"] {
+  --nmx-hero-tint:#e5effc;--nmx-card-tint:#eff5fc;--nmx-accent:#285a92;--nmx-accent-border:#d0e1f5;
+}
+html.light :is(.nmx-listing-hero,.nmx-directory-card)[data-category="competitions"] {
+  --nmx-hero-tint:#f7e9f1;--nmx-card-tint:#fcf2f7;--nmx-accent:#965178;--nmx-accent-border:#ead5e2;
+}
+html.light :is(.nmx-listing-hero,.nmx-directory-card)[data-category="events"] {
+  --nmx-hero-tint:#e8eef9;--nmx-card-tint:#f0f4fc;--nmx-accent:#415b94;--nmx-accent-border:#d6dff1;
+}
+html.light .nmx-hero-kicker {color:var(--nmx-accent);letter-spacing:0}
+html.light .nmx-hero-insight {background:rgba(255,255,255,.72);border:1px solid var(--nmx-accent-border);color:var(--nmx-ink)}
+html.light .nmx-hero-icon {display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border-radius:10px;background:var(--nmx-hero-tint);color:var(--nmx-accent)}
+html.light .nmx-hero-count {font-family:var(--nmx-display-font);font-size:1.6rem!important;font-weight:750;line-height:1.2!important;color:var(--nmx-ink)}
+html.light .nmx-hero-link {color:var(--nmx-accent)!important}
+html.light .nmx-card-identity {background:var(--nmx-card-tint);margin:-20px -20px 0;padding:18px 20px 16px;border-bottom:1px solid var(--nmx-accent-border)}
+html.light .nmx-card-identity .nmx-card-meta {color:var(--nmx-accent)}
+html.light .nmx-card-identity .nmx-card-meta > span:first-child {color:var(--nmx-accent)!important;font-weight:600}
+html.light .nmx-card-identity .nmx-card-meta > span.nmx-card-location::before {content:none}
+
 html.light .nmx-hackathon-controls {background:#fff!important;border-color:#e0e2ed!important}
 html.light .nmx-directory-secondary {background:#fff;border-color:#d8dbea!important;color:var(--nmx-ink)!important}
 html.light .nmx-directory-secondary:hover {background:#f2f3fa}
 html.light .nmx-directory-card,html.light .nmx-native-hackathon-card {background:#fff!important;border-color:#e0e2ed!important;box-shadow:none!important}
 html.light .nmx-directory-card:hover,html.light .nmx-native-hackathon-card:hover {border-color:#bfb9f1!important;box-shadow:0 4px 14px rgba(36,34,84,.06)!important}
 html.light .nmx-card-meta > span + span::before {content:"·";margin-right:.35rem;color:#737b92}
-html.light .nmx-card-meta > span:last-child::before {content:none}
+
 html.light .nmx-card-eligibility {color:var(--nmx-copy)!important}
 html.light .nmx-card-footer {background:#fafbfe!important;border-color:#e8eaf2!important}
 html.light .nmx-native-hackathon-card h3 {font-family:var(--nmx-display-font);font-size:1.125rem;font-weight:700;color:var(--nmx-ink)!important;line-height:1.35}

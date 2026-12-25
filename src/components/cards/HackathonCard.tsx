@@ -56,13 +56,14 @@ export default function HackathonCard({ hackathon, compact = false }: HackathonC
   const [coverError, setCoverError] = useState(false);
 
   return (
-    <article className="nmx-native-hackathon-card group relative rounded-xl bg-charcoal-card border border-charcoal-cardBorder transition-colors flex flex-col overflow-hidden">
+    <article data-category="hackathons" className="nmx-native-hackathon-card group relative rounded-xl bg-charcoal-card border border-charcoal-cardBorder transition-colors flex flex-col overflow-hidden">
       {!compact && hackathon.coverImage && !coverError && (
         <div className="nmx-hackathon-cover h-36 w-full overflow-hidden">
           <img src={hackathon.coverImage} alt="" loading="lazy" className="w-full h-full object-cover" onError={() => setCoverError(true)} />
         </div>
       )}
       <div className="p-5 space-y-3 flex-1">
+        <div className="nmx-card-identity space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 shrink-0 rounded-lg bg-charcoal-900 border border-charcoal-cardBorder flex items-center justify-center overflow-hidden p-1.5">
@@ -77,7 +78,7 @@ export default function HackathonCard({ hackathon, compact = false }: HackathonC
                 <span className="text-sm font-semibold text-ivory-100 truncate">{hackathon.organizerName}</span>
                 {hackathon.verified && <span title="Source checked by NIMBLUX"><ShieldCheck className="w-4 h-4 shrink-0 text-forest-400" /></span>}
               </div>
-              <div className="text-xs text-ivory-500 truncate">{modeBadge.label}{hackathon.location ? " · " + hackathon.location : ""}</div>
+              <div className="text-xs text-ivory-500 truncate">{modeBadge.label}{hackathon.location && hackathon.location.toLowerCase()!==modeBadge.label.toLowerCase() ? " · " + hackathon.location : ""}</div>
             </div>
           </div>
           {hackathon.featured && (
@@ -89,6 +90,7 @@ export default function HackathonCard({ hackathon, compact = false }: HackathonC
         <Link href={`/hackathon/${hackathon.slug}`} prefetch={false} className="block hover:underline decoration-1 underline-offset-4">
           <h3 className="font-bold text-lg text-ivory-100 line-clamp-2">{hackathon.title}</h3>
         </Link>
+        </div>
         {hackathon.status === "COMPLETED" && (
           <span className="inline-block rounded-full border border-charcoal-cardBorder bg-charcoal-900 px-2.5 py-1 text-xs font-medium text-ivory-500">Concluded</span>
         )}

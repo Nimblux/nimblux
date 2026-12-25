@@ -175,7 +175,7 @@ export default async function CategoryPage({
       />
 
       {/* Category Header */}
-      <div className="nmx-category-hero mb-6 rounded-2xl p-6 sm:p-8 bg-[#111615] border border-white/[0.08]">
+      <div data-category={categorySlug} className="nmx-category-hero nmx-listing-hero mb-6 rounded-2xl p-6 sm:p-8 bg-[#111615] border border-white/[0.08]">
         <Link
           href="/opportunities"
           className="inline-flex items-center space-x-1.5 text-xs text-[#A9AAA5] hover:text-[#D8B77A] font-mono mb-3 transition-colors"
@@ -183,13 +183,26 @@ export default async function CategoryPage({
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>All Opportunities</span>
         </Link>
-        <p className="text-sm font-semibold text-[#A9AAA5] mb-2">{categoryMeta.name}</p>
-        <h1 className="font-[700] text-3xl sm:text-4xl text-[#F5F1E8] tracking-tight">
-          {categoryMeta.name} for Students & Freshers
-        </h1>
-        <p className="mt-2 text-xs sm:text-sm text-[#A9AAA5] max-w-2xl leading-relaxed">
-          {categoryMeta.description} Compare eligibility, deadlines and registration requirements before applying.
-        </p>
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+          <div className="max-w-3xl">
+            <p className="nmx-hero-kicker text-sm font-semibold mb-2">Explore {categoryMeta.name.toLowerCase()}</p>
+            <h1 className="font-[700] text-3xl sm:text-4xl text-[#F5F1E8] tracking-tight">
+              {categoryMeta.name} for Students{["internships","jobs"].includes(categorySlug) ? " & Freshers" : ""}
+            </h1>
+            <p className="mt-3 text-sm text-[#A9AAA5] max-w-2xl leading-relaxed">
+              {categoryMeta.description} Compare eligibility, deadlines and registration requirements before applying.
+            </p>
+          </div>
+          {res.status !== "unavailable" && (
+            <div className="nmx-hero-insight rounded-xl p-4 lg:min-w-[205px] flex items-center gap-3">
+              <span className="nmx-hero-icon"><ShieldCheck className="h-5 w-5" aria-hidden="true" /></span>
+              <div>
+                <p className="nmx-hero-count">{totalCount}</p>
+                <p className="text-sm text-[#A9AAA5]">Matching listings</p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {categorySlug === "workshops" && (
