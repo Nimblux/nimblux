@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description:
     "Explore top student engineers ranked by verifiable NIMBLUX credentials, showcase projects, and hackathon participation.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/leaderboard",
+    canonical: "https://www.nimblux.in/leaderboard",
   },
   robots: { index: true, follow: true },
   openGraph: {
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     title: "NIMBLUX Student Builder Leaderboard",
     description:
       "Student builder rankings grounded in verifiable certificates and shipped projects.",
-    url: "https://www.nimblux.xyz/leaderboard",
+    url: "https://www.nimblux.in/leaderboard",
   },
   twitter: {
     card: "summary_large_image",

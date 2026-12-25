@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description:
     "Find verified internships, hackathons, jobs and scholarships for students in India — eligibility, fees and deadlines clear before you apply.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/",
+    canonical: "https://www.nimblux.in/",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "NIMBLUX — Verified Internships, Hackathons & Scholarships",
     description:
       "Find verified internships, hackathons, jobs and scholarships for students in India — eligibility, fees and deadlines clear before you apply.",
-    url: "https://www.nimblux.xyz/",
+    url: "https://www.nimblux.in/",
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
   },
   twitter: {

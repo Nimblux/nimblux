@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: "NIMBLUX Certificates & Credential Verification",
   description:
     "Verify official NIMBLUX event, hackathon, internship, and workshop certificates with unique credential IDs and QR verification.",
-  alternates: { canonical: "https://www.nimblux.xyz/certificates" },
+  alternates: { canonical: "https://www.nimblux.in/certificates" },
 };
 
 export default function CertificatesLandingPage() {

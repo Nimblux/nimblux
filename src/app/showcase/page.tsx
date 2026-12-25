@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description:
     "Browse real student software projects, hackathon prototypes, open-source tools, and live engineering demos on NIMBLUX.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/showcase",
+    canonical: "https://www.nimblux.in/showcase",
   },
   robots: { index: true, follow: true },
   openGraph: {
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     title: "NIMBLUX Student Innovation Showcase",
     description:
       "Discover student-built software projects, GitHub repositories, and live hackathon demos.",
-    url: "https://www.nimblux.xyz/showcase",
+    url: "https://www.nimblux.in/showcase",
   },
   twitter: {
     card: "summary_large_image",

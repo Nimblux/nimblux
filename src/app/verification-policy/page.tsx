@@ -23,14 +23,14 @@ export const metadata: Metadata = {
   description:
     "Learn about NIMBLUX's 5-step human verification standard. How we vet student internships, detect application scams, verify stipends, and retire expired listings.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/verification-policy",
+    canonical: "https://www.nimblux.in/verification-policy",
   },
 };
 
 export default function VerificationPolicyPage() {
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Verification Policy", url: "https://www.nimblux.xyz/verification-policy" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Verification Policy", url: "https://www.nimblux.in/verification-policy" },
   ]);
 
   return (

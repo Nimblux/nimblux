@@ -1,3 +1,4 @@
+import { publicSiteOrigin } from "@/lib/site-origin";
 import nodemailer, { type Transporter, type SendMailOptions } from "nodemailer";
 import { escapeHtml } from "./security";
 
@@ -82,7 +83,7 @@ function generateOtpHtml(otp: string, name?: string): string {
   const safeName = name ? escapeHtml(name) : "";
   const greeting = safeName ? `Hi ${safeName},` : "Hello,";
   const safeOtp = escapeHtml(otp);
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "");
+  const appUrl = publicSiteOrigin(process.env.NEXT_PUBLIC_APP_URL);
 
   return `<!DOCTYPE html>
 <html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -278,7 +279,7 @@ If you did not request this code, you can safely ignore this email.
 --------------------------------------------------
 
 Sent securely by NIMBLUX Platform (admin@nimblux.xyz)
-https://nimblux.xyz
+https://www.nimblux.in
 `;
 }
 
@@ -426,7 +427,7 @@ export async function sendNewsletterConfirmationEmail(
     <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.06); margin: 24px 0;" />
     <p style="font-size: 11px; color: #7E807B;">
       NIMBLUX • Technology • Innovation • Community<br/>
-      https://www.nimblux.xyz
+      https://www.nimblux.in
     </p>
   </div>
 </body>

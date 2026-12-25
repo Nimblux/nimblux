@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Find frontend, backend, and full-stack software development internships in India and remote. Verified tech stacks including React, Next.js, Python, Java, and Go.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/software-development-internships",
+    canonical: "https://www.nimblux.in/software-development-internships",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Software Development Internships for Students & Freshers | NIMBLUX",
     description:
       "Verified software engineering and developer internships. Apply directly to tech teams building real products.",
-    url: "https://www.nimblux.xyz/software-development-internships",
+    url: "https://www.nimblux.in/software-development-internships",
   },
   twitter: {
     card: "summary_large_image",
@@ -54,7 +54,7 @@ export default async function SoftwareDevelopmentInternshipsPage() {
       title="Software Development Internships for Students & Freshers"
       eyebrow="FRONTEND • BACKEND • FULL-STACK ROLES"
       description="Discover software engineering internships across top product companies and venture-backed engineering teams. Work on real microservices, modern web apps, APIs, and scalable infrastructure."
-      canonicalUrl="https://www.nimblux.xyz/software-development-internships"
+      canonicalUrl="https://www.nimblux.in/software-development-internships"
       opportunities={res.data ?? []}
       status={res.status}
       fetchedAt={res.fetchedAt}

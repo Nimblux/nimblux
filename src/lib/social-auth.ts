@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { PRIMARY_SITE_ORIGIN, isNewProductionHost } from "./site-origin";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "./prisma";
 import { AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME, getCurrentUser, signJwt } from "./auth";
@@ -52,6 +53,7 @@ export function normalizeAuthOriginPath(input?: string | null): "/login" | "/reg
 
 export function resolveRequestOrigin(req: NextRequest): string {
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host;
+  if (isNewProductionHost(host)) return PRIMARY_SITE_ORIGIN;
   const isLocal = host.includes("localhost") || host.includes("127.0.0.1");
   const proto = req.headers.get("x-forwarded-proto") || (isLocal ? "http" : "https");
   if (isLocal || host.endsWith(".vercel.app")) {
@@ -62,6 +64,8 @@ export function resolveRequestOrigin(req: NextRequest): string {
 }
 
 export function resolveSocialCallbackUri(req: NextRequest, provider: SocialProvider): string {
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host;
+  if (isNewProductionHost(host)) return `${PRIMARY_SITE_ORIGIN}/api/auth/${provider}/callback`;
   const override =
     provider === "apple"
       ? process.env.APPLE_REDIRECT_URI?.trim()

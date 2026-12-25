@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   description:
     "Learn about NIMBLUX's mission to help students discover verified internships, hackathons, scholarships, and technical opportunities without spam, paywalls, or misleading listings.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/about",
+    canonical: "https://www.nimblux.in/about",
   },
   openGraph: {
     type: "website",
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     title: "About NIMBLUX — Technology • Innovation • Community",
     description:
       "NIMBLUX is built to connect ambitious students and developers with verified career openings, hackathons, and credentials.",
-    url: "https://www.nimblux.xyz/about",
+    url: "https://www.nimblux.in/about",
     images: ["/og-image.png"],
   },
   twitter: {
@@ -49,8 +49,8 @@ export default function AboutPage() {
   const schemas = [
     generateOrganizationSchema(),
     generateBreadcrumbSchema([
-      { name: "Home", url: "https://www.nimblux.xyz" },
-      { name: "About", url: "https://www.nimblux.xyz/about" },
+      { name: "Home", url: "https://www.nimblux.in" },
+      { name: "About", url: "https://www.nimblux.in/about" },
     ]),
   ];
 

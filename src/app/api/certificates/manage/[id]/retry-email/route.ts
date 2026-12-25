@@ -1,3 +1,4 @@
+import { publicSiteOrigin } from "@/lib/site-origin";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
@@ -16,7 +17,7 @@ export async function POST(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "");
+    const baseUrl = publicSiteOrigin(process.env.NEXT_PUBLIC_APP_URL);
     const verifyUrl = `${baseUrl}/certificates/verify/${cert.credentialId}`;
     const downloadUrl = `${baseUrl}/api/certificates/download/${cert.credentialId}`;
 

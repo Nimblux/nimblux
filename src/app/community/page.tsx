@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "Community & Campus Connect",
   description:
     "Connect with student builders, campus communities, hackathon winners, and verified colleges across NIMBLUX.",
-  alternates: { canonical: "https://www.nimblux.xyz/community" },
+  alternates: { canonical: "https://www.nimblux.in/community" },
 };
 
 export default async function CommunityPage() {

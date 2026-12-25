@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Discover verified merit-based and need-based engineering scholarships in India. Tuition support, female tech scholar grants, and education sponsorships.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/engineering-scholarships",
+    canonical: "https://www.nimblux.in/engineering-scholarships",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Scholarships for Engineering Students in India | NIMBLUX",
     description:
       "Find financial grants and merit scholarships for B.Tech, M.Tech, and diploma engineering students. Official application links only.",
-    url: "https://www.nimblux.xyz/engineering-scholarships",
+    url: "https://www.nimblux.in/engineering-scholarships",
   },
   twitter: {
     card: "summary_large_image",
@@ -46,7 +46,7 @@ export default async function EngineeringScholarshipsPage() {
       title="Scholarships for Engineering Students in India"
       eyebrow="MERIT & NEED-BASED FINANCIAL GRANTS"
       description="Find verified engineering scholarships, corporate educational grants, and STEM funding for B.Tech, BE, and technical diploma students. Zero application fees and direct government and foundation portals."
-      canonicalUrl="https://www.nimblux.xyz/engineering-scholarships"
+      canonicalUrl="https://www.nimblux.in/engineering-scholarships"
       opportunities={res.data ?? []}
       status={res.status}
       fetchedAt={res.fetchedAt}

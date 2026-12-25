@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description:
     "Apply to represent NIMBLUX on campus, host technical workshops and coding sprints, and earn verified leadership credentials.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/ambassador",
+    canonical: "https://www.nimblux.in/ambassador",
   },
   robots: { index: true, follow: true },
   openGraph: {
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     title: "NIMBLUX Campus Ambassador Program",
     description:
       "Lead verified technical workshops, hackathons, and career discovery circles on your college campus.",
-    url: "https://www.nimblux.xyz/ambassador",
+    url: "https://www.nimblux.in/ambassador",
   },
   twitter: {
     card: "summary_large_image",

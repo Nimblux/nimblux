@@ -9,6 +9,8 @@ const nextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
+      { protocol: "https", hostname: "www.nimblux.in" },
+      { protocol: "https", hostname: "nimblux.in" },
       {
         protocol: "https",
         hostname: "res.cloudinary.com",

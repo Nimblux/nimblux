@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signJwt, AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME } from "@/lib/auth";
+import { resolveGoogleCallbackUri, LEGACY_SITE_ORIGIN } from "@/lib/site-origin";
 import { sanitizeRedirectPath } from "@/lib/security";
 import { applyReferralCookieForSignup } from "@/lib/referrals";
 
@@ -11,6 +12,8 @@ export async function GET(req: NextRequest) {
   const error = searchParams.get("error");
 
   let redirectTarget = "/dashboard";
+
+  if (code && !state) return NextResponse.redirect(new URL("/login?error=oauth_invalid_state", req.url));
 
   if (state) {
     try {
@@ -77,11 +80,10 @@ export async function GET(req: NextRequest) {
   const host = req.headers.get("x-forwarded-host") || req.nextUrl.host;
   const proto = req.headers.get("x-forwarded-proto") || (host.includes("localhost") || host.includes("127.0.0.1") ? "http" : "https");
 
-  const fallbackRedirectUri = host.includes("localhost") || host.includes("127.0.0.1")
-    ? `${proto}://${host}/api/auth/google/callback`
-    : `${(process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "")}/api/auth/google/callback`;
-
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI || fallbackRedirectUri;
+  const fallbackOrigin = host.includes("localhost") || host.includes("127.0.0.1")
+    ? `${proto}://${host}`
+    : (process.env.NEXT_PUBLIC_APP_URL || LEGACY_SITE_ORIGIN).replace(/\/$/, "");
+  const redirectUri = resolveGoogleCallbackUri(host, fallbackOrigin, process.env.GOOGLE_REDIRECT_URI);
 
   try {
     // Exchange authorization code for token

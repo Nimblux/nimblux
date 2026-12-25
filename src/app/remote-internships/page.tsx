@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Discover verified remote software engineering, web development, data science, and design internships. Work from home with verified stipends and flexible student hours.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/remote-internships",
+    canonical: "https://www.nimblux.in/remote-internships",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Remote Internships for College Students & Freshers | NIMBLUX",
     description:
       "Find verified work-from-home internships at top tech companies, funded startups, and open-source labs. Zero fees, direct application links.",
-    url: "https://www.nimblux.xyz/remote-internships",
+    url: "https://www.nimblux.in/remote-internships",
   },
   twitter: {
     card: "summary_large_image",
@@ -47,7 +47,7 @@ export default async function RemoteInternshipsPage() {
       title="Remote Internships for College Students & Freshers"
       eyebrow="WORK FROM HOME • VERIFIED STIPENDS"
       description="Find verified remote software development, AI, design, and product internships. Build real production systems, collaborate with global engineering teams, and earn verified stipends from anywhere in India."
-      canonicalUrl="https://www.nimblux.xyz/remote-internships"
+      canonicalUrl="https://www.nimblux.in/remote-internships"
       opportunities={res.data ?? []}
       status={res.status}
       fetchedAt={res.fetchedAt}

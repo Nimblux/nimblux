@@ -12,14 +12,14 @@ export const metadata: Metadata = {
   description:
     "Get in touch with the NIMBLUX team for student support, hackathon partnerships, campus ambassador inquiries, and official opportunity submissions.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/contact",
+    canonical: "https://www.nimblux.in/contact",
   },
 };
 
 export default function ContactPage() {
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Contact", url: "https://www.nimblux.xyz/contact" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Contact", url: "https://www.nimblux.in/contact" },
   ]);
 
   return (

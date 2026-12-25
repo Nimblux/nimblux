@@ -10,7 +10,7 @@ export const revalidate = 21600;
 // Google ignores changeFrequency/priority, so both are omitted.
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = "https://www.nimblux.xyz";
+  const baseUrl = "https://www.nimblux.in";
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/` },

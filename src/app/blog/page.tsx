@@ -15,7 +15,7 @@ const baseBlogMetadata: Metadata = {
   description:
     "In-depth guides, opportunity roundups, technical interview blueprints, and hackathon tutorials for engineering students and collegiate builders.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/blog",
+    canonical: "https://www.nimblux.in/blog",
   },
   openGraph: {
     type: "website",
@@ -25,7 +25,7 @@ const baseBlogMetadata: Metadata = {
     title: "NIMBLUX Editorial Blog — Knowledge for Ambitious Students",
     description:
       "Actionable engineering career guides, hackathon strategies, and internship roadmaps.",
-    url: "https://www.nimblux.xyz/blog",
+    url: "https://www.nimblux.in/blog",
     images: ["/og-image.png"],
   },
   twitter: {
@@ -63,8 +63,8 @@ export default async function BlogIndexPage({ searchParams }: BlogPageProps) {
   ];
 
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Blog", url: "https://www.nimblux.xyz/blog" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Blog", url: "https://www.nimblux.in/blog" },
   ]);
 
   return (

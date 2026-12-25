@@ -1200,7 +1200,7 @@ export const getPublicGalleryAlbumBySlug = rscCache(async (slug: string) => {
 });
 
 export async function getResilientSitemapDynamicRoutes(
-  baseUrl = "https://www.nimblux.xyz"
+  baseUrl = "https://www.nimblux.in"
 ): Promise<ResilientPublicResult<MetadataRoute.Sitemap>> {
   return loadPublicWithResilience({
     cacheKey: "public:sitemap:dynamic:v3",

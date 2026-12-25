@@ -1,3 +1,4 @@
+import { publicSiteOrigin } from "@/lib/site-origin";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "");
+    const baseUrl = publicSiteOrigin(process.env.NEXT_PUBLIC_APP_URL);
     const resetUrl = `${baseUrl}/reset-password?token=${rawToken}`;
 
     await sendPasswordResetEmail({

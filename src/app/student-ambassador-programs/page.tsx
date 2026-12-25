@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Discover verified campus ambassador and student leadership programs in India. Represent leading developer communities, organize campus hackathons, and earn mentorship.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/student-ambassador-programs",
+    canonical: "https://www.nimblux.in/student-ambassador-programs",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Student Ambassador Programs in India | NIMBLUX",
     description:
       "Find prestigious campus lead, developer community ambassador, and tech leadership programs for college students.",
-    url: "https://www.nimblux.xyz/student-ambassador-programs",
+    url: "https://www.nimblux.in/student-ambassador-programs",
   },
   twitter: {
     card: "summary_large_image",
@@ -46,7 +46,7 @@ export default async function StudentAmbassadorProgramsPage() {
       title="Student Ambassador & Campus Lead Programs in India"
       eyebrow="CAMPUS LEADERSHIP • DEVELOPER COMMUNITIES"
       description="Lead developer initiatives at your college or university. Represent global tech companies, organize workshops and hackathons, build collegiate networks, and gain direct mentorship from industry advocates."
-      canonicalUrl="https://www.nimblux.xyz/student-ambassador-programs"
+      canonicalUrl="https://www.nimblux.in/student-ambassador-programs"
       opportunities={res.data ?? []}
       status={res.status}
       fetchedAt={res.fetchedAt}

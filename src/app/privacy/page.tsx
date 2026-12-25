@@ -12,14 +12,14 @@ export const metadata: Metadata = {
   description:
     "Review NIMBLUX's Privacy Policy. Understand what student data we collect, how we protect user information, our cookie practices, and zero-sale data commitments.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/privacy",
+    canonical: "https://www.nimblux.in/privacy",
   },
 };
 
 export default function PrivacyPolicyPage() {
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Privacy Policy", url: "https://www.nimblux.xyz/privacy" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Privacy Policy", url: "https://www.nimblux.in/privacy" },
   ]);
 
   return (
@@ -58,7 +58,7 @@ export default function PrivacyPolicyPage() {
               <span>1. Our Fundamental Commitment</span>
             </h2>
             <p>
-              At NIMBLUX (<a href="https://www.nimblux.xyz" className="text-[#D8B77A] underline">https://www.nimblux.xyz</a>), we believe opportunity discovery should never compromise student privacy. <strong>We do not sell student personal data</strong>, we do not package candidate profiles for third-party advertisers, and we never monetize your resume without your explicit consent.
+              At NIMBLUX (<a href="https://www.nimblux.in" className="text-[#D8B77A] underline">https://www.nimblux.in</a>), we believe opportunity discovery should never compromise student privacy. <strong>We do not sell student personal data</strong>, we do not package candidate profiles for third-party advertisers, and we never monetize your resume without your explicit consent.
             </p>
           </section>
 
@@ -111,7 +111,7 @@ export default function PrivacyPolicyPage() {
             <div className="font-mono text-xs text-[#F5F1E8] space-y-1 pt-1">
               <div>NIMBLUX Data Privacy Team</div>
               <div>Email: <a href="mailto:admin@nimblux.xyz" className="text-[#D8B77A] underline">admin@nimblux.xyz</a></div>
-              <div>Platform: https://www.nimblux.xyz</div>
+              <div>Platform: https://www.nimblux.in</div>
             </div>
           </section>
         </div>

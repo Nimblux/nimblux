@@ -16,8 +16,8 @@ vi.mock("@/lib/public-discovery", () => ({
     status: "ok",
     fetchedAt: "2026-12-07T10:00:00.000Z",
     data: [
-      { url: "https://www.nimblux.xyz" + AI_QUIZ_LISTING_URL },
-      { url: "https://www.nimblux.xyz/opportunity/sample-internship" },
+      { url: "https://www.nimblux.in" + AI_QUIZ_LISTING_URL },
+      { url: "https://www.nimblux.in/opportunity/sample-internship" },
     ],
   })),
 }));
@@ -43,14 +43,14 @@ describe("SEO & Structured Data", () => {
     expect(rules.disallow).not.toContain("/login");
     expect(rules.disallow).not.toContain("/register");
     expect(rules.disallow).toContain("/dashboard/");
-    expect(config.sitemap).toBe("https://www.nimblux.xyz/sitemap.xml");
+    expect(config.sitemap).toBe("https://www.nimblux.in/sitemap.xml");
   });
 
   it("generates valid WebSite and Organization JSON-LD schemas", () => {
     const website = generateWebsiteSchema();
     const org = generateOrganizationSchema();
     expect(website["@type"]).toBe("WebSite");
-    expect(website.url).toBe("https://www.nimblux.xyz");
+    expect(website.url).toBe("https://www.nimblux.in");
     expect(org["@type"]).toBe("Organization");
     expect(org.name).toBe("NIMBLUX");
   });
@@ -154,10 +154,10 @@ describe("Certificate Ecosystem Constants & Placeholder Builder", () => {
   });
 
   it("assigns self-referencing canonicals to public informational pages and noindex to auth-gated studios", () => {
-    expect(partnersMeta.alternates?.canonical).toBe("https://www.nimblux.xyz/partners");
-    expect(leaderboardMeta.alternates?.canonical).toBe("https://www.nimblux.xyz/leaderboard");
-    expect(ambassadorMeta.alternates?.canonical).toBe("https://www.nimblux.xyz/ambassador");
-    expect(showcaseMeta.alternates?.canonical).toBe("https://www.nimblux.xyz/showcase");
+    expect(partnersMeta.alternates?.canonical).toBe("https://www.nimblux.in/partners");
+    expect(leaderboardMeta.alternates?.canonical).toBe("https://www.nimblux.in/leaderboard");
+    expect(ambassadorMeta.alternates?.canonical).toBe("https://www.nimblux.in/ambassador");
+    expect(showcaseMeta.alternates?.canonical).toBe("https://www.nimblux.in/showcase");
 
     expect(partnersMeta.robots).toEqual({ index: true, follow: true });
     expect(submitMeta.robots).toEqual({ index: false, follow: false });
@@ -179,23 +179,23 @@ describe("Certificate Ecosystem Constants & Placeholder Builder", () => {
       vi.unstubAllEnvs();
     }
 
-    const submitReq = new NextRequest("https://www.nimblux.xyz/submit-opportunity");
+    const submitReq = new NextRequest("https://www.nimblux.in/submit-opportunity");
     const submitRes = middleware(submitReq);
     expect(submitRes.headers.get("X-Robots-Tag")).toContain("noindex");
 
-    const organizeReq = new NextRequest("https://www.nimblux.xyz/organize-hackathon");
+    const organizeReq = new NextRequest("https://www.nimblux.in/organize-hackathon");
     const organizeRes = middleware(organizeReq);
     expect(organizeRes.headers.get("X-Robots-Tag")).toContain("noindex");
 
     const entries = await sitemap();
     const urls = entries.map((e) => e.url);
-    expect(urls).toContain("https://www.nimblux.xyz/partners");
-    expect(urls).toContain("https://www.nimblux.xyz/leaderboard");
-    expect(urls).toContain("https://www.nimblux.xyz/ambassador");
-    expect(urls).toContain("https://www.nimblux.xyz/showcase");
-    expect(urls).toContain("https://www.nimblux.xyz" + AI_QUIZ_URL);
-    expect(urls).not.toContain("https://www.nimblux.xyz/submit-opportunity");
-    expect(urls).not.toContain("https://www.nimblux.xyz/organize-hackathon");
-    expect(urls).not.toContain("https://www.nimblux.xyz" + AI_QUIZ_LISTING_URL);
+    expect(urls).toContain("https://www.nimblux.in/partners");
+    expect(urls).toContain("https://www.nimblux.in/leaderboard");
+    expect(urls).toContain("https://www.nimblux.in/ambassador");
+    expect(urls).toContain("https://www.nimblux.in/showcase");
+    expect(urls).toContain("https://www.nimblux.in" + AI_QUIZ_URL);
+    expect(urls).not.toContain("https://www.nimblux.in/submit-opportunity");
+    expect(urls).not.toContain("https://www.nimblux.in/organize-hackathon");
+    expect(urls).not.toContain("https://www.nimblux.in" + AI_QUIZ_LISTING_URL);
   });
 });

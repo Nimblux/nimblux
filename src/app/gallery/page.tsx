@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description:
     "Explore verified event photo albums from NIMBLUX hackathons, ORVIX, Innovathon, technical workshops, and student builder gatherings.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/gallery",
+    canonical: "https://www.nimblux.in/gallery",
   },
 };
 

@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
     const token = searchParams.get("token");
 
     if (!token) {
-      return NextResponse.redirect(new URL("/newsletter/confirmed?status=invalid", "https://www.nimblux.xyz"));
+      return NextResponse.redirect(new URL("/newsletter/confirmed?status=invalid", "https://www.nimblux.in"));
     }
 
     const subscriber = await prisma.newsletterSubscriber.findUnique({
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     });
 
     if (!subscriber) {
-      return NextResponse.redirect(new URL("/newsletter/confirmed?status=not-found", "https://www.nimblux.xyz"));
+      return NextResponse.redirect(new URL("/newsletter/confirmed?status=not-found", "https://www.nimblux.in"));
     }
 
     await prisma.newsletterSubscriber.update({
@@ -26,8 +26,8 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    return NextResponse.redirect(new URL("/newsletter/confirmed?status=success", "https://www.nimblux.xyz"));
+    return NextResponse.redirect(new URL("/newsletter/confirmed?status=success", "https://www.nimblux.in"));
   } catch (error) {
-    return NextResponse.redirect(new URL("/newsletter/confirmed?status=error", "https://www.nimblux.xyz"));
+    return NextResponse.redirect(new URL("/newsletter/confirmed?status=error", "https://www.nimblux.in"));
   }
 }

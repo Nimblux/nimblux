@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "Article Not Found" };
   }
 
-  const canonicalUrl = `https://www.nimblux.xyz/blog/${post.slug}`;
+  const canonicalUrl = `https://www.nimblux.in/blog/${post.slug}`;
   const title = (post.metaTitle || post.title).replace(/\s*\|\s*NIMBLUX\s*$/i, "");
   const description = post.metaDescription || post.excerpt.slice(0, 160);
 
