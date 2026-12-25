@@ -209,7 +209,10 @@ export default function NimbluxAiWorkspace({
   useEffect(() => {
     if (activeTab === "analyze" && !vaultLoadedRef.current) fetchSavedResumes();
   }, [activeTab,fetchSavedResumes]);
-  useEffect(()=>()=>matchAbortRef.current?.abort(),[]);
+  useEffect(()=>()=>{
+    matchAbortRef.current?.abort();
+    matcherInitAttemptedRef.current = false;
+  },[]);
 
   useEffect(() => {
     if (activeTab === "matcher" && !matcherInitAttemptedRef.current) {
