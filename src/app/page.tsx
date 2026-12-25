@@ -7,9 +7,9 @@ import { serializeJsonLd } from "@/lib/json-ld";
 export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: "NIMBLUX — Verified Internships, Hackathons & Scholarships",
+  title: "NIMBLUX — Student Opportunities, Internships & Hackathons",
   description:
-    "Find verified internships, hackathons, jobs and scholarships for students in India — eligibility, fees and deadlines clear before you apply.",
+    "Explore student opportunities in India on NIMBLUX: internships, hackathons, jobs, scholarships, workshops and career guides. Compare eligibility, fees and deadlines.",
   alternates: {
     canonical: "https://www.nimblux.in/",
   },
@@ -17,17 +17,17 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     siteName: "NIMBLUX",
-    title: "NIMBLUX — Verified Internships, Hackathons & Scholarships",
+    title: "NIMBLUX — Student Opportunities, Internships & Hackathons",
     description:
-      "Find verified internships, hackathons, jobs and scholarships for students in India — eligibility, fees and deadlines clear before you apply.",
+      "Explore student opportunities in India on NIMBLUX: internships, hackathons, jobs, scholarships, workshops and career guides. Compare eligibility, fees and deadlines.",
     url: "https://www.nimblux.in/",
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "NIMBLUX — Verified Internships, Hackathons & Scholarships",
+    title: "NIMBLUX — Student Opportunities, Internships & Hackathons",
     description:
-      "Find verified internships, hackathons, jobs and scholarships for students in India — eligibility, fees and deadlines clear before you apply.",
+      "Explore student opportunities in India on NIMBLUX: internships, hackathons, jobs, scholarships, workshops and career guides. Compare eligibility, fees and deadlines.",
     images: ["/og-image.png"],
   },
 };

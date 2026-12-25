@@ -5,10 +5,29 @@ import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
 import { getLearnPublicData } from "@/lib/public-discovery";
 import { BookOpen, ArrowRight, Code, GraduationCap, Sparkles } from "lucide-react";
 
+const learnTitle = "Learn Technology & Build Your Career";
+const learnDescription = "Explore NIMBLUX engineering learning tracks, technical workshops and practical career guides for students in India.";
+const learnUrl = "https://www.nimblux.in/learn";
+
 export const metadata: Metadata = {
-  title: "Learn Tracks & Career Playbooks",
-  description: "Structured engineering tracks, workshops, and verified student guides on NIMBLUX.",
-  alternates: { canonical: "https://www.nimblux.in/learn" },
+  title: learnTitle,
+  description: learnDescription,
+  alternates: { canonical: learnUrl },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "NIMBLUX",
+    title: learnTitle + " | NIMBLUX",
+    description: learnDescription,
+    url: learnUrl,
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: learnTitle + " | NIMBLUX",
+    description: learnDescription,
+    images: ["/og-image.png"],
+  },
 };
 
 export const revalidate = 300;
