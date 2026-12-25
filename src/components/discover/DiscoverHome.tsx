@@ -1,6 +1,7 @@
 "use client";
 import React, {useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {Bookmark,Calendar,Search,SlidersHorizontal,X} from "lucide-react";
 import type {DiscoverCard,DiscoverCategory} from "@/lib/discover-data";
 import {useClientSession} from "@/components/common/SessionAndBookmarkProvider";
@@ -92,7 +93,7 @@ export default function DiscoverHome({items,dataStatus,fetchedAt}:{items:Discove
     <div className="popular"><span>Popular</span><Link prefetch={false} href="/opportunities?category=internships&mode=remote&comp=paid&deadline=open">Paid remote internships</Link><Link prefetch={false} href="/opportunities?category=hackathons&fee=free&deadline=open">Free hackathons</Link><Link prefetch={false} href="/ai-ml-internships">AI &amp; ML</Link></div>
    </div>
    {/* Source artwork from Dev's approved private preview; self-hosted without runtime optimisation requests. */}
-   <img className="hero-art" src="/discover/students.webp" alt="Two students exploring opportunities on a laptop" width={1536} height={1024} fetchPriority="high"/>
+   <Image priority unoptimized className="hero-art" src="/discover/students.webp" alt="Two students exploring opportunities on a laptop" width={1536} height={1024}/>
   </section>
   <section id="browse" aria-labelledby="title"><div className="wrap">
     <div className="row"><h2 ref={heading} id="title" tabIndex={-1}>{query?"Search results":category==="all"?"Featured opportunities":"Opportunities"}</h2><Link prefetch={false} href={directory} className="all">View all</Link></div>
