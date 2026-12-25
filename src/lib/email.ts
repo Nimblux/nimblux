@@ -239,7 +239,7 @@ function generateOtpHtml(otp: string, name?: string): string {
                   © ${new Date().getFullYear()} NIMBLUX Platform. All rights reserved.
                 </p>
                 <p style="margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; color: #525350;">
-                  <a href="${appUrl}" style="color: #7E807B; text-decoration: underline;">nimblux.xyz</a> • Verified Student & Builder Network
+                  <a href="${appUrl}" style="color: #7E807B; text-decoration: underline;">nimblux.in</a> • Verified Student & Builder Network
                 </p>
               </td>
             </tr>

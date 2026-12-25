@@ -107,7 +107,7 @@ export default function HackathonDetailClient({
         })
         .catch(() => {});
     }
-  }, []);
+  }, [currentUser]);
 
   // Handle ?action=register
   useEffect(() => {

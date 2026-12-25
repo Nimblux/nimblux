@@ -227,7 +227,7 @@ describe("Certificate Ecosystem Constants & Placeholder Builder", () => {
       });
       const apexRes = middleware(apexReq);
       expect(apexRes.status).toBe(308);
-      expect(apexRes.headers.get("location")).toBe("https://www.nimblux.xyz/partners");
+      expect(apexRes.headers.get("location")).toBe("https://www.nimblux.in/partners");
     } finally {
       vi.unstubAllEnvs();
     }

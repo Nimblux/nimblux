@@ -39,30 +39,31 @@ export default function OrganizerApplicationsPage() {
   const [notes, setNotes] = useState("");
   const [updating, setUpdating] = useState(false);
 
-  const fetchApplications = () => {
+  // Keep typing local until the organizer submits the search.
+  const [submittedQuery, setSubmittedQuery] = useState({ text: "" });
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
     const params = new URLSearchParams();
     if (selectedOppId !== "ALL") params.append("opportunityId", selectedOppId);
     if (selectedStage !== "ALL") params.append("status", selectedStage);
-    if (searchQuery) params.append("q", searchQuery);
+    if (submittedQuery.text) params.append("q", submittedQuery.text);
 
-    fetch(`/api/organizer/applications?${params.toString()}`)
+    fetch(`/api/organizer/applications?${params.toString()}`, { signal: controller.signal })
       .then((r) => r.json())
       .then((d) => {
+        if (controller.signal.aborted) return;
         setApplications(d.applications || []);
         if (d.opportunities) setOpportunities(d.opportunities);
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    fetchApplications();
-  }, [selectedOppId, selectedStage]);
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [selectedOppId, selectedStage, submittedQuery]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchApplications();
+    setSubmittedQuery({ text: searchQuery.trim() });
   };
 
   const handleOpenCandidate = (app: any) => {

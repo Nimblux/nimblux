@@ -24,29 +24,30 @@ export default function OrganizerRegistrationsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const fetchRegistrations = () => {
+  // Keep typing local until the organizer submits the search.
+  const [submittedQuery, setSubmittedQuery] = useState({ text: "" });
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
     const params = new URLSearchParams();
     if (selectedOppId !== "ALL") params.append("opportunityId", selectedOppId);
-    if (searchQuery) params.append("q", searchQuery);
+    if (submittedQuery.text) params.append("q", submittedQuery.text);
 
-    fetch(`/api/organizer/registrations?${params.toString()}`)
+    fetch(`/api/organizer/registrations?${params.toString()}`, { signal: controller.signal })
       .then((r) => r.json())
       .then((d) => {
+        if (controller.signal.aborted) return;
         setRegistrations(d.registrations || []);
         if (d.opportunities) setOpportunities(d.opportunities);
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    fetchRegistrations();
-  }, [selectedOppId]);
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [selectedOppId, submittedQuery]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchRegistrations();
+    setSubmittedQuery({ text: searchQuery.trim() });
   };
 
   const handleToggleAttendance = async (reg: any) => {

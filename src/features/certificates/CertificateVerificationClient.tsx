@@ -496,7 +496,7 @@ export default function CertificateVerificationClient({
                   <div className="pt-3 border-t border-white/[0.06] flex items-center space-x-3">
                     <img src={qrUrl} alt="Verification QR" className="w-16 h-16 rounded bg-white p-1" />
                     <div className="text-[11px] text-[#7E807B]">
-                      Official NIMBLUX verification QR code. Scan to confirm authenticity on nimblux.xyz.
+                      Scan this QR code to verify the certificate on nimblux.in.
                     </div>
                   </div>
                 )}

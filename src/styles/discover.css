@@ -62,6 +62,7 @@
 .nmx-reference #browse{background:var(--soft);padding:38px 0 50px;border-block:1px solid #eeeff7;min-height:65vh}
 .nmx-reference h2{font-weight:790;font-size:clamp(1.65rem,2.2vw,2rem);line-height:1.28;letter-spacing:-.034em}
 .nmx-reference h2:focus{outline:none}
+.nmx-reference #title{scroll-margin-top:96px}
 .nmx-reference .all,.nmx-reference .end a,.nmx-reference #applied button,.nmx-reference form button[type=reset]{color:#4940d8;font-weight:680}
 .nmx-reference .all:hover,.nmx-reference .end a:hover,.nmx-reference #applied button:hover,.nmx-reference form button[type=reset]:hover{text-decoration:underline;text-underline-offset:.2em}
 .nmx-reference .filters{margin:21px 0 24px;gap:14px}
@@ -161,7 +162,11 @@
   .nmx-reference .facts span{font-size:.875rem}.nmx-reference .org{margin-bottom:14px}.nmx-reference .deadline{margin-top:14px;padding-top:12px}
   .nmx-reference .detail{gap:8px}.nmx-reference .art{width:48px;height:48px}
   .nmx-reference footer .wrap{grid-template-columns:1fr 1fr;gap:20px;padding-block:32px}
-  .nmx-reference .dashboard{display:none}.nmx-reference .actions{gap:16px}.nmx-reference .saved span{display:none}
+  .nmx-reference #title{scroll-margin-top:80px}
+  .nmx-reference .dashboard{width:40px;height:40px;padding:0}
+  .nmx-reference .dashboard:not(.guest) span,.nmx-reference .dashboard.guest .ic{display:none}
+  .nmx-reference .dashboard.guest{width:auto;padding-inline:14px;white-space:nowrap;font-size:.9rem}
+  .nmx-reference .actions{gap:10px}.nmx-reference .saved span{display:none}
   .nmx-reference .saved{justify-content:center;height:40px;min-width:33px}.nmx-reference .saved b{position:absolute;top:0;right:-7px}
   .nmx-reference .brand img{width:130px}.nmx-reference #hamburger{margin-right:-6px}
   .nmx-reference .header-inner>.brand,.nmx-reference footer .brand{margin-left:-4px}
@@ -183,6 +188,9 @@
   .nmx-reference .art{width:44px;height:44px}.nmx-reference .save{height:40px;width:40px}
 }
 @media(max-width:365px){
+  .nmx-reference .header-inner{gap:6px}.nmx-reference .actions{gap:6px}
+  .nmx-reference .brand img{width:112px}.nmx-reference .dashboard.guest{padding-inline:10px}
+  .nmx-reference #search input::placeholder{font-size:.9rem}
   .nmx-reference #search .ic{display:none}.nmx-reference #search input{padding-left:6px}.nmx-reference .deadline{gap:5px}.nmx-reference .deadline .soon{font-size:.8rem}
   .nmx-reference .categories button{padding-inline:11px}.nmx-reference .card{padding-inline:14px}.nmx-reference .wrap{width:92%}
 }

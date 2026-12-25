@@ -71,27 +71,29 @@ export default function AdminGalleryManager() {
   const [editCaption, setEditCaption] = useState("");
   const [editAlt, setEditAlt] = useState("");
 
-  const loadAlbums = async () => {
+  const loadAlbums = React.useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/gallery/admin/albums");
       const data = await res.json();
       if (res.ok) {
         setAlbums(data.albums || []);
-        if (!selectedAlbumId && data.albums?.length > 0) {
-          setSelectedAlbumId(data.albums[0].id);
-        }
+        setSelectedAlbumId((current) =>
+          data.albums?.some((album: { id: string }) => album.id === current)
+            ? current
+            : data.albums?.[0]?.id ?? null
+        );
       } else {
         setErrorMsg(data.error || "Failed to load gallery albums.");
       }
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadAlbums();
-  }, []);
+    void loadAlbums();
+  }, [loadAlbums]);
 
   const selectedAlbum = albums.find((a) => a.id === selectedAlbumId) || null;
 
