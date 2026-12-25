@@ -1203,7 +1203,7 @@ export async function getResilientSitemapDynamicRoutes(
   baseUrl = "https://www.nimblux.in"
 ): Promise<ResilientPublicResult<MetadataRoute.Sitemap>> {
   return loadPublicWithResilience({
-    cacheKey: "public:sitemap:dynamic:v3",
+    cacheKey: `public:sitemap:dynamic:v4:${baseUrl}`,
     route: "/sitemap.xml",
     revalidateSeconds: 21600,
     maxStaleMs: 24 * 60 * 60 * 1000,

@@ -3,6 +3,11 @@ import {readFileSync} from "node:fs";
 const css=readFileSync(new URL("../src/app/globals.css",import.meta.url),"utf8");
 const card=readFileSync(new URL("../src/components/cards/OpportunityCard.tsx",import.meta.url),"utf8");
 describe("Consistent Discover typography",()=>{
+  it("keeps search and category fields readable in the light theme",()=>{
+    const search=readFileSync(new URL("../src/components/filters/SearchBar.tsx",import.meta.url),"utf8");
+    expect(search.match(/nmx-search-control/g)).toHaveLength(3);
+    expect(css).toContain("html.light .nmx-search-control {background:#f8f9fd!important");
+  });
   it("matches exact color utility tokens rather than applying hover colors at rest",()=>{
     expect(css).not.toContain('[class*="text-[#D8B77A]"]');
     expect(css).not.toContain('[class*="text-[#F5F1E8]"]');

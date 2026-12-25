@@ -418,3 +418,9 @@ html.light [class~="hover:text-[#FAFAF7]"]:hover,
 html.light [class~="hover:text-ivory-100"]:hover,
 html.light [class~="hover:text-ivory-200"]:hover,
 html.light [class~="hover:text-[#E7D5B2]"]:hover {color:#14162d!important}
+
+/* Search fields retain the same light, readable surfaces as Discover. */
+html.light .nmx-search-control {background:#f8f9fd!important;border-color:#d7d9e7!important}
+html.light .nmx-search-control:focus-within {border-color:#5046e5!important}
+html.light .nmx-search-control input,html.light .nmx-search-control select {color:var(--nmx-ink)!important;font-size:.9375rem}
+html.light .nmx-search-control input::placeholder {color:var(--nmx-muted)!important}
