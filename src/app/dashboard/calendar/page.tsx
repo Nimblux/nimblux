@@ -40,7 +40,7 @@ export default function StudentCalendarPage() {
         description: `${ev.organization} • ${ev.category}`,
         location: ev.location,
         startDate: ev.date,
-        url: `https://www.nimblux.xyz${ev.href}`,
+        url: `https://www.nimblux.in${ev.href}`,
       }))
     );
     const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Browse open online hackathons for students in India. Compare published deadlines and visit the organizer’s page for eligibility, fees and team rules.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/online-hackathons",
+    canonical: "https://www.nimblux.in/online-hackathons",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Online Hackathons for Students | NIMBLUX",
     description:
       "Compete in virtual student hackathons with verified prize pools and direct mentor access.",
-    url: "https://www.nimblux.xyz/online-hackathons",
+    url: "https://www.nimblux.in/online-hackathons",
   },
   twitter: {
     card: "summary_large_image",
@@ -47,7 +47,7 @@ export default async function OnlineHackathonsPage() {
       title="Online Hackathons for College Students"
       eyebrow="ONLINE EVENTS • REGISTRATION DEADLINES"
       description="Find online hackathons that are currently accepting applications. Check each organizer’s eligibility, team size, entry fees and registration deadline before you apply."
-      canonicalUrl="https://www.nimblux.xyz/online-hackathons"
+      canonicalUrl="https://www.nimblux.in/online-hackathons"
       opportunities={res.data ?? []}
       status={res.status}
       fetchedAt={res.fetchedAt}

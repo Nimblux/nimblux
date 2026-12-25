@@ -69,7 +69,7 @@ const PREVIEW_SAMPLE = {
   event_date: "Dec 1, 2026",
   issue_date: "Dec 2, 2026",
   credential_id: "NMX-2026-SAMPLE123456",
-  verification_url: "https://www.nimblux.xyz/certificates/verify/NMX-2026-SAMPLE123456",
+  verification_url: "https://www.nimblux.in/certificates/verify/NMX-2026-SAMPLE123456",
   signatory_name: "Program Director",
   signatory_designation: "NIMBLUX",
   custom_message: "",

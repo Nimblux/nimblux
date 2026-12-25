@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    return NextResponse.redirect(new URL("/newsletter/confirmed?status=unsubscribed", "https://www.nimblux.xyz"));
+    return NextResponse.redirect(new URL("/newsletter/confirmed?status=unsubscribed", "https://www.nimblux.in"));
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

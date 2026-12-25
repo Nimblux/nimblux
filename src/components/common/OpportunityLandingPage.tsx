@@ -55,8 +55,8 @@ export default function OpportunityLandingPage({
   relatedLinks,
 }: OpportunityLandingPageProps) {
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Opportunities", url: "https://www.nimblux.xyz/opportunities" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Opportunities", url: "https://www.nimblux.in/opportunities" },
     { name: title, url: canonicalUrl },
   ]);
 
@@ -125,7 +125,7 @@ export default function OpportunityLandingPage({
           <DiscoveryStatusBanner
             status="stale_fallback"
             fetchedAt={fetchedAt}
-            retryHref={canonicalUrl.replace("https://www.nimblux.xyz", "") || "/opportunities"}
+            retryHref={canonicalUrl.replace("https://www.nimblux.in", "") || "/opportunities"}
             sectionName="listings"
           />
         )}
@@ -143,7 +143,7 @@ export default function OpportunityLandingPage({
         {status === "unavailable" ? (
           <DiscoveryStatusBanner
             status="unavailable"
-            retryHref={canonicalUrl.replace("https://www.nimblux.xyz", "") || "/opportunities"}
+            retryHref={canonicalUrl.replace("https://www.nimblux.in", "") || "/opportunities"}
             sectionName="listings"
           />
         ) : opportunities.length > 0 ? (

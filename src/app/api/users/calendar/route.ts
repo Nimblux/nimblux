@@ -69,7 +69,7 @@ export async function GET() {
           description: `${b.opportunity.organization} (${b.opportunity.category})`,
           location: b.opportunity.location,
           startDate: b.opportunity.deadline,
-          url: `https://www.nimblux.xyz/opportunity/${b.opportunity.slug}`,
+          url: `https://www.nimblux.in/opportunity/${b.opportunity.slug}`,
         }),
       });
     }
@@ -91,7 +91,7 @@ export async function GET() {
           description: `Reminder set by you for ${r.opportunity.organization}`,
           location: r.opportunity.location,
           startDate: r.opportunity.deadline,
-          url: `https://www.nimblux.xyz/opportunity/${r.opportunity.slug}`,
+          url: `https://www.nimblux.in/opportunity/${r.opportunity.slug}`,
         }),
       });
     }
@@ -113,7 +113,7 @@ export async function GET() {
           description: `Status: ${app.status}`,
           location: app.opportunity.location,
           startDate: app.opportunity.decisionDate || app.opportunity.deadline,
-          url: `https://www.nimblux.xyz/dashboard/applications`,
+          url: `https://www.nimblux.in/dashboard/applications`,
         }),
       });
     }
@@ -136,7 +136,7 @@ export async function GET() {
           description: `Registered event via NIMBLUX (${reg.opportunity.organization})`,
           location: reg.opportunity.location,
           startDate: evDate,
-          url: `https://www.nimblux.xyz/opportunity/${reg.opportunity.slug}`,
+          url: `https://www.nimblux.in/opportunity/${reg.opportunity.slug}`,
         }),
       });
     }
@@ -158,7 +158,7 @@ export async function GET() {
           description: `NIMBLUX Hackathon hosted by ${hk.hackathon.organizerName}`,
           location: hk.hackathon.location || hk.hackathon.mode,
           startDate: hk.hackathon.startDate,
-          url: `https://www.nimblux.xyz/hackathon/${hk.hackathon.slug}`,
+          url: `https://www.nimblux.in/hackathon/${hk.hackathon.slug}`,
         }),
       });
     }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveGoogleCallbackUri, LEGACY_SITE_ORIGIN } from "@/lib/site-origin";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -22,15 +23,10 @@ export async function GET(req: NextRequest) {
   const host = req.headers.get("x-forwarded-host") || req.nextUrl.host;
   const proto = req.headers.get("x-forwarded-proto") || (host.includes("localhost") || host.includes("127.0.0.1") ? "http" : "https");
 
-  let redirectUri: string;
-  if (process.env.GOOGLE_REDIRECT_URI) {
-    redirectUri = process.env.GOOGLE_REDIRECT_URI;
-  } else if (host.includes("localhost") || host.includes("127.0.0.1")) {
-    redirectUri = `${proto}://${host}/api/auth/google/callback`;
-  } else {
-    const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://www.nimblux.xyz";
-    redirectUri = `${configuredOrigin}/api/auth/google/callback`;
-  }
+  const fallbackOrigin = host.includes("localhost") || host.includes("127.0.0.1")
+    ? `${proto}://${host}`
+    : process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || LEGACY_SITE_ORIGIN;
+  const redirectUri = resolveGoogleCallbackUri(host, fallbackOrigin, process.env.GOOGLE_REDIRECT_URI);
 
   const crypto = await import("crypto");
   const { getJwtSecret } = await import("@/lib/security");

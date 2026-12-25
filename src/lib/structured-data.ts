@@ -28,14 +28,14 @@ export function generateWebsiteSchema() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "NIMBLUX",
-    url: "https://www.nimblux.xyz",
+    url: "https://www.nimblux.in",
     description:
       "Discover verified internships, coding competitions, scholarships, student programs and technology events.",
     potentialAction: {
       "@type": "SearchAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: "https://www.nimblux.xyz/opportunities?q={search_term_string}",
+        urlTemplate: "https://www.nimblux.in/opportunities?q={search_term_string}",
       },
       "query-input": "required name=search_term_string",
     },
@@ -47,8 +47,8 @@ export function generateOrganizationSchema() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "NIMBLUX",
-    url: "https://www.nimblux.xyz",
-    logo: "https://www.nimblux.xyz/nimblux-logo.png",
+    url: "https://www.nimblux.in",
+    logo: "https://www.nimblux.in/nimblux-logo.png",
     sameAs: [
       "https://www.linkedin.com/company/nimblux",
       "https://x.com/joinimblux",
@@ -60,12 +60,12 @@ export function generateOrganizationSchema() {
 
 export function generateOpportunitySchema(opp: any) {
   const isExpired = new Date(opp.deadline).getTime() < Date.now();
-  const canonicalUrl = `https://www.nimblux.xyz/opportunity/${opp.slug}`;
+  const canonicalUrl = `https://www.nimblux.in/opportunity/${opp.slug}`;
   const categoryLower = opp.category.toLowerCase();
 
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: opp.category.charAt(0).toUpperCase() + opp.category.slice(1), url: `https://www.nimblux.xyz/${opp.category}` },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: opp.category.charAt(0).toUpperCase() + opp.category.slice(1), url: `https://www.nimblux.in/${opp.category}` },
     { name: opp.title, url: canonicalUrl },
   ]);
 
@@ -234,12 +234,12 @@ export function generateOpportunitySchema(opp: any) {
 
 export function generateHackathonSchema(hack: any) {
   const isExpired = new Date(hack.endDate).getTime() < Date.now();
-  const canonicalUrl = `https://www.nimblux.xyz/hackathon/${hack.slug}`;
+  const canonicalUrl = `https://www.nimblux.in/hackathon/${hack.slug}`;
   const isOnline = (hack.mode || "").toUpperCase() === "ONLINE";
 
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Hackathons", url: "https://www.nimblux.xyz/hackathons" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Hackathons", url: "https://www.nimblux.in/hackathons" },
     { name: hack.title, url: canonicalUrl },
   ]);
 
@@ -305,11 +305,11 @@ export function generateArticleSchema(article: {
   updatedAt: Date | string;
   categoryName: string;
 }) {
-  const canonicalUrl = `https://www.nimblux.xyz/blog/${article.slug}`;
+  const canonicalUrl = `https://www.nimblux.in/blog/${article.slug}`;
 
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Blog", url: "https://www.nimblux.xyz/blog" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Blog", url: "https://www.nimblux.in/blog" },
     { name: article.title, url: canonicalUrl },
   ]);
 
@@ -318,7 +318,7 @@ export function generateArticleSchema(article: {
     "@type": "Article",
     headline: article.title,
     description: article.description,
-    image: article.coverImage || "https://www.nimblux.xyz/nimblux-logo.png",
+    image: article.coverImage || "https://www.nimblux.in/nimblux-logo.png",
     datePublished: new Date(article.createdAt).toISOString(),
     dateModified: new Date(article.updatedAt).toISOString(),
     author: {
@@ -330,7 +330,7 @@ export function generateArticleSchema(article: {
       name: "NIMBLUX",
       logo: {
         "@type": "ImageObject",
-        url: "https://www.nimblux.xyz/nimblux-logo.png",
+        url: "https://www.nimblux.in/nimblux-logo.png",
       },
     },
     mainEntityOfPage: {
@@ -355,10 +355,10 @@ export function generateGalleryAlbumSchema(album: {
     createdAt: Date | string;
   }>;
 }) {
-  const canonicalUrl = `https://www.nimblux.xyz/gallery/${album.slug}`;
+  const canonicalUrl = `https://www.nimblux.in/gallery/${album.slug}`;
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Gallery", url: "https://www.nimblux.xyz/gallery" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Gallery", url: "https://www.nimblux.in/gallery" },
     { name: album.title, url: canonicalUrl },
   ]);
 

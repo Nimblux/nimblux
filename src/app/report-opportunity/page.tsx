@@ -13,14 +13,14 @@ export const metadata: Metadata = {
   description:
     "Report expired listings, broken application links, fee-demanding scams, or misleading opportunities to the NIMBLUX verification team.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/report-opportunity",
+    canonical: "https://www.nimblux.in/report-opportunity",
   },
 };
 
 export default function ReportOpportunityPage() {
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Report Opportunity", url: "https://www.nimblux.xyz/report-opportunity" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Report Opportunity", url: "https://www.nimblux.in/report-opportunity" },
   ]);
 
   return (

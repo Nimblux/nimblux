@@ -21,20 +21,20 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.nimblux.xyz"),
+  metadataBase: new URL("https://www.nimblux.in"),
   title: {
     default: "NIMBLUX — Verified Internships, Hackathons, Scholarships & Student Opportunities",
     template: "%s | NIMBLUX",
   },
   description:
     "Find verified internships, hackathons, jobs and scholarships for students in India — eligibility, fees and deadlines clear before you apply.",
-  authors: [{ name: "NIMBLUX Editorial & Verification Team", url: "https://www.nimblux.xyz" }],
+  authors: [{ name: "NIMBLUX Editorial & Verification Team", url: "https://www.nimblux.in" }],
   creator: "NIMBLUX",
   publisher: "NIMBLUX",
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "https://www.nimblux.xyz",
+    url: "https://www.nimblux.in",
     title: "NIMBLUX — Your Next Big Opportunity Starts Here",
     description:
       "Discover verified internships, jobs, hackathons, scholarships and career opportunities — all in one place.",

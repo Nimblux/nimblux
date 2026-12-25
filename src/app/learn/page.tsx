@@ -8,7 +8,7 @@ import { BookOpen, ArrowRight, Code, GraduationCap, Sparkles } from "lucide-reac
 export const metadata: Metadata = {
   title: "Learn Tracks & Career Playbooks",
   description: "Structured engineering tracks, workshops, and verified student guides on NIMBLUX.",
-  alternates: { canonical: "https://www.nimblux.xyz/learn" },
+  alternates: { canonical: "https://www.nimblux.in/learn" },
 };
 
 export const revalidate = 300;

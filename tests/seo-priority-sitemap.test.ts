@@ -7,7 +7,7 @@ vi.mock("@/lib/public-discovery", () => ({
   getResilientSitemapDynamicRoutes: vi.fn(),
 }));
 
-const origin = "https://www.nimblux.xyz";
+const origin = "https://www.nimblux.in";
 
 describe("Canonical priority URLs in sitemap", () => {
   it("includes the quiz entry page once, not the duplicate listing, without dropping other listings", async () => {

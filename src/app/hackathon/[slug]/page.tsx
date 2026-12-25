@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
 
-  const canonicalUrl = `https://www.nimblux.xyz/hackathon/${hackathon.slug}`;
+  const canonicalUrl = `https://www.nimblux.in/hackathon/${hackathon.slug}`;
   const isExpired = new Date(hackathon.endDate).getTime() < Date.now();
   const title = `${hackathon.title} — Organized by ${hackathon.organizerName}${isExpired ? " (Completed)" : ""}`;
   const desc = hackathon.shortDescription.slice(0, 160);

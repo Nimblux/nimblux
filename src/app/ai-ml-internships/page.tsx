@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Discover verified Artificial Intelligence, Machine Learning, Data Science, and LLM internships. Work with PyTorch, TensorFlow, Hugging Face, and Python on cutting-edge models.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/ai-ml-internships",
+    canonical: "https://www.nimblux.in/ai-ml-internships",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "AI and ML Internships for College Students | NIMBLUX",
     description:
       "Find verified AI/ML research and engineering internships. Verified stipends, zero application fees.",
-    url: "https://www.nimblux.xyz/ai-ml-internships",
+    url: "https://www.nimblux.in/ai-ml-internships",
   },
   twitter: {
     card: "summary_large_image",
@@ -54,7 +54,7 @@ export default async function AiMlInternshipsPage() {
       title="AI & Machine Learning Internships for Students"
       eyebrow="GENAI • LLMS • PYTORCH • DATA SCIENCE"
       description="Connect with AI research labs, autonomous systems teams, and machine learning startups. Build LLM fine-tuning pipelines, RAG systems, computer vision models, and data pipelines with mentorship."
-      canonicalUrl="https://www.nimblux.xyz/ai-ml-internships"
+      canonicalUrl="https://www.nimblux.in/ai-ml-internships"
       opportunities={res.data ?? []}
       status={res.status}
       fetchedAt={res.fetchedAt}

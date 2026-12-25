@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "Album Not Found", robots: { index: false, follow: false } };
   }
 
-  const canonicalUrl = `https://www.nimblux.xyz/gallery/${album.slug}`;
+  const canonicalUrl = `https://www.nimblux.in/gallery/${album.slug}`;
   return {
     title: `${album.title} — Event Photo Gallery`,
     description: album.description?.slice(0, 160) || `Event photographs from ${album.title} on NIMBLUX.`,

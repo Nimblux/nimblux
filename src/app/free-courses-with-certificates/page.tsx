@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Discover verified free technical courses and official certifications from Google, IBM, Harvard CS50, and leading labs. Boost your resume with accredited learning.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/free-courses-with-certificates",
+    canonical: "https://www.nimblux.in/free-courses-with-certificates",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Free Online Courses with Certificates for Students | NIMBLUX",
     description:
       "Curated 100% free courses and certifications in AI, Software Engineering, Cloud Computing, and Cybersecurity.",
-    url: "https://www.nimblux.xyz/free-courses-with-certificates",
+    url: "https://www.nimblux.in/free-courses-with-certificates",
   },
   twitter: {
     card: "summary_large_image",
@@ -53,7 +53,7 @@ export default async function FreeCoursesWithCertificatesPage() {
       title="Free Online Courses & Certifications for Students"
       eyebrow="100% FREE • VERIFIED CERTIFICATES • INDUSTRY LABS"
       description="Upgrade your technical abilities with verified free courses from top universities and global technology leaders. Learn Artificial Intelligence, Python, Cloud Infrastructure, and Web Development at your own pace."
-      canonicalUrl="https://www.nimblux.xyz/free-courses-with-certificates"
+      canonicalUrl="https://www.nimblux.in/free-courses-with-certificates"
       opportunities={res.data ?? []}
       status={res.status}
       fetchedAt={res.fetchedAt}

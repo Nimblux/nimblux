@@ -12,14 +12,14 @@ export const metadata: Metadata = {
   description:
     "Review the Terms of Service for NIMBLUX. Guidelines for students, job seekers, and hackathon organizers utilizing the platform.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/terms",
+    canonical: "https://www.nimblux.in/terms",
   },
 };
 
 export default function TermsOfServicePage() {
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Terms of Service", url: "https://www.nimblux.xyz/terms" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Terms of Service", url: "https://www.nimblux.in/terms" },
   ]);
 
   return (
@@ -55,7 +55,7 @@ export default function TermsOfServicePage() {
           <section className="space-y-3 p-6 rounded-[16px] bg-[#111615] border border-white/[0.08]">
             <h2 className="text-lg font-semibold text-[#F5F1E8]">1. Acceptance of Terms</h2>
             <p>
-              By accessing or using NIMBLUX (<a href="https://www.nimblux.xyz" className="text-[#D8B77A] underline">https://www.nimblux.xyz</a>), you agree to be bound by these Terms of Service and all applicable laws and regulations. If you do not agree with any part of these terms, you must discontinue platform use immediately.
+              By accessing or using NIMBLUX (<a href="https://www.nimblux.in" className="text-[#D8B77A] underline">https://www.nimblux.in</a>), you agree to be bound by these Terms of Service and all applicable laws and regulations. If you do not agree with any part of these terms, you must discontinue platform use immediately.
             </p>
           </section>
 

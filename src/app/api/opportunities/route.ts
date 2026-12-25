@@ -268,7 +268,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const finalAppUrl = resolvedIsExternal
-      ? candidateUrl || "https://www.nimblux.xyz"
+      ? candidateUrl || "https://www.nimblux.in"
       : applicationUrl?.trim() || "in-platform";
 
     const baseSlug = slugify(body.slug?.trim() || `${organization}-${title}`);

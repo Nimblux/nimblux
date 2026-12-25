@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description:
     "Find upcoming online and in-person hackathons for college students in India. Compare event dates, registration deadlines and participation modes before applying.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/hackathons",
+    canonical: "https://www.nimblux.in/hackathons",
   },
   openGraph: {
     type: "website",
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     title: "Upcoming Hackathons for College Students in India | NIMBLUX",
     description:
       "Find upcoming online and in-person hackathons for college students in India. Compare event dates, registration deadlines and participation modes before applying.",
-    url: "https://www.nimblux.xyz/hackathons",
+    url: "https://www.nimblux.in/hackathons",
   },
   twitter: {
     card: "summary_large_image",
@@ -43,20 +43,20 @@ export default async function HackathonsPage() {
   };
 
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz/" },
-    { name: "Hackathons", url: "https://www.nimblux.xyz/hackathons" },
+    { name: "Home", url: "https://www.nimblux.in/" },
+    { name: "Hackathons", url: "https://www.nimblux.in/hackathons" },
   ]);
   const itemList = generateItemListSchema(
     "Upcoming Hackathons for College Students in India",
-    "https://www.nimblux.xyz/hackathons",
+    "https://www.nimblux.in/hackathons",
     [
       ...hackathons.map((h: { title: string; slug: string }) => ({
         name: h.title,
-        url: `https://www.nimblux.xyz/hackathon/${h.slug}`,
+        url: `https://www.nimblux.in/hackathon/${h.slug}`,
       })),
       ...externalHackathons.map((h: { title: string; slug: string }) => ({
         name: h.title,
-        url: `https://www.nimblux.xyz/opportunity/${h.slug}`,
+        url: `https://www.nimblux.in/opportunity/${h.slug}`,
       })),
     ].slice(0, 50)
   );

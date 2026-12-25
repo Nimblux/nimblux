@@ -48,7 +48,7 @@ export async function GET() {
 
     return NextResponse.json({
       referralCode: user.referralCode,
-      referralUrl: `https://www.nimblux.xyz/register?ref=${user.referralCode}`,
+      referralUrl: `https://www.nimblux.in/register?ref=${user.referralCode}`,
       referredByCode: user.referredByCode,
       pointsBalance: user.pointsBalance,
       referralCount: referrals.length,

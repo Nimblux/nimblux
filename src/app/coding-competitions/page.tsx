@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Discover collegiate coding contests, algorithmic sprints, ICPC style competitions, and hack challenges. Test your data structures and problem-solving skills.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/coding-competitions",
+    canonical: "https://www.nimblux.in/coding-competitions",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Coding Competitions & Algorithmic Contests | NIMBLUX",
     description:
       "Compete in competitive programming contests and coding challenges across India.",
-    url: "https://www.nimblux.xyz/coding-competitions",
+    url: "https://www.nimblux.in/coding-competitions",
   },
   twitter: {
     card: "summary_large_image",
@@ -46,7 +46,7 @@ export default async function CodingCompetitionsPage() {
       title="Coding Competitions & Algorithmic Contests for Students"
       eyebrow="COMPETITIVE PROGRAMMING • DATA STRUCTURES • ALGORITHMS"
       description="Sharpen your analytical and algorithmic problem-solving abilities. Browse verified university coding sprints, national-level programming contests, and company hiring challenges."
-      canonicalUrl="https://www.nimblux.xyz/coding-competitions"
+      canonicalUrl="https://www.nimblux.in/coding-competitions"
       opportunities={res.data ?? []}
       status={res.status}
       fetchedAt={res.fetchedAt}

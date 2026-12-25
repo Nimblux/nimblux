@@ -108,6 +108,6 @@ export function buildDeadlineCalendarEvent(opp: {
     location: opp.location || "Online / NIMBLUX",
     startDate,
     endDate,
-    url: `https://www.nimblux.xyz/opportunity/${opp.slug}`,
+    url: `https://www.nimblux.in/opportunity/${opp.slug}`,
   };
 }

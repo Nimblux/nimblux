@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description:
     "Collaborate with NIMBLUX to publish verified student internships, host hackathons, and issue auditable digital credentials.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/partners",
+    canonical: "https://www.nimblux.in/partners",
   },
   robots: { index: true, follow: true },
   openGraph: {
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     title: "Partner With NIMBLUX",
     description:
       "Collaborate with NIMBLUX to reach verified student developers across India.",
-    url: "https://www.nimblux.xyz/partners",
+    url: "https://www.nimblux.in/partners",
   },
   twitter: {
     card: "summary_large_image",

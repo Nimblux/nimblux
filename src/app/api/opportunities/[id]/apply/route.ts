@@ -221,7 +221,7 @@ export async function POST(
             : "You will be notified immediately when the organizer reviews or updates your application stage.",
         ],
         ctaLabel: "Track My Application",
-        ctaUrl: "https://www.nimblux.xyz/dashboard/applications",
+        ctaUrl: "https://www.nimblux.in/dashboard/applications",
       }),
     }).catch(() => {});
 

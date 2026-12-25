@@ -361,7 +361,7 @@ export default function SubmitOpportunityPage() {
           </div>
 
           <div className="p-3 rounded-[10px] bg-[#0E1110] border border-white/[0.06] text-xs font-mono text-[#D8B77A] break-all">
-            https://nimblux.xyz/opportunity/{savedSlug}
+            https://www.nimblux.in/opportunity/{savedSlug}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -617,7 +617,7 @@ export default function SubmitOpportunityPage() {
                   />
                 </div>
                 <div className="text-[11px] text-[#A9AAA5] font-mono">
-                  Live URL Preview: <span className="text-[#D8B77A]">https://nimblux.xyz/opportunity/{formData.slug || "your-slug"}</span>
+                  Live URL Preview: <span className="text-[#D8B77A]">https://www.nimblux.in/opportunity/{formData.slug || "your-slug"}</span>
                 </div>
               </div>
 

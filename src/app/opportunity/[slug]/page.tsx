@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const canonicalPath = opportunity.slug === AI_QUIZ_SLUG
     ? AI_QUIZ_URL
     : `/opportunity/${opportunity.slug}`;
-  const canonicalUrl = `https://www.nimblux.xyz${canonicalPath}`;
+  const canonicalUrl = `https://www.nimblux.in${canonicalPath}`;
   const isExpired = new Date(opportunity.deadline).getTime() < Date.now();
   const title = `${opportunity.title} at ${opportunity.organization}${isExpired ? " (Closed)" : ""}`;
   const desc = opportunity.description.slice(0, 160);

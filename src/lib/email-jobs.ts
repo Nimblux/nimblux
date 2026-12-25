@@ -31,7 +31,7 @@ export function buildTransactionalHtml(params: {
     .map((p) => `<p style="margin:0 0 12px;color:#d6d5cf;font-size:14px;line-height:1.6;">${escapeHtml(p)}</p>`)
     .join("");
   const safeFooter = escapeHtml(
-    params.footerNote || "Sent securely by NIMBLUX • https://www.nimblux.xyz"
+    params.footerNote || "Sent securely by NIMBLUX • https://www.nimblux.in"
   );
 
   const validCta = params.ctaUrl && isSafeUrl(params.ctaUrl)

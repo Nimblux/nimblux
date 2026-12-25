@@ -369,7 +369,7 @@ export default function OpportunityDetailClient({
     setIntendedAction(null);
   };
 
-  const currentUrl = typeof window !== "undefined" ? window.location.href : `https://nimblux.xyz/opportunity/${opportunity.slug}`;
+  const currentUrl = typeof window !== "undefined" ? window.location.href : `https://www.nimblux.in/opportunity/${opportunity.slug}`;
 
   const skillsList = opportunity.skills
     ? opportunity.skills.split(",").map((s) => s.trim()).filter(Boolean)

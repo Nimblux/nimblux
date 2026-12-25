@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Discover prestigious open-source fellowships, mentorship cohorts, and funded student contributor programs. Learn to contribute to global software infrastructure.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/open-source-programs",
+    canonical: "https://www.nimblux.in/open-source-programs",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Open Source Programs & Fellowships for Students | NIMBLUX",
     description:
       "Find funded open source student fellowships including Google Summer of Code, LFX, and MLH Fellowship.",
-    url: "https://www.nimblux.xyz/open-source-programs",
+    url: "https://www.nimblux.in/open-source-programs",
   },
   twitter: {
     card: "summary_large_image",
@@ -51,7 +51,7 @@ export default async function OpenSourceProgramsPage() {
       title="Open Source Programs & Fellowships for Students"
       eyebrow="GLOBAL MENTORSHIP • FUNDED STIPENDS • PRODUCTION CODE"
       description="Contribute to real world software that powers global technology. Browse verified student open-source cohorts, remote fellowships, and funded mentorship programs including Google Summer of Code (GSoC) and LFX Mentorship."
-      canonicalUrl="https://www.nimblux.xyz/open-source-programs"
+      canonicalUrl="https://www.nimblux.in/open-source-programs"
       opportunities={res.data ?? []}
       status={res.status}
       fetchedAt={res.fetchedAt}

@@ -21,7 +21,7 @@ import { generateBreadcrumbSchema } from "@/lib/structured-data";
 export const revalidate = 300;
 
 const CANONICAL_URL =
-  "https://www.nimblux.xyz/free-hackathons-for-first-and-second-year-students-india";
+  "https://www.nimblux.in/free-hackathons-for-first-and-second-year-students-india";
 
 export const metadata: Metadata = {
   title: "Free Hackathons for First- and Second-Year Students in India",
@@ -77,8 +77,8 @@ export default async function FreeHackathonsFirstSecondYearPage() {
   const nativeHackathons = res.data?.nativeHackathons ?? [];
 
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Hackathons", url: "https://www.nimblux.xyz/hackathons" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Hackathons", url: "https://www.nimblux.in/hackathons" },
     {
       name: "Free Hackathons for 1st & 2nd Year Students",
       url: CANONICAL_URL,

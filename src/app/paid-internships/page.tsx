@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Explore verified paid internships in India and remote. Clear stipend disclosures, direct corporate applications, and zero fees for engineering, BCA, and MCA students.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/paid-internships",
+    canonical: "https://www.nimblux.in/paid-internships",
   },
   openGraph: {
     type: "website",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Paid Internships for College Students & Freshers | NIMBLUX",
     description:
       "Find transparent, verified paid student internships. Avoid unpaid scams and connect directly with hiring organizations.",
-    url: "https://www.nimblux.xyz/paid-internships",
+    url: "https://www.nimblux.in/paid-internships",
   },
   twitter: {
     card: "summary_large_image",
@@ -47,7 +47,7 @@ export default async function PaidInternshipsPage() {
       title="Paid Internships for College Students & Freshers"
       eyebrow="TRANSPARENT STIPENDS • ZERO SCAMS"
       description="Discover verified engineering, data, design, and product internships with guaranteed monthly stipends. Every opening is screened by our editorial team to ensure fair compensation and real mentorship."
-      canonicalUrl="https://www.nimblux.xyz/paid-internships"
+      canonicalUrl="https://www.nimblux.in/paid-internships"
       opportunities={res.data ?? []}
       status={res.status}
       fetchedAt={res.fetchedAt}

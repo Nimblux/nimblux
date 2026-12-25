@@ -219,9 +219,9 @@ describe("Route Handlers: Cache Isolation, DB Outage Resilience & Security Regre
     );
     const entries = await sitemap();
     const urls = entries.map((e) => e.url);
-    expect(urls).toContain("https://www.nimblux.xyz/");
+    expect(urls).toContain("https://www.nimblux.in/");
     expect(urls).toContain(
-      "https://www.nimblux.xyz/free-hackathons-for-first-and-second-year-students-india"
+      "https://www.nimblux.in/free-hackathons-for-first-and-second-year-students-india"
     );
   });
 });

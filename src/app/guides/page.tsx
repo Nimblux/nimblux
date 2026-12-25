@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description:
     "Comprehensive, step-by-step blueprints for engineering students. Learn how to write technical resumes, build portfolio projects, win hackathons, and pass coding interviews.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/guides",
+    canonical: "https://www.nimblux.in/guides",
   },
   openGraph: {
     type: "website",
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     title: "Student Career & Hackathon Guides | NIMBLUX",
     description:
       "Actionable engineering blueprints for college students: resumes, portfolios, hackathon pitches, and internship preparation.",
-    url: "https://www.nimblux.xyz/guides",
+    url: "https://www.nimblux.in/guides",
   },
   twitter: {
     card: "summary_large_image",
@@ -34,8 +34,8 @@ export const metadata: Metadata = {
 
 export default function GuidesIndexPage() {
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "Guides", url: "https://www.nimblux.xyz/guides" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "Guides", url: "https://www.nimblux.in/guides" },
   ]);
 
   const coreGuides = [

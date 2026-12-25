@@ -57,7 +57,7 @@ export async function generateMetadata({
     return { title: "Category Not Found" };
   }
 
-  const canonicalUrl = `https://www.nimblux.xyz/${categoryMeta.slug}`;
+  const canonicalUrl = `https://www.nimblux.in/${categoryMeta.slug}`;
   const hasFilters = Boolean(
     searchParams.q ||
       searchParams.mode ||
@@ -163,8 +163,8 @@ export default async function CategoryPage({
   };
 
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: categoryMeta.name, url: `https://www.nimblux.xyz/${categoryMeta.slug}` },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: categoryMeta.name, url: `https://www.nimblux.in/${categoryMeta.slug}` },
   ]);
 
   return (

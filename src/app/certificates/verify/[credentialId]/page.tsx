@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function CertificateVerifyDetailPage({ params }: PageProps) {
   const code = safeDecodeURIComponent(params.credentialId).trim().toUpperCase();
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "");
+  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.in").replace(/\/$/, "");
   const verifiedAt = new Date().toISOString();
 
   if (!code || code.length > 80 || !/^[A-Z0-9_-]+$/.test(code)) {

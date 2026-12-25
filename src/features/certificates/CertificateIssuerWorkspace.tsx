@@ -776,7 +776,7 @@ export default function CertificateIssuerWorkspace({
       year: "numeric",
     }),
     credential_id: "NMX-2026-PREVIEW00001",
-    verification_url: "https://www.nimblux.xyz/certificates/verify/NMX-2026-PREVIEW00001",
+    verification_url: "https://www.nimblux.in/certificates/verify/NMX-2026-PREVIEW00001",
     signatory_name: primarySig.name || organizationName || "NIMBLUX",
     signatory_designation: primarySig.designation || "Authorized Signatory",
     signature_1_image: primarySig.imageUrl || "",

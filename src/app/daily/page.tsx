@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   title: "NIMBLUX Daily Radar — Opportunities, Hackathon & Scholarship of the Day",
   description:
     "Discover today's verified internships and jobs, Hackathon of the Day, Scholarship of the Day, closing-soon alerts, and #100DaysOfHackathons.",
-  alternates: { canonical: "https://www.nimblux.xyz/daily" },
+  alternates: { canonical: "https://www.nimblux.in/daily" },
 };
 
 export default async function NimbluxDailyPage({
@@ -58,8 +58,8 @@ export default async function NimbluxDailyPage({
   };
 
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz" },
-    { name: "NIMBLUX Daily", url: "https://www.nimblux.xyz/daily" },
+    { name: "Home", url: "https://www.nimblux.in" },
+    { name: "NIMBLUX Daily", url: "https://www.nimblux.in/daily" },
   ]);
 
   // Last 5 days archive links

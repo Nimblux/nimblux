@@ -159,7 +159,7 @@ export async function PATCH(
             ...(rejectionReason ? [`Feedback note: ${rejectionReason}`] : []),
           ],
           ctaLabel: "View Application Timeline",
-          ctaUrl: "https://www.nimblux.xyz/dashboard/applications",
+          ctaUrl: "https://www.nimblux.in/dashboard/applications",
         }),
       }).catch(() => {});
     }
@@ -310,7 +310,7 @@ export async function POST(
             cleanNote,
           ],
           ctaLabel: "View Application",
-          ctaUrl: "https://www.nimblux.xyz/dashboard/applications",
+          ctaUrl: "https://www.nimblux.in/dashboard/applications",
         }),
       }).catch(() => {});
     }

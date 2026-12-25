@@ -75,7 +75,7 @@ export default function ReportOpportunityClient() {
           required
           value={formData.opportunityIdentifier}
           onChange={(e) => setFormData({ ...formData, opportunityIdentifier: e.target.value })}
-          placeholder="e.g. https://www.nimblux.xyz/opportunity/python-developer-intern or Opportunity Title"
+          placeholder="e.g. https://www.nimblux.in/opportunity/python-developer-intern or Opportunity Title"
           className="w-full px-3.5 py-2.5 rounded-[9px] bg-[#0E1110] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50 transition-colors"
         />
       </div>

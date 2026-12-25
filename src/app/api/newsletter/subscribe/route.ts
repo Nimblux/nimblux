@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     }
 
     const token = crypto.randomBytes(32).toString("hex");
-    const baseUrl = "https://www.nimblux.xyz";
+    const baseUrl = "https://www.nimblux.in";
     const confirmUrl = `${baseUrl}/api/newsletter/confirm?token=${token}`;
 
     if (existing) {

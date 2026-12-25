@@ -1128,7 +1128,7 @@ export default function HackathonDetailClient({
       <ShareModal
         isOpen={shareOpen}
         title={hackathon.title}
-        url={typeof window !== "undefined" ? window.location.href : `https://nimblux.xyz/hackathon/${hackathon.slug}`}
+        url={typeof window !== "undefined" ? window.location.href : `https://www.nimblux.in/hackathon/${hackathon.slug}`}
         onClose={() => setShareOpen(false)}
       />
 

@@ -31,7 +31,7 @@ const directoryMetadata: Metadata = {
   description:
     "Browse verified student internships, coding competitions, hackathons, scholarships, and technical campus opportunities in India and remote.",
   alternates: {
-    canonical: "https://www.nimblux.xyz/opportunities",
+    canonical: "https://www.nimblux.in/opportunities",
   },
   openGraph: {
     type: "website",
@@ -41,7 +41,7 @@ const directoryMetadata: Metadata = {
     title: "Explore Opportunities on NIMBLUX",
     description:
       "Verified internships, hackathons, jobs, and student programs with direct application links.",
-    url: "https://www.nimblux.xyz/opportunities",
+    url: "https://www.nimblux.in/opportunities",
   },
   twitter: {
     card: "summary_large_image",
@@ -146,15 +146,15 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
   );
 
   const breadcrumbs = generateBreadcrumbSchema([
-    { name: "Home", url: "https://www.nimblux.xyz/" },
-    { name: "Opportunities", url: "https://www.nimblux.xyz/opportunities" },
+    { name: "Home", url: "https://www.nimblux.in/" },
+    { name: "Opportunities", url: "https://www.nimblux.in/opportunities" },
   ]);
   const itemList = generateItemListSchema(
     "Verified Student Opportunities",
-    "https://www.nimblux.xyz/opportunities",
+    "https://www.nimblux.in/opportunities",
     opportunities.map((opp: { title: string; slug: string }) => ({
       name: opp.title,
-      url: `https://www.nimblux.xyz/opportunity/${opp.slug}`,
+      url: `https://www.nimblux.in/opportunity/${opp.slug}`,
     }))
   );
 

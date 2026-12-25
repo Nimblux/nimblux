@@ -1,3 +1,4 @@
+import { publicSiteOrigin } from "@/lib/site-origin";
 import { prisma } from "@/lib/prisma";
 import { SessionUser } from "@/lib/auth";
 import {
@@ -88,7 +89,7 @@ export function buildPlaceholderValues(params: {
   customMessage?: string | null;
   customFields?: Record<string, string> | null;
 }): PlaceholderValues {
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "");
+  const baseUrl = publicSiteOrigin(process.env.NEXT_PUBLIC_APP_URL);
   const verificationUrl = `${baseUrl}/certificates/verify/${params.credentialId}`;
   const formattedIssue = params.issueDate.toLocaleDateString("en-US", {
     month: "short",
@@ -584,7 +585,7 @@ export async function issueSingleCertificate(params: {
     }
   }
 
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "");
+  const baseUrl = publicSiteOrigin(process.env.NEXT_PUBLIC_APP_URL);
   const fallbackDownloadUrl = `${baseUrl}/api/certificates/download/${credentialId}`;
   const verifyUrl = `${baseUrl}/certificates/verify/${credentialId}`;
 

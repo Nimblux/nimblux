@@ -1,3 +1,4 @@
+import { publicSiteOrigin } from "@/lib/site-origin";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, safeDecodeURIComponent } from "@/lib/security";
@@ -26,7 +27,7 @@ export async function GET(
       );
     }
 
-    const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.nimblux.xyz").replace(/\/$/, "");
+    const baseUrl = publicSiteOrigin(process.env.NEXT_PUBLIC_APP_URL);
     const verifiedAt = new Date().toISOString();
 
     // 1. Check IssuedCertificate registry first (uses immutable snapshot for previews)
