@@ -1,33 +1,45 @@
-# NIMBLUX 2.0
+# NIMBLUX
 
-**Discover. Learn. Build. Get Hired.**  
-Official website: [https://www.nimblux.xyz](https://www.nimblux.xyz)  
-Philosophy: *Technology • Innovation • Community*
+**Discover. Learn. Build. Get Hired.**
 
-NIMBLUX is an independent AI-powered student ecosystem built with Next.js 14 (App Router), TypeScript, Tailwind CSS, Prisma 5, and PostgreSQL — connecting verified internships, jobs, hackathons, scholarships, learning tracks, project showcases, verifiable digital credentials, and career tools in one platform.
+NIMBLUX is a student-first platform that connects verified internships, jobs, hackathons, scholarships, learning opportunities and verifiable credentials in one place. It combines opportunity discovery, an independent career workspace and organizer tools to make finding and managing opportunities simpler.
 
----
+[Visit NIMBLUX](https://www.nimblux.in/) · [Browse opportunities](https://www.nimblux.in/opportunities) · [NIMBLUX AI](https://www.nimblux.in/ai) · [Contact us](https://www.nimblux.in/contact)
 
-## Key Capabilities
+## Platform
 
-- **Verified Opportunity Discovery (`/opportunities`, `/[category]`, `/events`):** Full-text & `⌘K` command search, clear separation between **Compensation** (`Paid` / `Unpaid` / `Not disclosed`) and **Registration Fee** (`Free` / `Paid` / `Not disclosed`), verified status tracking, and deadline alerts.
-- **Student Career Workspace (`/dashboard/*`):** Unified application timelines distinguishing verified Native applications from Self-Tracked External entries, interactive Deadlines Calendar with `.ics` and Google Calendar exports, and privacy/data export controls.
-- **Independent NIMBLUX AI (`/ai`):** Explainable opportunity matching with strict mandatory eligibility gates, private resume upload (PDF/DOCX/TXT) & analyzer, career assistant, skill gap analyzer, roadmap generator, cover letter & interview coach.
-- **Organizer & Hackathon Studio (`/organizer/*`, `/hackathons`):** Multi-stage candidate pipelines, custom screening form builder (`TEXT`, `TEXTAREA`, `SELECT`, `MULTISELECT`, `URL`, `NUMBER`, `CHECKBOX`, `FILE`), previewable bulk decision updates, CSV exports, team management, weighted judging, and QR-verifiable PDF certificates (`/certificates/verify`).
-- **Ecosystem, Community & Governance:** Student Builder Leaderboard (`/leaderboard`), Verified Referrals Ledger (`/referrals`), Campus Ambassadors (`/ambassador`), Project Showcase (`/showcase`), Learning Tracks (`/learn`), Partnership Portal (`/partners`), and Admin Operations (`/admin/operations` with runtime feature flags & audit logs).
+| Area | What it offers |
+| --- | --- |
+| Opportunity discovery | Search and filter opportunities by category, eligibility information, compensation, registration fee, deadline and mode. |
+| Student workspace | Saved opportunities, application tracking, calendar tools, profiles and privacy controls. |
+| NIMBLUX AI | Résumé analysis, a print-ready A4 résumé builder with PDF export, explainable opportunity matching and career guidance. |
+| Organizer Studio | Structured listing submission, required organization logo, recommended optional banner, custom screening forms, registrations and application workflows. |
+| Hackathons and credentials | Team management, event workflows, judging tools and QR-verifiable digital certificates. |
+| Community | Learning tracks, project showcases, campus ambassadors and partnerships. |
 
----
+## Technology
 
-## Quick Start
+- **Frontend:** Next.js 14 (App Router), React, TypeScript and Tailwind CSS
+- **Backend:** Next.js route handlers, Prisma and PostgreSQL
+- **Quality:** Vitest, TypeScript checks and production builds
+- **Deployment:** Vercel
+
+NIMBLUX AI is an independent workspace. Its default résumé rewriting and analysis workflows run locally; optional external AI assistance requires explicit opt-in and minimized input.
+
+## Local development
+
+Use a local or dedicated development PostgreSQL database, not the production database.
 
 ```bash
-npm install
-cp .env.example .env   # Configure PostgreSQL & required secrets
+npm ci
+cp .env.example .env
 npx prisma generate
 npm run dev
 ```
 
-Verify builds and test suites:
+Configure the required environment variables in your local `.env` using the environment documentation. Keep credentials out of Git and do not reset a shared or production database.
+
+### Verification
 
 ```bash
 npm run typecheck
@@ -36,20 +48,18 @@ npm test
 npm run build
 ```
 
----
+## Documentation
 
-## Project Documentation Index
+- [Architecture](ARCHITECTURE.md) · [Database schema](DATABASE_SCHEMA.md) · [API documentation](API_DOCUMENTATION.md)
+- [Security](SECURITY.md) · [AI architecture](AI_ARCHITECTURE.md)
+- [SEO report](SEO_REPORT.md) · [Performance report](PERFORMANCE_REPORT.md) · [Test report](TEST_REPORT.md)
+- [Deployment guide](DEPLOYMENT_GUIDE.md) · [Environment variables](ENVIRONMENT_VARIABLES.md)
+- [Changelog](CHANGELOG.md) · [Implementation plan](IMPLEMENTATION_PLAN.md) · [Project audit](PROJECT_AUDIT.md)
 
-- [`PROJECT_AUDIT.md`](file:///d:/Nimblux%20-%20Website/PROJECT_AUDIT.md) — Security, logic & UX audit findings (P0–P3)
-- [`IMPLEMENTATION_PLAN.md`](file:///d:/Nimblux%20-%20Website/IMPLEMENTATION_PLAN.md) — Phased NIMBLUX 2.0 execution roadmap
-- [`ARCHITECTURE.md`](file:///d:/Nimblux%20-%20Website/ARCHITECTURE.md) — System architecture & platform independence principles
-- [`DATABASE_SCHEMA.md`](file:///d:/Nimblux%20-%20Website/DATABASE_SCHEMA.md) — PostgreSQL schema & backward-compatible migrations
-- [`API_DOCUMENTATION.md`](file:///d:/Nimblux%20-%20Website/API_DOCUMENTATION.md) — Backend route contracts & authorization requirements
-- [`SECURITY.md`](file:///d:/Nimblux%20-%20Website/SECURITY.md) — Security controls & RBAC matrix
-- [`AI_ARCHITECTURE.md`](file:///d:/Nimblux%20-%20Website/AI_ARCHITECTURE.md) — Independent NIMBLUX AI design, privacy & matching gates
-- [`SEO_REPORT.md`](file:///d:/Nimblux%20-%20Website/SEO_REPORT.md) — Canonicalization, sitemaps, robots & structured schema
-- [`PERFORMANCE_REPORT.md`](file:///d:/Nimblux%20-%20Website/PERFORMANCE_REPORT.md) — Measured bundle sizes & indexing improvements
-- [`TEST_REPORT.md`](file:///d:/Nimblux%20-%20Website/TEST_REPORT.md) — Automated test & live HTTP verification results
-- [`DEPLOYMENT_GUIDE.md`](file:///d:/Nimblux%20-%20Website/DEPLOYMENT_GUIDE.md) — Production rollout, feature flags & rollback procedure
-- [`ENVIRONMENT_VARIABLES.md`](file:///d:/Nimblux%20-%20Website/ENVIRONMENT_VARIABLES.md) — Required & optional runtime secrets
-- [`CHANGELOG.md`](file:///d:/Nimblux%20-%20Website/CHANGELOG.md) — Release history
+## Contact
+
+For partnerships, technical questions or platform support: [admin@nimblux.in](mailto:admin@nimblux.in).
+
+**Official website:** [www.nimblux.in](https://www.nimblux.in/)
+
+*Technology · Innovation · Community*
