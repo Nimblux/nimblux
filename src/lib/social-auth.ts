@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { PRIMARY_SITE_ORIGIN, isNewProductionHost } from "./site-origin";
+import { PRIMARY_SITE_ORIGIN, PUBLIC_CONTACT_EMAIL, isNewProductionHost } from "./site-origin";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "./prisma";
 import { AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME, getCurrentUser, signJwt } from "./auth";
@@ -461,7 +461,7 @@ export async function resolveSocialIdentityResponse(params: {
           req,
           originPath,
           "account_suspended",
-          "Your account has been suspended. Contact support@nimblux.xyz.",
+          `Your account has been suspended. Contact ${PUBLIC_CONTACT_EMAIL}.`,
           redirectTarget
         );
       }
@@ -528,7 +528,7 @@ export async function resolveSocialIdentityResponse(params: {
           req,
           originPath,
           "account_suspended",
-          "Your account has been suspended. Contact support@nimblux.xyz.",
+          `Your account has been suspended. Contact ${PUBLIC_CONTACT_EMAIL}.`,
           redirectTarget
         );
       }

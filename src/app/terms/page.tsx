@@ -1,3 +1,4 @@
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/site-origin";
 import { serializeJsonLd } from "@/lib/json-ld";
 import React from "react";
 import type { Metadata } from "next";
@@ -107,7 +108,7 @@ export default function TermsOfServicePage() {
           <section className="space-y-3 p-6 rounded-[16px] bg-[#111615] border border-white/[0.08]">
             <h2 className="text-lg font-semibold text-[#F5F1E8]">6. Governing Law & Contact</h2>
             <p>
-              These Terms shall be governed by and construed in accordance with the laws of India. For any inquiries regarding these Terms, contact <a href="mailto:admin@nimblux.xyz" className="text-[#D8B77A] underline">admin@nimblux.xyz</a>.
+              These Terms shall be governed by and construed in accordance with the laws of India. For any inquiries regarding these Terms, contact <a href={`mailto:${PUBLIC_CONTACT_EMAIL}`} className="text-[#D8B77A] underline">{PUBLIC_CONTACT_EMAIL}</a>.
             </p>
           </section>
         </div>

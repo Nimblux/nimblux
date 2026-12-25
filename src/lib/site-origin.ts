@@ -1,6 +1,7 @@
 /** Primary public domain. Legacy domain remains available during the cutover. */
 export const PRIMARY_SITE_ORIGIN = "https://www.nimblux.in";
 export const LEGACY_SITE_ORIGIN = "https://www.nimblux.xyz";
+export const PUBLIC_CONTACT_EMAIL = "admin@nimblux.in";
 
 /** Only the exact, owned production host is accepted for new-host OAuth. */
 export function isNewProductionHost(host: string | null | undefined): boolean {

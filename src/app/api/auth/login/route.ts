@@ -1,3 +1,4 @@
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/site-origin";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { comparePassword, signJwt, AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME } from "@/lib/auth";
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
 
     if (user.status === "SUSPENDED") {
       return NextResponse.json(
-        { error: "Your account has been suspended. Contact support@nimblux.xyz." },
+        { error: `Your account has been suspended. Contact ${PUBLIC_CONTACT_EMAIL}.` },
         { status: 403 }
       );
     }

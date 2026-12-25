@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { calculateTotalPrizePool } from "@/lib/hackathon";
-import { requiredListingMediaError } from "@/lib/opportunity-media";
+import { externalRegistrationUrlError, resolveHackathonListingMedia } from "@/lib/opportunity-media";
 
 export async function GET(req: NextRequest) {
   try {
@@ -212,14 +212,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const mediaError = requiredListingMediaError({
-      logo: organizerLogo || logo,
-      banner: coverImage || banner,
-      logoLabel: "Organizer logo",
-      bannerLabel: "Cover banner image",
-    });
-    if (mediaError) {
-      return NextResponse.json({ error: mediaError }, { status: 400 });
+    const media = resolveHackathonListingMedia({ organizerLogo, logo, coverImage, banner });
+    if (media.error) {
+      return NextResponse.json({ error: media.error }, { status: 400 });
+    }
+    if (Boolean(isExternalRegistration) && externalRegistrationUrlError(externalRegistrationUrl)) {
+      return NextResponse.json({ error: "Enter a valid external registration link (https:// or http://)." }, { status: 400 });
     }
 
     // Auto-generate unique slug
@@ -244,11 +242,11 @@ export async function POST(req: NextRequest) {
         tagline: tagline?.trim() || null,
         shortDescription: shortDescription.trim(),
         description: description || shortDescription,
-        coverImage: coverImage?.trim() || null,
-        logo: logo?.trim() || organizerLogo?.trim() || null,
-        banner: banner?.trim() || coverImage?.trim() || null,
+        coverImage: media.coverImage,
+        logo: media.logo,
+        banner: media.banner,
         organizerName: organizerName.trim(),
-        organizerLogo: organizerLogo?.trim() || null,
+        organizerLogo: media.organizerLogo,
         organizerDescription: organizerDescription?.trim() || null,
         contactEmail: contactEmail?.trim() || user.email,
         contactPhone: contactPhone?.trim() || null,
@@ -265,7 +263,7 @@ export async function POST(req: NextRequest) {
         minTeamSize: parseInt(String(minTeamSize)) || 1,
         maxTeamSize: parseInt(String(maxTeamSize)) || 4,
         isExternalRegistration: Boolean(isExternalRegistration),
-        externalRegistrationUrl: externalRegistrationUrl?.trim() || null,
+        externalRegistrationUrl: Boolean(isExternalRegistration) && typeof externalRegistrationUrl === "string" ? externalRegistrationUrl.trim() : null,
         registrationFee: registrationFee?.trim() || "Free",
         isPaid: Boolean(isPaid),
         regStartDate: regStartDate ? new Date(regStartDate) : new Date(),

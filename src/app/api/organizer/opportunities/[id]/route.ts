@@ -2,6 +2,7 @@ import { revalidateOpportunityCaches } from "@/lib/revalidate-public";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { isUsableImageUrl, optionalListingImageError, requiredListingMediaError } from "@/lib/opportunity-media";
 
 export async function GET(
   req: NextRequest,
@@ -68,6 +69,10 @@ export async function PATCH(
     }
 
     const body = await req.json();
+    const mediaError = body.logo !== undefined
+      ? requiredListingMediaError({ logo: body.logo, banner: body.banner })
+      : optionalListingImageError(body.banner, "Opportunity banner");
+    if (mediaError) return NextResponse.json({ error: mediaError }, { status: 400 });
 
     // Prevent privilege escalation or moderation bypass: organizers cannot self-approve, verify, or feature
     const nextStatus =
@@ -85,8 +90,8 @@ export async function PATCH(
         category: typeof body.category === "string" ? body.category.toLowerCase().trim() : undefined,
         opportunityType: typeof body.opportunityType === "string" ? body.opportunityType.toUpperCase().trim() : undefined,
         organization: typeof body.organization === "string" ? body.organization.trim() : undefined,
-        logo: body.logo !== undefined ? (body.logo?.trim() || null) : undefined,
-        banner: body.banner !== undefined ? (body.banner?.trim() || null) : undefined,
+        logo: body.logo !== undefined ? (isUsableImageUrl(body.logo) ? body.logo.trim() : null) : undefined,
+        banner: body.banner !== undefined ? (isUsableImageUrl(body.banner) ? body.banner.trim() : null) : undefined,
         location: typeof body.location === "string" ? body.location.trim() : undefined,
         mode: typeof body.mode === "string" ? body.mode.toUpperCase().trim() : undefined,
         eligibility: body.eligibility !== undefined ? (body.eligibility?.trim() || null) : undefined,

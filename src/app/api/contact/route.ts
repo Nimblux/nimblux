@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendRawEmail } from "@/lib/email";
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/site-origin";
 
 export async function POST(req: NextRequest) {
   try {
-    const { name, email, subject, message } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({error:"Invalid contact request."},{status:400});
+    }
+    const { name, email, subject = "General", message } = body;
 
-    if (!name || !email || !message) {
+    if (typeof name !== "string" || typeof email !== "string" || typeof message !== "string" || !name.trim() || !email.trim() || !message.trim() || typeof subject !== "string") {
       return NextResponse.json(
         { error: "Name, email and message are required." },
         { status: 400 }
@@ -47,15 +52,18 @@ export async function POST(req: NextRequest) {
       <div style="background: #f4f4f4; padding: 12px; border-radius: 6px; white-space: pre-wrap;">${safeMessage}</div>
     `;
 
-    // Attempt delivery via SMTP
+    // Send to the new official inbox; keep existing SMTP sender/auth intact.
     try {
-      await sendRawEmail({
-        to: process.env.SMTP_USER || "admin@nimblux.xyz",
+      const delivery = await sendRawEmail({
+        to: PUBLIC_CONTACT_EMAIL,
         subject: emailSubject,
         html: emailBody,
       });
-    } catch (mailError) {
-      console.warn("Contact form notification email failed, message logged:", mailError);
+      if (!delivery.success) {
+        return NextResponse.json({ error: `Message could not be delivered right now. Please email ${PUBLIC_CONTACT_EMAIL} directly or try again.` }, { status: 503 });
+      }
+    } catch {
+      return NextResponse.json({ error: `Message could not be delivered right now. Please email ${PUBLIC_CONTACT_EMAIL} directly or try again.` }, { status: 503 });
     }
 
     return NextResponse.json({
@@ -64,7 +72,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     return NextResponse.json(
-      { error: error.message || "Failed to process contact inquiry." },
+      { error: "Failed to process contact inquiry. Please try again." },
       { status: 500 }
     );
   }

@@ -1,3 +1,4 @@
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/site-origin";
 import { serializeJsonLd } from "@/lib/json-ld";
 import React from "react";
 import type { Metadata } from "next";
@@ -99,7 +100,7 @@ export default function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold text-[#F5F1E8]">5. Data Retention & Deletion Rights</h2>
             <p>
-              You retain full ownership of your data. You may request account deletion, data export, or correction at any time by contacting our data protection officer at <a href="mailto:admin@nimblux.xyz" className="text-[#D8B77A] underline">admin@nimblux.xyz</a>. Upon verified request, all personal data is deleted within 30 days.
+              You retain full ownership of your data. You may request account deletion, data export, or correction at any time by contacting our data protection officer at <a href={`mailto:${PUBLIC_CONTACT_EMAIL}`} className="text-[#D8B77A] underline">{PUBLIC_CONTACT_EMAIL}</a>. Upon verified request, all personal data is deleted within 30 days.
             </p>
           </section>
 
@@ -110,7 +111,7 @@ export default function PrivacyPolicyPage() {
             </p>
             <div className="font-mono text-xs text-[#F5F1E8] space-y-1 pt-1">
               <div>NIMBLUX Data Privacy Team</div>
-              <div>Email: <a href="mailto:admin@nimblux.xyz" className="text-[#D8B77A] underline">admin@nimblux.xyz</a></div>
+              <div>Email: <a href={`mailto:${PUBLIC_CONTACT_EMAIL}`} className="text-[#D8B77A] underline">{PUBLIC_CONTACT_EMAIL}</a></div>
               <div>Platform: https://www.nimblux.in</div>
             </div>
           </section>

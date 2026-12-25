@@ -25,8 +25,8 @@ import {
   Layers,
 } from "lucide-react";
 import { calculateTotalPrizePool, formatCurrency } from "@/lib/hackathon";
-import ImageUpload from "@/components/common/ImageUpload";
-import { requiredListingMediaError } from "@/lib/opportunity-media";
+import ListingBranding from "@/components/organizer/ListingBranding";
+import { externalRegistrationUrlError, requiredListingMediaError } from "@/lib/opportunity-media";
 
 export default function OrganizeHackathonPage() {
   const router = useRouter();
@@ -34,6 +34,9 @@ export default function OrganizeHackathonPage() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [bannerUploading, setBannerUploading] = useState(false);
+  const uploadingMedia = logoUploading || bannerUploading;
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -104,7 +107,6 @@ export default function OrganizeHackathonPage() {
   ]);
 
   // Step 5: Prize Pool
-  const [hasPrizePool, setHasPrizePool] = useState(true);
   const [prizeCurrency, setPrizeCurrency] = useState("INR");
   const [prizes, setPrizes] = useState<Array<{
     name: string;
@@ -116,13 +118,8 @@ export default function OrganizeHackathonPage() {
     physicalReward: string;
     certificateIncluded: boolean;
     additionalBenefits: string;
-  }>>([
-    { name: "1st Prize — Winner", type: "1ST", amount: "50000", description: "Champion team", winnerCount: 1, sponsor: "", physicalReward: "", certificateIncluded: true, additionalBenefits: "VC / Mentorship Fast-track" },
-    { name: "2nd Prize — Runner Up", type: "2ND", amount: "30000", description: "Second place team", winnerCount: 1, sponsor: "", physicalReward: "", certificateIncluded: true, additionalBenefits: "" },
-    { name: "3rd Prize", type: "3RD", amount: "20000", description: "Third place team", winnerCount: 1, sponsor: "", physicalReward: "", certificateIncluded: true, additionalBenefits: "" },
-    { name: "Best AI Innovation", type: "SPECIAL", amount: "10000", description: "Top project leveraging generative AI", winnerCount: 1, sponsor: "", physicalReward: "", certificateIncluded: true, additionalBenefits: "" },
-    { name: "Best UI/UX Design", type: "SPECIAL", amount: "5000", description: "Most intuitive user interface", winnerCount: 1, sponsor: "", physicalReward: "", certificateIncluded: true, additionalBenefits: "" },
-  ]);
+  }>>([]);
+  const hasPrizePool = prizes.some((prize) => prize.name.trim());
 
   // Auth verification
   useEffect(() => {
@@ -148,7 +145,7 @@ export default function OrganizeHackathonPage() {
       .finally(() => setCheckingAuth(false));
   }, [router]);
 
-  const computedTotal = calculateTotalPrizePool(prizes);
+  const computedTotal = calculateTotalPrizePool(prizes.filter((prize) => prize.name.trim()));
 
   // Track manipulation
   const addTrack = () => {
@@ -198,11 +195,36 @@ export default function OrganizeHackathonPage() {
     });
 
   const goNextStep = () => {
+    if (uploadingMedia) {
+      setError("Please wait for the image upload to finish.");
+      return;
+    }
     if (currentStep === 1) {
+      if (!basicInfo.title.trim() || !basicInfo.organizerName.trim() || !basicInfo.shortDescription.trim()) {
+        setError("Please enter the hackathon title, organizer name and short summary.");
+        return;
+      }
       const error = mediaError();
       if (error) {
         setError(error);
         window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+    }
+    if (currentStep === 2) {
+      if (!schedule.regEndDate || !schedule.startDate || !schedule.endDate || !schedule.submissionDeadline) {
+        setError("Please enter the required schedule dates.");
+        return;
+      }
+      if ((schedule.regStartDate && schedule.regEndDate < schedule.regStartDate) || schedule.endDate < schedule.startDate) {
+        setError("Check the schedule: a closing or end date cannot precede its start.");
+        return;
+      }
+    }
+    if (currentStep === 3 && participation.isExternalRegistration) {
+      const urlError = externalRegistrationUrlError(participation.externalRegistrationUrl);
+      if (urlError) {
+        setError(urlError);
         return;
       }
     }
@@ -213,10 +235,20 @@ export default function OrganizeHackathonPage() {
   // Submit Handler (Draft or Submit for Moderation)
   const handleSubmit = async (isDraft: boolean) => {
     setError("");
+    if (uploadingMedia) {
+      setError("Please wait for the image upload to finish.");
+      return;
+    }
+    if (participation.isExternalRegistration && externalRegistrationUrlError(participation.externalRegistrationUrl)) {
+      setError("Enter a valid external application or registration link.");
+      setCurrentStep(3);
+      return;
+    }
     setLoading(true);
 
     if (!basicInfo.title.trim() || !basicInfo.shortDescription.trim() || !basicInfo.organizerName.trim()) {
       setError("Please provide a hackathon title, short description, and organizer name.");
+      setCurrentStep(1);
       setLoading(false);
       return;
     }
@@ -231,6 +263,7 @@ export default function OrganizeHackathonPage() {
 
     if (!schedule.regEndDate || !schedule.startDate || !schedule.endDate || !schedule.submissionDeadline) {
       setError("Please complete all required schedule dates in Step 2.");
+      setCurrentStep(2);
       setLoading(false);
       return;
     }
@@ -286,7 +319,7 @@ export default function OrganizeHackathonPage() {
   }
 
   const steps = [
-    { num: 1, label: "Basic Info", icon: FileText },
+    { num: 1, label: "Brand & basics", icon: FileText },
     { num: 2, label: "Schedule", icon: Calendar },
     { num: 3, label: "Participation", icon: Users },
     { num: 4, label: "Rules & Tracks", icon: Code },
@@ -317,7 +350,10 @@ export default function OrganizeHackathonPage() {
           return (
             <button
               key={step.num}
-              onClick={() => setCurrentStep(step.num)}
+              type="button"
+              aria-current={isActive ? "step" : undefined}
+              disabled={uploadingMedia || step.num > currentStep}
+              onClick={() => { setError(""); setCurrentStep(step.num); }}
               className={`p-2.5 rounded-xl flex flex-col items-center justify-center text-center transition-all ${
                 isActive
                   ? "bg-bronze-500 text-charcoal-950 font-bold shadow-button"
@@ -366,9 +402,21 @@ export default function OrganizeHackathonPage() {
                     Step 1: Basic Information
                   </h3>
                   <p className="text-xs text-ivory-500 mt-0.5">
-                    Define your hackathon title, cover imagery, and organizer contact details.
+                    Start with your official logo and recommended optional cover, then the hackathon details and organizer contact.
                   </p>
                 </div>
+
+                <ListingBranding
+                  logo={basicInfo.organizerLogo}
+                  banner={basicInfo.coverImage}
+                  logoLabel="Organizer logo"
+                  bannerLabel="Cover banner image"
+                  bannerFolder="hackathons"
+                  onLogoChange={(url) => setBasicInfo((prev) => ({ ...prev, organizerLogo: url || "" }))}
+                  onBannerChange={(url) => setBasicInfo((prev) => ({ ...prev, coverImage: url || "" }))}
+                  onLogoUploading={setLogoUploading}
+                  onBannerUploading={setBannerUploading}
+                />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div className="sm:col-span-2">
@@ -393,7 +441,7 @@ export default function OrganizeHackathonPage() {
                       type="text"
                       value={basicInfo.tagline}
                       onChange={(e) => setBasicInfo({ ...basicInfo, tagline: e.target.value })}
-                      placeholder="e.g. Build cutting-edge autonomous agents and win from ₹2,00,000 prize pool"
+                      placeholder="e.g. Build practical technology for your community"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-ivory-100 placeholder-ivory-500 focus:outline-none focus:border-bronze-500/50"
                     />
                   </div>
@@ -426,30 +474,6 @@ export default function OrganizeHackathonPage() {
                     />
                   </div>
 
-                  <div className="sm:col-span-2 grid grid-cols-1 md:grid-cols-12 gap-4 p-4 rounded-2xl bg-charcoal-900 border border-charcoal-cardBorder">
-                    <div className="md:col-span-4">
-                      <ImageUpload
-                        folder="organizations"
-                        label="Organizer Logo"
-                        required
-                        sublabel="Required — square PNG, JPG, WEBP (5MB)"
-                        aspectRatio="1:1"
-                        value={basicInfo.organizerLogo}
-                        onChange={(url) => setBasicInfo((prev) => ({ ...prev, organizerLogo: url || "" }))}
-                      />
-                    </div>
-                    <div className="md:col-span-8">
-                      <ImageUpload
-                        folder="hackathons"
-                        label="Cover Banner Image"
-                        required
-                        sublabel="Required — 16:9 aspect ratio hero banner image (5MB)"
-                        aspectRatio="16:9"
-                        value={basicInfo.coverImage}
-                        onChange={(url) => setBasicInfo((prev) => ({ ...prev, coverImage: url || "" }))}
-                      />
-                    </div>
-                  </div>
 
                   <div>
                     <label className="font-semibold text-ivory-300 block mb-1 font-mono">
@@ -871,7 +895,7 @@ export default function OrganizeHackathonPage() {
                       Step 5: Prize Pool & Rewards
                     </h3>
                     <p className="text-xs text-ivory-500 mt-0.5">
-                      Configure cash prize tiers, sponsor prizes, non-cash perks, and verified certificates.
+                      Add only confirmed cash or non-cash rewards. Leave this empty if no prize pool is offered.
                     </p>
                   </div>
 
@@ -989,12 +1013,33 @@ export default function OrganizeHackathonPage() {
               </div>
             )}
 
+            {currentStep === 5 && (
+              <section aria-label="Hackathon listing preview" className="mt-6 rounded-xl border border-charcoal-cardBorder overflow-hidden bg-charcoal-card">
+                {basicInfo.coverImage && (
+                  <div className="w-full max-h-52 aspect-video overflow-hidden">
+                    <img src={basicInfo.coverImage} alt="Hackathon cover preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
+                <div className="p-4 sm:p-5 flex gap-4 items-start text-ivory-100">
+                  {basicInfo.organizerLogo && <img src={basicInfo.organizerLogo} alt="Organizer logo preview" className="w-14 h-14 object-contain rounded-lg" />}
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-xs text-ivory-400">Listing preview · {basicInfo.organizerName || "Organizer"}</p>
+                    <h3 className="text-lg font-bold break-words">{basicInfo.title || "Hackathon title"}</h3>
+                    <p className="text-sm text-ivory-400">{basicInfo.shortDescription}</p>
+                    <p className="text-xs text-ivory-400">{participation.mode} · Registration closes {schedule.regEndDate || "TBD"}</p>
+                    <p className="text-xs text-ivory-400">{basicInfo.coverImage ? "Cover uploaded" : "No cover image (optional)"} · {participation.isExternalRegistration ? "External registration" : "NIMBLUX registration"}</p>
+                  </div>
+                </div>
+              </section>
+            )}
+
             {/* Stepper Navigation Buttons */}
             <div className="pt-6 border-t border-charcoal-cardBorder flex items-center justify-between">
               {currentStep > 1 ? (
                 <button
                   type="button"
-                  onClick={() => setCurrentStep(currentStep - 1)}
+                  onClick={() => { setError(""); setCurrentStep(currentStep - 1); }}
+                  disabled={uploadingMedia}
                   className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl font-semibold text-xs text-ivory-300 hover:text-white bg-charcoal-900 border border-charcoal-cardBorder transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" />
@@ -1012,7 +1057,7 @@ export default function OrganizeHackathonPage() {
               <div className="flex items-center space-x-3">
                 <button
                   type="button"
-                  disabled={loading}
+                  disabled={loading || uploadingMedia}
                   onClick={() => handleSubmit(true)}
                   className="inline-flex items-center space-x-1.5 px-5 py-2.5 rounded-xl font-semibold text-xs text-ivory-200 bg-charcoal-900 hover:bg-charcoal-850 border border-charcoal-cardBorder transition-colors"
                 >
@@ -1024,6 +1069,7 @@ export default function OrganizeHackathonPage() {
                   <button
                     type="button"
                     onClick={goNextStep}
+                    disabled={uploadingMedia}
                     className="inline-flex items-center space-x-1.5 px-6 py-2.5 rounded-xl font-bold text-xs text-charcoal-950 bg-bronze-500 hover:bg-bronze-400 shadow-button transition-all"
                   >
                     <span>Next Step</span>
@@ -1032,7 +1078,7 @@ export default function OrganizeHackathonPage() {
                 ) : (
                   <button
                     type="button"
-                    disabled={loading}
+                    disabled={loading || uploadingMedia}
                     onClick={() => handleSubmit(false)}
                     className="inline-flex items-center space-x-2 px-7 py-2.5 rounded-xl font-bold text-xs text-charcoal-950 bg-bronze-500 hover:bg-bronze-400 shadow-button transition-all"
                   >
