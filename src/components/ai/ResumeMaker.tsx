@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -25,7 +25,7 @@ import {
   ResumeExperienceEntry,
   ResumeProjectEntry,
 } from "@/lib/ai/resume-types";
-import { generateResumePdfBytes } from "@/lib/ai/resume-pdf";
+import { generateResumeLayout, generateResumePdfBytes, ResumeTextEncodingError, type ResumeLayout } from "@/lib/ai/resume-pdf";
 
 const DRAFT_STORAGE_KEY = "nimblux_resume_maker_draft_v1";
 
@@ -153,7 +153,38 @@ export default function ResumeMaker({
     }
   }, [draft, hydrated]);
 
-  const normalizedPreview = normalizeResumeDraftForRender(draft);
+  const normalizedPreview = useMemo(() => normalizeResumeDraftForRender(draft), [draft]);
+  const [resumeLayout, setResumeLayout] = useState<ResumeLayout | null>(null);
+  const [layoutError, setLayoutError] = useState("");
+  const [layoutPending, setLayoutPending] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    setLayoutPending(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const layout = await generateResumeLayout(draft);
+        if (!cancelled) {
+          setResumeLayout(layout);
+          setLayoutError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setResumeLayout(null);
+          setLayoutError(err instanceof ResumeTextEncodingError ? err.message : "Could not update the A4 preview. Review your draft and try again.");
+        }
+      } finally {
+        if (!cancelled) setLayoutPending(false);
+      }
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [draft]);
+
+
+  const rewriteCurrentText = rewritePreview?.sectionType === "summary" ? draft.summary :
+    rewritePreview?.sectionType === "project_bullet" ? draft.projects.find((p) => p.id === rewritePreview.targetKey)?.bullets :
+    rewritePreview?.sectionType === "experience_bullet" ? draft.experience.find((p) => p.id === rewritePreview.targetKey)?.bullets :
+    rewritePreview?.sectionType === "achievement" ? draft.achievements.find((p) => p.id === rewritePreview.targetKey)?.details : undefined;
+  const rewriteStale = Boolean(rewritePreview && rewriteCurrentText?.trim() !== rewritePreview.originalText);
 
   const requestRewrite = async (
     targetKey: string,
@@ -165,6 +196,7 @@ export default function ResumeMaker({
     setRewriteError("");
     setRewritePreview(null);
     const trimmed = text.trim();
+    if (trimmed.length > 2500) { setRewriteError("Keep each wording request under 2,500 characters."); return; }
     if (trimmed.length < 15) {
       setRewriteError("Write at least 15 characters in that field before requesting a phrasing suggestion.");
       return;
@@ -204,7 +236,7 @@ export default function ResumeMaker({
   };
 
   const handleDownloadPdf = async () => {
-    if (exportingPdf) return;
+    if (exportingPdf || !normalizedPreview.hasRealName) return;
     setExportingPdf(true);
     setStatusMessage("");
     try {
@@ -224,19 +256,38 @@ export default function ResumeMaker({
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setStatusMessage("Exported selectable-text single-column PDF.");
-    } catch {
-      setStatusMessage("Could not generate PDF export. Check that characters are valid text and retry.");
+      setStatusMessage("Exported selectable-text A4 PDF (210 × 297 mm).");
+    } catch (err) {
+      setStatusMessage(err instanceof ResumeTextEncodingError ? err.message : "Could not generate PDF export. Check that characters are valid text and retry.");
     } finally {
       setExportingPdf(false);
     }
   };
 
-  const handlePrintPdf = () => {
-    setMobilePane("preview");
-    setTimeout(() => {
-      window.print();
-    }, 60);
+  const handlePrintPdf = async () => {
+    if (exportingPdf || !normalizedPreview.hasRealName) return;
+    // Open synchronously from the click to avoid popup blockers. Printing the
+    // actual generated PDF uses its exact A4 pages, never the responsive UI.
+    const viewer = window.open("", "_blank");
+    if (!viewer) {
+      setStatusMessage("Popup blocked. Download the A4 PDF, then open it to print.");
+      return;
+    }
+    viewer.opener = null;
+    setExportingPdf(true);
+    setStatusMessage("");
+    try {
+      const bytes = await generateResumePdfBytes(draft);
+      const copy = new Uint8Array(bytes.byteLength);
+      copy.set(bytes);
+      const url = URL.createObjectURL(new Blob([copy.buffer], {type:"application/pdf"}));
+      viewer.location.href = url;
+      window.setTimeout(() => URL.revokeObjectURL(url), 300000);
+      setStatusMessage("Opened the exact A4 PDF. Use your PDF viewer’s print menu.");
+    } catch (err) {
+      viewer.close();
+      setStatusMessage(err instanceof ResumeTextEncodingError ? err.message : "Unable to open the PDF viewer. Try Download PDF.");
+    } finally { setExportingPdf(false); }
   };
 
   const buildPlainTextSummaryForMatcher = () => {
@@ -294,7 +345,7 @@ export default function ResumeMaker({
         <div>
           <h2 className="text-lg font-bold text-[#F5F1E8]">Single-Column Student Résumé Maker</h2>
           <p className="text-xs text-[#A9AAA5] mt-1">
-            Drafts autosave locally in your browser. Empty sections are omitted cleanly, and exported PDFs keep selectable text.
+            Drafts autosave locally in your browser. Preview and export share exact A4 pages, with selectable text and no empty sections.
           </p>
         </div>
 
@@ -302,6 +353,7 @@ export default function ResumeMaker({
           <button
             type="button"
             onClick={() => {
+              if (normalizedPreview.hasRealName && !window.confirm("Replace this draft with the sample? Your unsaved changes will be replaced locally.")) return;
               setDraft(STUDENT_SAMPLE_DRAFT);
               setRewritePreview(null);
               setRewriteError("");
@@ -315,6 +367,7 @@ export default function ResumeMaker({
           <button
             type="button"
             onClick={() => {
+              if (!window.confirm("Clear this résumé draft from this browser?")) return;
               setDraft(EMPTY_RESUME_DRAFT);
               setRewritePreview(null);
               setRewriteError("");
@@ -328,19 +381,20 @@ export default function ResumeMaker({
           <button
             type="button"
             onClick={handlePrintPdf}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#151A18] hover:bg-white/[0.08] border border-white/[0.12] text-xs font-semibold text-[#F5F1E8] transition-colors"
+            disabled={exportingPdf || layoutPending || !!layoutError || !normalizedPreview.hasRealName}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#151A18] hover:bg-white/[0.08] border border-white/[0.12] text-xs font-semibold text-[#F5F1E8] transition-colors disabled:opacity-50"
           >
-            <Printer className="w-3.5 h-3.5 text-[#D8B77A]" /> Print / Save PDF
+            <Printer className="w-3.5 h-3.5 text-[#D8B77A]" /> Open PDF to Print
           </button>
 
           <button
             type="button"
             onClick={handleDownloadPdf}
-            disabled={exportingPdf}
+            disabled={exportingPdf || layoutPending || !!layoutError || !normalizedPreview.hasRealName}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D8B77A] hover:bg-[#e5c589] text-[#090B0B] text-xs font-bold transition-colors disabled:opacity-60"
           >
             <Download className="w-3.5 h-3.5" />
-            {exportingPdf ? "Generating PDF..." : "Download Selectable PDF"}
+            {exportingPdf ? "Generating PDF..." : "Download A4 PDF"}
           </button>
         </div>
       </div>
@@ -381,7 +435,7 @@ export default function ResumeMaker({
             <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-[#D8B77A]">
               {rewritePreview.usedSyntheticFixture
                 ? "Local Synthetic Rewrite (Dev/Test)"
-                : `Provider: ${rewritePreview.provider}`}
+                : rewritePreview.provider === "LOCAL_DETERMINISTIC" ? "Local wording suggestions" : `Live provider: ${rewritePreview.provider}`}
             </span>
           </div>
 
@@ -398,7 +452,7 @@ export default function ResumeMaker({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[11px] text-[#A9AAA5]">
-              {rewritePreview.safeToReview
+              {rewriteStale ? "This field changed since the suggestion was generated. Discard it and request a fresh suggestion." : rewritePreview.safeToReview
                 ? "Fact check: all original numbers/metrics preserved; no invented figures detected. Verify wording matches your real experience."
                 : "Notice: verify every date, figure, and detail before accepting."}
             </p>
@@ -412,12 +466,14 @@ export default function ResumeMaker({
               </button>
               <button
                 type="button"
+                disabled={rewriteStale || !rewritePreview.safeToReview}
                 onClick={() => {
+                  if (rewriteStale || !rewritePreview.safeToReview) return;
                   rewritePreview.apply(rewritePreview.proposedText);
                   setRewritePreview(null);
                   setStatusMessage("Applied wording revision to draft.");
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D8B77A] hover:bg-[#e5c589] text-[#090B0B] text-xs font-bold"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D8B77A] hover:bg-[#e5c589] text-[#090B0B] text-xs font-bold disabled:opacity-50"
               >
                 <Check className="w-3.5 h-3.5" /> Accept Revision
               </button>
@@ -572,7 +628,7 @@ export default function ResumeMaker({
               <h3 id="maker-summary-h" className="text-sm font-bold text-[#F5F1E8]">2. Summary (optional)</h3>
               <button
                 type="button"
-                disabled={rewriteLoadingKey === "summary"}
+                disabled={!!rewriteLoadingKey}
                 onClick={() =>
                   requestRewrite("summary", "summary", draft.summary, (accepted) =>
                     setDraft((prev) => ({ ...prev, summary: accepted }))
@@ -751,7 +807,7 @@ export default function ResumeMaker({
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      disabled={rewriteLoadingKey === proj.id}
+                      disabled={!!rewriteLoadingKey}
                       onClick={() =>
                         requestRewrite(proj.id, "project_bullet", proj.bullets, (accepted) =>
                           setDraft((prev) => ({
@@ -888,7 +944,7 @@ export default function ResumeMaker({
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      disabled={rewriteLoadingKey === exp.id}
+                      disabled={!!rewriteLoadingKey}
                       onClick={() =>
                         requestRewrite(exp.id, "experience_bullet", exp.bullets, (accepted) =>
                           setDraft((prev) => ({
@@ -1122,151 +1178,43 @@ export default function ResumeMaker({
           )}
         </div>
 
-        {/* Single-Column Print & Live Preview Sheet */}
-        <div className={`xl:col-span-6 ${mobilePane === "editor" ? "hidden xl:block" : ""}`}>
-          <div className="print:hidden flex items-center justify-between mb-2 px-1">
-            <span className="text-xs font-semibold text-[#A9AAA5]">Live Single-Column Preview (ATS-Safe Format)</span>
-            <span className="text-[11px] text-[#7E807B]">Empty optional sections omitted</span>
+        {/* Preview uses exactly the same page-break and text positions as the PDF. */}
+        <div className={`xl:col-span-6 min-w-0 ${mobilePane === "editor" ? "hidden xl:block" : ""}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+            <div>
+              <h3 className="text-base font-bold text-[#F5F1E8]">A4 résumé preview</h3>
+              <p className="text-xs text-[#A9AAA5]">210 × 297 mm · Single-column · Selectable PDF</p>
+            </div>
+            <span className="text-xs font-medium text-[#7E807B]" role="status">
+              {layoutPending ? "Updating preview…" : resumeLayout ? `${resumeLayout.pages.length} page${resumeLayout.pages.length === 1 ? "" : "s"}` : "Check draft"}
+            </span>
           </div>
-
-          <article
-            id="nimblux-resume-print-sheet"
-            aria-label="Resume live preview"
-            className="bg-white text-[#141716] rounded-xl shadow-lg border border-black/10 p-7 sm:p-9 space-y-4 font-sans print:shadow-none print:border-0 print:rounded-none print:p-0"
-          >
-            {/* Header */}
-            <header className="border-b border-gray-300 pb-3">
-              <h3 className="text-2xl font-bold tracking-tight text-[#111827]">{normalizedPreview.fullName}</h3>
-              {normalizedPreview.headline && (
-                <p className="text-xs font-semibold text-[#8A5E16] mt-0.5">{normalizedPreview.headline}</p>
-              )}
-              {normalizedPreview.contactItems.length > 0 && (
-                <p className="text-[11px] text-[#4B5563] mt-1.5 break-words">
-                  {normalizedPreview.contactItems.join("  |  ")}
-                </p>
-              )}
-            </header>
-
-            {normalizedPreview.summary && (
-              <section className="space-y-1">
-                <h4 className="text-[11px] font-bold uppercase tracking-widest text-[#8A5E16] border-b border-gray-200 pb-0.5">
-                  Summary
-                </h4>
-                <p className="text-xs leading-relaxed text-[#1F2937]">{normalizedPreview.summary}</p>
-              </section>
-            )}
-
-            {normalizedPreview.skillsList.length > 0 && (
-              <section className="space-y-1">
-                <h4 className="text-[11px] font-bold uppercase tracking-widest text-[#8A5E16] border-b border-gray-200 pb-0.5">
-                  Technical Skills
-                </h4>
-                <p className="text-xs leading-relaxed text-[#1F2937]">
-                  {normalizedPreview.skillsList.join(", ")}
-                </p>
-              </section>
-            )}
-
-            {normalizedPreview.education.length > 0 && (
-              <section className="space-y-2">
-                <h4 className="text-[11px] font-bold uppercase tracking-widest text-[#8A5E16] border-b border-gray-200 pb-0.5">
-                  Education
-                </h4>
-                {normalizedPreview.education.map((edu) => (
-                  <div key={edu.id} className="space-y-0.5 break-inside-avoid">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-xs font-bold text-[#111827]">
-                        {[edu.institution, edu.degree].filter(Boolean).join(" — ")}
-                      </span>
-                      {edu.period && <span className="text-[11px] text-[#4B5563]">{edu.period}</span>}
-                    </div>
-                    {(edu.grade || edu.details) && (
-                      <p className="text-[11px] text-[#374151]">
-                        {[edu.grade, edu.details].filter(Boolean).join(" • ")}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </section>
-            )}
-
-            {normalizedPreview.projects.length > 0 && (
-              <section className="space-y-2.5">
-                <h4 className="text-[11px] font-bold uppercase tracking-widest text-[#8A5E16] border-b border-gray-200 pb-0.5">
-                  Projects
-                </h4>
-                {normalizedPreview.projects.map((proj) => (
-                  <div key={proj.id} className="space-y-1 break-inside-avoid">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-xs font-bold text-[#111827]">
-                        {proj.title || "Untitled Project"}
-                        {proj.techStack ? <span className="font-normal text-[#4B5563]"> ({proj.techStack})</span> : null}
-                      </span>
-                      {proj.period && <span className="text-[11px] text-[#4B5563]">{proj.period}</span>}
-                    </div>
-                    {proj.link && <p className="text-[10px] text-[#8A5E16]">{proj.link}</p>}
-                    {proj.bulletList.length > 0 && (
-                      <ul className="list-disc pl-4 space-y-0.5 text-[11.5px] leading-snug text-[#1F2937]">
-                        {proj.bulletList.map((b, idx) => (
-                          <li key={idx}>{b}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ))}
-              </section>
-            )}
-
-            {normalizedPreview.experience.length > 0 && (
-              <section className="space-y-2.5">
-                <h4 className="text-[11px] font-bold uppercase tracking-widest text-[#8A5E16] border-b border-gray-200 pb-0.5">
-                  Experience
-                </h4>
-                {normalizedPreview.experience.map((exp) => (
-                  <div key={exp.id} className="space-y-1 break-inside-avoid">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-xs font-bold text-[#111827]">
-                        {[exp.role, exp.organization].filter(Boolean).join(" — ")}
-                      </span>
-                      {(exp.period || exp.location) && (
-                        <span className="text-[11px] text-[#4B5563]">
-                          {[exp.location, exp.period].filter(Boolean).join(" | ")}
-                        </span>
-                      )}
-                    </div>
-                    {exp.bulletList.length > 0 && (
-                      <ul className="list-disc pl-4 space-y-0.5 text-[11.5px] leading-snug text-[#1F2937]">
-                        {exp.bulletList.map((b, idx) => (
-                          <li key={idx}>{b}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ))}
-              </section>
-            )}
-
-            {normalizedPreview.achievements.length > 0 && (
-              <section className="space-y-1.5">
-                <h4 className="text-[11px] font-bold uppercase tracking-widest text-[#8A5E16] border-b border-gray-200 pb-0.5">
-                  Achievements &amp; Certifications
-                </h4>
-                <ul className="list-disc pl-4 space-y-0.5 text-[11.5px] text-[#1F2937]">
-                  {normalizedPreview.achievements.map((ach) => (
-                    <li key={ach.id}>
-                      <span className="font-semibold">{ach.title}</span>
-                      {ach.issuer || ach.year ? (
-                        <span className="text-[#4B5563]">
-                          {" — "}
-                          {[ach.issuer, ach.year, ach.details].filter(Boolean).join(" • ")}
-                        </span>
-                      ) : null}
-                    </li>
+          {!normalizedPreview.hasRealName && <p className="mb-2 text-xs text-[#A9AAA5]">Enter your full name to enable PDF export.</p>}
+          {layoutError && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-700">{layoutError}</p>}
+          <div id="nimblux-resume-print-sheet" aria-label="Résumé A4 live preview" aria-busy={layoutPending} className="rounded-xl bg-[#EDF1F7] border border-slate-200 px-2 py-3 sm:p-4 space-y-4">
+            {resumeLayout?.pages.map((operations, index) => (
+              <figure key={index} className="space-y-1" aria-label={`A4 page ${index + 1} of ${resumeLayout.pages.length}`}>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox={`0 0 ${resumeLayout.width} ${resumeLayout.height}`}
+                  role="img"
+                  aria-label={`Résumé page ${index + 1}, A4 portrait`}
+                  className="block mx-auto w-full bg-white shadow-sm border border-slate-200"
+                  style={{aspectRatio:"210 / 297", maxWidth:"210mm"}}
+                  data-resume-a4-page={index + 1}
+                >
+                  <rect x={0} y={0} width={resumeLayout.width} height={resumeLayout.height} fill="white" />
+                  {operations.map((op, opIndex) => op.type === "rule" ? (
+                    <line key={opIndex} x1={op.x1} y1={resumeLayout.height - op.y1} x2={op.x2} y2={resumeLayout.height - op.y2} stroke={op.color} strokeWidth={op.thickness} />
+                  ) : (
+                    <text key={opIndex} x={op.x} y={resumeLayout.height - op.y} fontFamily="Helvetica, Arial, sans-serif" fontSize={op.size} fontWeight={op.weight === "bold" ? 700 : 400} fontStyle={op.weight === "italic" ? "italic" : "normal"} fill={op.color} textLength={op.width} lengthAdjust="spacingAndGlyphs">{op.text}</text>
                   ))}
-                </ul>
-              </section>
-            )}
-          </article>
+                </svg>
+                <figcaption className="text-center text-xs text-slate-600">Page {index + 1} of {resumeLayout.pages.length}</figcaption>
+              </figure>
+            ))}
+            {!resumeLayout && !layoutError && <div className="mx-auto w-full bg-white/70 border border-slate-200 grid place-items-center text-sm text-slate-500" style={{aspectRatio:"210 / 297",maxWidth:"210mm"}}>Preparing A4 preview…</div>}
+          </div>
         </div>
       </div>
     </div>

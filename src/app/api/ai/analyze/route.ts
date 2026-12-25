@@ -37,10 +37,12 @@ export async function POST(req: NextRequest) {
     let fileName: string | null = null;
     let targetRole = "Software Engineer";
     let jobDescription = "";
+    let allowExternalNarrative = false;
 
     if (contentType.includes("multipart/form-data")) {
       const form = await req.formData();
       const file = form.get("file");
+      allowExternalNarrative = form.get("allowExternalNarrative") === "true";
       const pasted = String(form.get("text") || "").trim();
       targetRole = String(form.get("targetRole") || "Software Engineer").trim().slice(0, 120) || "Software Engineer";
       jobDescription = String(form.get("jobDescription") || "").trim().slice(0, 6000);
@@ -63,13 +65,16 @@ export async function POST(req: NextRequest) {
     } else {
       let body: Record<string, unknown>;
       try {
-        body = (await req.json()) as Record<string, unknown>;
+        const parsed = await req.json();
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Expected an object");
+        body = parsed as Record<string, unknown>;
       } catch {
         return NextResponse.json(
           { error: "Invalid JSON payload.", code: "INVALID_REQUEST" },
           { status: 400 }
         );
       }
+      allowExternalNarrative = body.allowExternalNarrative === true;
       rawText = typeof body.text === "string" ? body.text.trim() : "";
       targetRole =
         typeof body.targetRole === "string" && body.targetRole.trim()
@@ -87,7 +92,7 @@ export async function POST(req: NextRequest) {
       jobDescription,
     });
 
-    const externalEnabled = await isFeatureEnabled("AI_EXTERNAL_LLM").catch(() => false);
+    const externalEnabled = allowExternalNarrative && await isFeatureEnabled("AI_EXTERNAL_LLM").catch(() => false);
     const providerStatus = getAiProviderStatus(externalEnabled);
     let analysisProvider: string = "LOCAL_DETERMINISTIC";
     let usedSyntheticFixture = false;
@@ -101,7 +106,6 @@ export async function POST(req: NextRequest) {
           systemInstruction:
             "Summarize this sanitized resume evaluation in 2 factual sentences without inventing skills, metrics, or guarantees. Return JSON {\"conciseSummary\": string}.",
           userPayload: JSON.stringify({
-            targetRole,
             detectedSkills: report.detectedSkills,
             overallScore: report.overallScore,
             prioritizedSections: report.prioritizedEdits.map((e) => e.section),

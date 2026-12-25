@@ -20,6 +20,8 @@ import {
   XCircle,
 } from "lucide-react";
 import ResumeMaker from "@/components/ai/ResumeMaker";
+import CareerToolResult from "@/components/ai/CareerToolResult";
+import {MAX_RESUME_FILE_BYTES, MAX_RESUME_TEXT_CHARS, MAX_JOB_DESCRIPTION_CHARS, MAX_MATCH_RESUME_CHARS, MAX_AI_ROLE_CHARS, MAX_AI_PROMPT_CHARS} from "@/lib/ai/limits";
 
 const TOOL_OPTIONS = [
   { key: "COVER_LETTER", label: "Cover Letter Generator" },
@@ -82,6 +84,7 @@ export default function NimbluxAiWorkspace({
   const [resumeTargetRole, setResumeTargetRole] = useState("Software Engineer");
   const [jobDescription, setJobDescription] = useState("");
   const [saveToVault, setSaveToVault] = useState(false);
+  const [allowExternalNarrative,setAllowExternalNarrative]=useState(false);
   const [analyzingResume, setAnalyzingResume] = useState(false);
   const [resumeError, setResumeError] = useState<{ message: string; code?: string } | null>(null);
   const [analyzeMeta, setAnalyzeMeta] = useState<{
@@ -92,6 +95,8 @@ export default function NimbluxAiWorkspace({
   } | null>(null);
   const [latestReport, setLatestReport] = useState<any>(null);
   const [resumes, setResumes] = useState<any[]>([]);
+  const [vaultError,setVaultError] = useState("");
+  const vaultLoadedRef = useRef(false);
 
   // Tab 3: Opportunity Matcher state
   const [matcherResumeText, setMatcherResumeText] = useState("");
@@ -126,6 +131,8 @@ export default function NimbluxAiWorkspace({
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<Array<{ role: "user" | "assistant"; text: string; provider?: string }>>([]);
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatError,setChatError] = useState("");
+  const [allowLiveQuestion,setAllowLiveQuestion]=useState(false);
 
   const runMatcherWithOverrides = useCallback(
     async (overrides?: {
@@ -136,6 +143,7 @@ export default function NimbluxAiWorkspace({
       resumeText?: string;
       skills?: string;
     }) => {
+      matcherInitAttemptedRef.current = true;
       matchAbortRef.current?.abort();
       const controller = new AbortController();
       matchAbortRef.current = controller;
@@ -143,6 +151,8 @@ export default function NimbluxAiWorkspace({
 
       setMatchLoading(true);
       setMatchError("");
+      setMatches([]);
+      setMatcherMeta(null);
       try {
         const res = await fetch("/api/ai/match", {
           method: "POST",
@@ -189,15 +199,17 @@ export default function NimbluxAiWorkspace({
 
   const fetchSavedResumes = useCallback(() => {
     if (!initialUser) return;
-    fetch("/api/ai/resumes")
-      .then((r) => (r.ok ? r.json() : { resumes: [] }))
-      .then((d) => setResumes(Array.isArray(d.resumes) ? d.resumes : []))
-      .catch(() => {});
+    setVaultError("");
+    fetch("/api/ai/resumes", {cache:"no-store"})
+      .then(async (r) => {if (!r.ok) throw new Error("Could not load your résumé vault."); return r.json();})
+      .then((d) => {setResumes(Array.isArray(d.resumes) ? d.resumes : []); vaultLoadedRef.current=true;})
+      .catch(() => {setVaultError("Could not load your saved résumés. Try again.");});
   }, [initialUser]);
 
   useEffect(() => {
-    fetchSavedResumes();
-  }, [fetchSavedResumes]);
+    if (activeTab === "analyze" && !vaultLoadedRef.current) fetchSavedResumes();
+  }, [activeTab,fetchSavedResumes]);
+  useEffect(()=>()=>matchAbortRef.current?.abort(),[]);
 
   useEffect(() => {
     if (activeTab === "matcher" && !matcherInitAttemptedRef.current) {
@@ -210,6 +222,12 @@ export default function NimbluxAiWorkspace({
     e.preventDefault();
     if (analyzingResume) return;
     setResumeError(null);
+    setLatestReport(null);
+    setAnalyzeMeta(null);
+    if (resumeFile ? resumeFile.size > MAX_RESUME_FILE_BYTES || resumeFile.size === 0 || !/\.(pdf|docx|txt|md)$/i.test(resumeFile.name) : resumeText.trim().length < 40 || resumeText.length > MAX_RESUME_TEXT_CHARS) {
+      setResumeError({message:resumeFile ? "Choose a non-empty PDF, DOCX, TXT or MD file up to 4 MB." : "Paste at least 40 characters and no more than 30,000 characters of résumé text.",code:"INVALID_REQUEST"});
+      return;
+    }
     setAnalyzingResume(true);
 
     try {
@@ -220,8 +238,9 @@ export default function NimbluxAiWorkspace({
         const fd = new FormData();
         fd.append("file", resumeFile);
         fd.append("targetRole", resumeTargetRole);
+        if (endpoint === "/api/ai/analyze" && allowExternalNarrative) fd.append("allowExternalNarrative","true");
         if (jobDescription.trim()) fd.append("jobDescription", jobDescription.trim());
-        if (resumeText.trim()) fd.append("text", resumeText.trim());
+
         if (endpoint === "/api/ai/resumes") {
           fd.append("title", resumeFile.name.replace(/\.[^/.]+$/, "") || "Uploaded Resume");
           fd.append("visibility", "PRIVATE");
@@ -235,6 +254,7 @@ export default function NimbluxAiWorkspace({
             targetRole: resumeTargetRole,
             jobDescription: jobDescription.trim(),
             text: resumeText,
+            allowExternalNarrative: endpoint === "/api/ai/analyze" && allowExternalNarrative,
           }),
         });
       }
@@ -270,12 +290,17 @@ export default function NimbluxAiWorkspace({
       });
     } finally {
       setAnalyzingResume(false);
+      setAllowExternalNarrative(false);
     }
   };
 
   const handleDeleteResume = async (id: string) => {
-    const res = await fetch(`/api/ai/resumes?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (res.ok) fetchSavedResumes();
+    if (!window.confirm("Delete this saved résumé from your private vault?")) return;
+    try {
+      const res = await fetch(`/api/ai/resumes?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      fetchSavedResumes();
+    } catch { setVaultError("Could not delete this résumé. It remains in your vault; try again."); }
   };
 
   const handleApplyRelaxation = (key: "paidOnly" | "remoteOnly" | "category" | "deadline") => {
@@ -299,10 +324,9 @@ export default function NimbluxAiWorkspace({
 
   const handleChatSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chatInput.trim() || chatLoading) return;
+    if (!initialUser || !chatInput.trim() || chatLoading) return;
     const question = chatInput.trim();
-    setChatInput("");
-    setChatHistory((prev) => [...prev, { role: "user", text: question }]);
+    setChatError("");
     setChatLoading(true);
     try {
       const res = await fetch("/api/ai/tools", {
@@ -312,19 +336,20 @@ export default function NimbluxAiWorkspace({
           toolType: "ASSISTANT",
           targetRole: toolRole,
           prompt: question,
+          allowExternal: allowLiveQuestion,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Please sign in to chat with NIMBLUX AI.");
+      setChatInput("");
+      setAllowLiveQuestion(false);
       setChatHistory((prev) => [
         ...prev,
-        { role: "assistant", text: data.result?.answer || "No output returned.", provider: data.provider },
-      ]);
+        {role:"user" as const,text:question},
+        { role: "assistant" as const, text: data.result?.answer || "No output returned.", provider: data.provider },
+      ].slice(-20));
     } catch (err: unknown) {
-      setChatHistory((prev) => [
-        ...prev,
-        { role: "assistant", text: err instanceof Error ? err.message : "Unable to respond right now." },
-      ]);
+      setChatError(err instanceof Error ? err.message : "Unable to respond right now.");
     } finally {
       setChatLoading(false);
     }
@@ -332,7 +357,7 @@ export default function NimbluxAiWorkspace({
 
   const handleRunTool = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (toolLoading) return;
+    if (!initialUser || toolLoading) return;
     setToolError("");
     setToolLoading(true);
     setToolResult(null);
@@ -377,7 +402,7 @@ export default function NimbluxAiWorkspace({
             <span className="block font-semibold text-[#F5F1E8]">Execution Mode</span>
             <span className="font-mono text-[11px] text-[#8FA58E]">
               {providerStatus?.configured
-                ? `Local tools + Live ${providerStatus.provider === "GEMINI_API" ? "Gemini" : "OpenAI"}`
+                ? `Local tools + optional ${providerStatus.provider === "GEMINI_API" ? "Gemini" : "OpenAI"} (opt-in)`
                 : "Local deterministic engine"}
             </span>
           </div>
@@ -421,7 +446,7 @@ export default function NimbluxAiWorkspace({
               <span>Build my résumé</span>
             </div>
             <p className="text-xs text-[#A9AAA5] leading-relaxed">
-              Create a clean single-column student résumé from scratch, review wording suggestions before applying, and export a selectable PDF.
+              Create an A4 student résumé, review wording suggestions, and export the exact selectable PDF preview.
             </p>
           </button>
 
@@ -475,7 +500,7 @@ export default function NimbluxAiWorkspace({
             <div>
               <h2 className="text-lg font-bold text-[#F5F1E8]">Analyze my résumé</h2>
               <p className="text-xs text-[#A9AAA5] mt-1">
-                Pre-submission note: Pasted text and extracted file text are inspected in memory. If external AI summaries are enabled, emails and phone numbers are redacted first.
+                Résumé analysis runs inside NIMBLUX. Raw résumé text and the job description are never sent to an external AI provider.
               </p>
             </div>
 
@@ -487,7 +512,9 @@ export default function NimbluxAiWorkspace({
                 id="analyze-role-input"
                 type="text"
                 value={resumeTargetRole}
-                onChange={(e) => setResumeTargetRole(e.target.value)}
+                maxLength={MAX_AI_ROLE_CHARS}
+                disabled={analyzingResume}
+                onChange={(e) => {setResumeTargetRole(e.target.value);setLatestReport(null);}}
                 placeholder="e.g. Software Engineer Intern, Backend Developer"
                 className="w-full h-10 px-3 rounded-lg bg-[#090B0B] border border-white/[0.1] text-sm text-[#F5F1E8]"
               />
@@ -500,12 +527,18 @@ export default function NimbluxAiWorkspace({
               <input
                 ref={fileInputRef}
                 id="analyze-file-input"
+                disabled={analyzingResume}
                 type="file"
                 accept=".pdf,.docx,.txt,.md"
                 onChange={(e) => {
                   const chosen = e.target.files?.[0] || null;
-                  setResumeFile(chosen);
-                  setResumeError(null);
+                  setLatestReport(null);
+                  setAnalyzeMeta(null);
+                  if (chosen && (chosen.size===0 || chosen.size>MAX_RESUME_FILE_BYTES || !/\.(pdf|docx|txt|md)$/i.test(chosen.name))) {
+                    setResumeFile(null);
+                    setResumeError({message:"Choose a non-empty supported file up to 4 MB.",code:"INVALID_REQUEST"});
+                    e.target.value="";
+                  } else {setResumeFile(chosen);setResumeError(null);}
                 }}
                 className="block w-full text-xs text-[#A9AAA5] file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-[#D8B77A]/15 file:text-[#D8B77A] file:font-semibold hover:file:bg-[#D8B77A]/25"
               />
@@ -520,6 +553,7 @@ export default function NimbluxAiWorkspace({
                     type="button"
                     onClick={() => {
                       setResumeFile(null);
+                      setLatestReport(null);
                       if (fileInputRef.current) fileInputRef.current.value = "";
                     }}
                     className="text-[#D8B77A] hover:underline ml-2 shrink-0"
@@ -539,10 +573,13 @@ export default function NimbluxAiWorkspace({
                 id="analyze-text-input"
                 rows={6}
                 value={resumeText}
-                onChange={(e) => setResumeText(e.target.value)}
+                maxLength={MAX_RESUME_TEXT_CHARS}
+                disabled={analyzingResume}
+                onChange={(e) => {setResumeText(e.target.value);setLatestReport(null);}}
                 placeholder="Paste your Education, Skills, Projects, and Experience here if you prefer plain text or have an image-based PDF..."
                 className="w-full p-3 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8] leading-relaxed"
               />
+              <p className="text-xs text-[#7E807B] mt-1">{resumeFile ? "The selected file will be analyzed instead of pasted text." : `${resumeText.length.toLocaleString("en-IN")} / 30,000 characters`}</p>
             </div>
 
             <div>
@@ -553,7 +590,9 @@ export default function NimbluxAiWorkspace({
                 id="analyze-jd-input"
                 rows={3}
                 value={jobDescription}
-                onChange={(e) => setJobDescription(e.target.value)}
+                maxLength={MAX_JOB_DESCRIPTION_CHARS}
+                disabled={analyzingResume}
+                onChange={(e) => {setJobDescription(e.target.value);setLatestReport(null);}}
                 placeholder="Paste a target internship or job description to compare keywords separately without affecting your general score..."
                 className="w-full p-3 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
               />
@@ -564,6 +603,7 @@ export default function NimbluxAiWorkspace({
                 <input
                   type="checkbox"
                   checked={saveToVault}
+                  disabled={analyzingResume}
                   onChange={(e) => setSaveToVault(e.target.checked)}
                   className="rounded border-white/20 bg-[#090B0B]"
                 />
@@ -571,6 +611,12 @@ export default function NimbluxAiWorkspace({
               </label>
             )}
 
+            {providerStatus?.configured && !saveToVault && (
+              <label className="flex items-start gap-2 text-xs text-[#A9AAA5] cursor-pointer">
+                <input type="checkbox" className="mt-0.5" checked={allowExternalNarrative} disabled={analyzingResume} onChange={e=>setAllowExternalNarrative(e.target.checked)}/>
+                <span>Optional AI summary: share only aggregate scores and detected technical skills with the configured provider, not your résumé or role description.</span>
+              </label>
+            )}
             {resumeError && (
               <div role="alert" className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/35 text-xs text-rose-200 space-y-2">
                 <p className="font-semibold text-rose-300">Could not analyze this input</p>
@@ -580,6 +626,7 @@ export default function NimbluxAiWorkspace({
                     type="button"
                     onClick={() => {
                       setResumeFile(null);
+                      setLatestReport(null);
                       if (fileInputRef.current) fileInputRef.current.value = "";
                       resumeTextRef.current?.focus();
                     }}
@@ -777,6 +824,7 @@ export default function NimbluxAiWorkspace({
             )}
 
             {/* Saved Vault for signed-in users */}
+            {vaultError && <div role="alert" className="text-sm text-[#A9AAA5]"> {vaultError} <button type="button" className="underline" onClick={fetchSavedResumes}>Retry vault</button></div>}
             {initialUser && resumes.length > 0 && (
               <div className="p-5 rounded-2xl bg-[#111615] border border-white/[0.08] space-y-3">
                 <div className="flex items-center justify-between">
@@ -841,6 +889,7 @@ export default function NimbluxAiWorkspace({
                 id="matcher-resume-text"
                 rows={3}
                 value={matcherResumeText}
+                maxLength={MAX_MATCH_RESUME_CHARS}
                 onChange={(e) => setMatcherResumeText(e.target.value)}
                 placeholder="Paste your résumé text or click 'Match jobs' after analyzing/building your résumé..."
                 className="w-full p-3 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
@@ -856,6 +905,7 @@ export default function NimbluxAiWorkspace({
                   id="matcher-skills-input"
                   type="text"
                   value={matchSkillsInput}
+                  maxLength={2000}
                   onChange={(e) => setMatchSkillsInput(e.target.value)}
                   placeholder="React, Python, TypeScript, SQL"
                   className="w-full h-10 px-3 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
@@ -921,6 +971,7 @@ export default function NimbluxAiWorkspace({
                     aria-label="Graduation year"
                     placeholder="2027"
                     value={matchGradYear}
+                    maxLength={20}
                     onChange={(e) => setMatchGradYear(e.target.value)}
                     className="w-20 h-10 px-2.5 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
                   />
@@ -955,6 +1006,7 @@ export default function NimbluxAiWorkspace({
                 id="matcher-submit-btn"
                 type="button"
                 onClick={() => runMatcherWithOverrides()}
+                disabled={matchLoading}
                 className="px-6 py-2.5 rounded-xl bg-[#D8B77A] hover:bg-[#E7D5B2] text-[#090B0B] text-xs font-bold transition-colors"
               >
                 {matchLoading ? "Finding matches..." : "Find matching jobs"}
@@ -1106,51 +1158,71 @@ export default function NimbluxAiWorkspace({
       )}
 
       {/* SECONDARY PANEL: MORE CAREER TOOLS & ASSISTANT (signed-in enhanced tools preserved) */}
-      {activeTab === "tools" && (
+      {activeTab === "tools" && !initialUser && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-5 text-[#1c2340]">
+          <h2 className="font-semibold">Sign in to use personalized career tools</h2>
+          <p className="mt-1 text-sm">The résumé builder, analyzer and opportunity matcher remain available without an account.</p>
+          <Link href="/login?redirect=%2Fai%3Ftab%3Dtools" className="inline-flex mt-3 rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm font-semibold">Sign in</Link>
+        </div>
+      )}
+      {activeTab === "tools" && initialUser && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 p-5 rounded-2xl bg-[#111615] border border-white/[0.08] space-y-4">
             <h2 className="text-base font-bold text-[#F5F1E8]">Career Q&amp;A Assistant</h2>
             <div className="space-y-2.5 max-h-64 overflow-y-auto">
               {chatHistory.length === 0 ? (
                 <p className="text-xs text-[#A9AAA5]">
-                  Ask a quick career, hackathon preparation, or portfolio question (requires sign-in for personalized context).
+                  Ask a focused career question. Local guidance uses your profile; replies are not written to a new chat history in your account. Each question is handled independently.
                 </p>
               ) : (
                 chatHistory.map((m, idx) => (
                   <div key={idx} className="p-3 rounded-lg bg-[#0B0E0D] border border-white/[0.06] text-xs text-[#F5F1E8]">
                     <span className="block text-[10px] font-mono text-[#D8B77A] mb-1">
-                      {m.role === "user" ? "You" : "NIMBLUX AI"}
+                      {m.role === "user" ? "You" : m.provider === "LOCAL_DETERMINISTIC" ? "NIMBLUX local guidance" : "NIMBLUX AI"}
                     </span>
-                    {m.text}
+                    <p className="whitespace-pre-wrap break-words">{m.text}</p>
                   </div>
                 ))
               )}
             </div>
+            {providerStatus?.configured && (
+              <label className="flex items-start gap-2 text-xs text-[#A9AAA5]">
+                <input type="checkbox" checked={allowLiveQuestion} disabled={chatLoading} onChange={e=>setAllowLiveQuestion(e.target.checked)}/>
+                <span>Use live AI for this question only. It may send the question, not your saved profile or résumé, to the configured provider. Don't include names, contact details, IDs or secrets.</span>
+              </label>
+            )}
+            {chatError && <p role="alert" className="text-sm text-rose-700">{chatError}</p>}
             <form onSubmit={handleChatSend} className="flex gap-2">
               <input
                 type="text"
                 value={chatInput}
+                maxLength={MAX_AI_PROMPT_CHARS}
+                disabled={chatLoading}
+                aria-label="Career question"
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder="Ask a career or interview prep question..."
                 className="flex-1 h-9 px-3 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
               />
               <button
                 type="submit"
-                disabled={chatLoading}
+                disabled={chatLoading || !chatInput.trim()}
                 className="inline-flex items-center gap-1 px-4 h-9 rounded-lg bg-[#D8B77A] text-[#090B0B] text-xs font-bold disabled:opacity-50"
               >
-                <Send className="w-3.5 h-3.5" /> Ask
+                <Send className="w-3.5 h-3.5" /> {chatLoading ? "Sending…" : "Ask"}
               </button>
             </form>
           </div>
 
           <div className="lg:col-span-7 p-5 rounded-2xl bg-[#111615] border border-white/[0.08] space-y-4">
-            <h2 className="text-base font-bold text-[#F5F1E8]">Additional Student Templates (Account Required)</h2>
+            <h2 className="text-base font-bold text-[#F5F1E8]">Additional Student Templates</h2>
+            <p className="text-xs text-[#A9AAA5]">Local templates use your profile and role. Generated roadmaps are saved to your account.</p>
             <div className="flex flex-wrap gap-2">
               {TOOL_OPTIONS.map((t) => (
                 <button
                   key={t.key}
                   type="button"
+                  disabled={toolLoading}
+                  aria-pressed={selectedTool===t.key}
                   onClick={() => {
                     setSelectedTool(t.key);
                     setToolResult(null);
@@ -1172,6 +1244,8 @@ export default function NimbluxAiWorkspace({
                   type="text"
                   aria-label="Tool target role"
                   value={toolRole}
+                  maxLength={MAX_AI_ROLE_CHARS}
+                  disabled={toolLoading}
                   onChange={(e) => setToolRole(e.target.value)}
                   className="h-9 px-3 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
                 />
@@ -1180,6 +1254,8 @@ export default function NimbluxAiWorkspace({
                   aria-label="Tool context prompt"
                   placeholder="Optional focus, track, or topic..."
                   value={toolPrompt}
+                  maxLength={MAX_AI_PROMPT_CHARS}
+                  disabled={toolLoading}
                   onChange={(e) => setToolPrompt(e.target.value)}
                   className="h-9 px-3 rounded-lg bg-[#090B0B] border border-white/[0.1] text-xs text-[#F5F1E8]"
                 />
@@ -1200,9 +1276,13 @@ export default function NimbluxAiWorkspace({
             )}
 
             {toolResult && (
-              <pre className="p-3.5 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] overflow-x-auto whitespace-pre-wrap font-mono">
-                {JSON.stringify(toolResult.result, null, 2)}
-              </pre>
+              <CareerToolResult
+                key={selectedTool}
+                result={toolResult.result}
+                provider={toolResult.provider}
+                remaining={toolResult.quota?.remaining}
+                label={TOOL_OPTIONS.find(t=>t.key===selectedTool)?.label || "Career guidance"}
+              />
             )}
           </div>
         </div>

@@ -8,6 +8,32 @@ import {
   StudentMatchProfile,
 } from "@/lib/ai/matching";
 import { loadPublicWithResilience } from "@/lib/db-health";
+import {checkRateLimit} from "@/lib/security";
+import {MAX_MATCH_RESUME_CHARS} from "@/lib/ai/limits";
+import {z} from "zod";
+
+const profileField = z.string().trim().max(2000).nullable().optional();
+const MatcherRequest = z.object({
+  category: z.string().trim().max(80).nullable().optional(),
+  paidOnly: z.boolean().optional(),
+  remoteOnly: z.boolean().optional(),
+  deadline: z.enum(["open","24h","7d","30d"]).optional(),
+  resumeText: z.string().max(MAX_MATCH_RESUME_CHARS).nullable().optional(),
+  educationLevel: z.string().trim().max(40).nullable().optional(),
+  graduationYear: z.string().trim().max(20).nullable().optional(),
+  skills: profileField,
+  interests: profileField,
+  preferredModes: profileField,
+  preferredCategories: profileField,
+  preferredLocations: profileField,
+  careerGoals: profileField,
+});
+function applyMatcherRateLimit(req: NextRequest) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "anonymous";
+  return checkRateLimit(`ai-matcher:${ip}`, 20, 60*1000).allowed;
+}
+const matcherRateError = () => NextResponse.json({error:"Too many matching requests. Wait a minute and retry.",code:"RATE_LIMITED"},{status:429});
+const boundedParam = (params: URLSearchParams, key: string, max = 2000) => params.get(key)?.slice(0,max) || null;
 
 class MatcherPoolUnavailableError extends Error {
   constructor(public readonly errorCode?: string | null) {
@@ -91,9 +117,10 @@ async function evaluateMatches(
 
 export async function GET(req: NextRequest) {
   try {
+    if (!applyMatcherRateLimit(req)) return matcherRateError();
     const sessionUser = await getCurrentUser();
     const { searchParams } = new URL(req.url);
-    const category = searchParams.get("category");
+    const category = boundedParam(searchParams,"category",80);
     const paidOnly = searchParams.get("paidOnly") === "true" || searchParams.get("comp") === "paid";
     const remoteOnly = searchParams.get("remoteOnly") === "true" || searchParams.get("mode")?.toLowerCase() === "remote";
     const rawDeadline = searchParams.get("deadline");
@@ -103,13 +130,13 @@ export async function GET(req: NextRequest) {
         : "open";
 
     let profile: StudentMatchProfile = {
-      educationLevel: searchParams.get("educationLevel") || "UG",
-      graduationYear: searchParams.get("graduationYear") || null,
-      skills: searchParams.get("skills") || null,
-      interests: searchParams.get("interests") || null,
-      preferredModes: searchParams.get("preferredModes") || "REMOTE,HYBRID",
-      preferredCategories: searchParams.get("preferredCategories") || null,
-      preferredLocations: searchParams.get("preferredLocations") || null,
+      educationLevel: boundedParam(searchParams,"educationLevel",40) || "UG",
+      graduationYear: boundedParam(searchParams,"graduationYear",20) || null,
+      skills: boundedParam(searchParams,"skills",2000) || null,
+      interests: boundedParam(searchParams,"interests",2000) || null,
+      preferredModes: boundedParam(searchParams,"preferredModes",2000) || "REMOTE,HYBRID",
+      preferredCategories: boundedParam(searchParams,"preferredCategories",2000) || null,
+      preferredLocations: boundedParam(searchParams,"preferredLocations",2000) || null,
     };
 
     if (sessionUser) {
@@ -129,13 +156,13 @@ export async function GET(req: NextRequest) {
       });
       if (dbUser) {
         profile = {
-          educationLevel: searchParams.get("educationLevel") || dbUser.educationLevel || "UG",
-          graduationYear: searchParams.get("graduationYear") || dbUser.graduationYear,
-          skills: searchParams.get("skills") || dbUser.skills,
-          interests: searchParams.get("interests") || dbUser.interests,
-          preferredModes: searchParams.get("preferredModes") || dbUser.preferredModes,
-          preferredCategories: searchParams.get("preferredCategories") || dbUser.preferredCategories,
-          preferredLocations: searchParams.get("preferredLocations") || dbUser.preferredLocations,
+          educationLevel: boundedParam(searchParams,"educationLevel",40) || dbUser.educationLevel || "UG",
+          graduationYear: boundedParam(searchParams,"graduationYear",20) || dbUser.graduationYear,
+          skills: boundedParam(searchParams,"skills",2000) || dbUser.skills,
+          interests: boundedParam(searchParams,"interests",2000) || dbUser.interests,
+          preferredModes: boundedParam(searchParams,"preferredModes",2000) || dbUser.preferredModes,
+          preferredCategories: boundedParam(searchParams,"preferredCategories",2000) || dbUser.preferredCategories,
+          preferredLocations: boundedParam(searchParams,"preferredLocations",2000) || dbUser.preferredLocations,
           location: dbUser.location,
           careerGoals: dbUser.careerGoals,
         };
@@ -156,15 +183,18 @@ export async function GET(req: NextRequest) {
         { status: 503 }
       );
     }
-    console.error("AI match GET error:", error);
+    console.error("AI match GET error:", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Failed to run opportunity matcher" }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const resumeText = typeof body.resumeText === "string" ? body.resumeText.slice(0, 20000) : null;
+    if (!applyMatcherRateLimit(req)) return matcherRateError();
+    const parsed = MatcherRequest.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({error:"Invalid matcher input. Check field types and keep the résumé text under 20,000 characters.",code:"INVALID_REQUEST"},{status:400});
+    const body = parsed.data;
+    const resumeText = body.resumeText || null;
     const paidOnly = Boolean(body.paidOnly);
     const remoteOnly = Boolean(body.remoteOnly);
     const rawDeadline = typeof body.deadline === "string" ? body.deadline : "open";
@@ -205,7 +235,7 @@ export async function POST(req: NextRequest) {
         { status: 503 }
       );
     }
-    console.error("AI match POST error:", error);
+    console.error("AI match POST error:", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Failed to run opportunity matcher" }, { status: 500 });
   }
 }

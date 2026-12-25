@@ -15,17 +15,12 @@ export async function GET() {
     const resumes = await prisma.studentResume.findMany({
       where: { userId: user.id },
       orderBy: [{ isPrimary: "desc" }, { createdAt: "desc" }],
-      include: {
-        analyses: {
-          orderBy: { createdAt: "desc" },
-          take: 1,
-        },
-      },
+      select: { id: true, title: true, fileName: true, isPrimary: true, createdAt: true, visibility: true },
     });
     return NextResponse.json({ resumes });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Failed to load resumes";
-    return NextResponse.json({ error: msg }, { status: msg === "UNAUTHORIZED" ? 401 : 500 });
+    return NextResponse.json({ error: msg === "UNAUTHORIZED" ? "Sign in to access your private résumé vault." : "Could not access your private résumé vault. Try again." }, { status: msg === "UNAUTHORIZED" ? 401 : 500 });
   }
 }
 
@@ -77,13 +72,13 @@ export async function POST(req: NextRequest) {
       visibility = vis === "APPLICATIONS_ONLY" ? "APPLICATIONS_ONLY" : "PRIVATE";
 
       if (file && typeof file !== "string" && file.size > 0) {
-        const arrayBuf = await file.arrayBuffer();
-        if (arrayBuf.byteLength > MAX_RESUME_FILE_BYTES) {
+        if (file.size > MAX_RESUME_FILE_BYTES) {
           return NextResponse.json(
             { error: "Resume file exceeds 4 MB limit.", code: "FILE_TOO_LARGE" },
             { status: 400 }
           );
         }
+        const arrayBuf = await file.arrayBuffer();
         fileName = file.name || "resume.pdf";
         mimeType = file.type || "application/octet-stream";
         fileSize = arrayBuf.byteLength;
@@ -94,7 +89,11 @@ export async function POST(req: NextRequest) {
         fileSize = Buffer.byteLength(parsedText, "utf8");
       }
     } else {
-      const body = await req.json();
+      const raw = await req.json().catch(() => null);
+      if (!raw || typeof raw !== "object" || Array.isArray(raw) || typeof raw.text !== "string") {
+        return NextResponse.json({error:"Provide résumé text in a valid JSON object.",code:"INVALID_REQUEST"},{status:400});
+      }
+      const body = raw;
       title = String(body.title || "My Resume").trim().slice(0, 120) || "My Resume";
       targetRole = String(body.targetRole || "Software Engineer").trim().slice(0, 120);
       jobDescription = String(body.jobDescription || "").trim().slice(0, 6000);
@@ -176,7 +175,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const msg = error instanceof Error ? error.message : "Failed to analyze resume";
-    return NextResponse.json({ error: msg }, { status: msg === "UNAUTHORIZED" ? 401 : 500 });
+    return NextResponse.json({ error: msg === "UNAUTHORIZED" ? "Sign in to access your private résumé vault." : "Could not access your private résumé vault. Try again." }, { status: msg === "UNAUTHORIZED" ? 401 : 500 });
   }
 }
 
@@ -200,6 +199,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Failed to delete resume";
-    return NextResponse.json({ error: msg }, { status: msg === "UNAUTHORIZED" ? 401 : 500 });
+    return NextResponse.json({ error: msg === "UNAUTHORIZED" ? "Sign in to access your private résumé vault." : "Could not access your private résumé vault. Try again." }, { status: msg === "UNAUTHORIZED" ? 401 : 500 });
   }
 }

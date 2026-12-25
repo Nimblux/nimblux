@@ -1,14 +1,28 @@
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
 import { ResumeDraft, normalizeResumeDraftForRender } from "./resume-types";
 
+// ISO A4 physical dimensions, expressed in PDF points (72 points per inch).
+export const RESUME_A4_WIDTH = 210 * 72 / 25.4;
+export const RESUME_A4_HEIGHT = 297 * 72 / 25.4;
+export const RESUME_PAGE_MARGIN = 46;
+
+export interface ResumeLayoutText { type: "text"; text: string; x: number; y: number; size: number; weight: "regular" | "bold" | "italic"; color: string; width: number }
+export interface ResumeLayoutRule { type: "rule"; x1: number; y1: number; x2: number; y2: number; thickness: number; color: string }
+export type ResumeLayoutPage = Array<ResumeLayoutText | ResumeLayoutRule>;
+export type ResumeLayout = { width: number; height: number; pages: ResumeLayoutPage[] };
+
+/** Report unsupported text rather than silently removing someone's name or achievements. */
+export class ResumeTextEncodingError extends Error {
+  constructor() { super("The current selectable PDF font does not support some characters. Use Latin-script text (accented letters are supported), or replace unsupported symbols before exporting."); this.name = "ResumeTextEncodingError"; }
+}
+
 function toWinAnsiSafe(input: string): string {
-  return input
+  return input.normalize("NFC")
     .replace(/₹/g, "Rs. ")
     .replace(/[–—]/g, "-")
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/•/g, "-")
-    .replace(/[^\x20-\x7E]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -51,7 +65,7 @@ function wrapLine(text: string, font: PDFFont, fontSize: number, maxWidth: numbe
  * Generates a single-column PDF with real selectable Helvetica vector text,
  * empty section omission, and orphan-heading prevention across page breaks.
  */
-export async function generateResumePdfBytes(draft: ResumeDraft): Promise<Uint8Array> {
+async function buildResumeDocument(draft: ResumeDraft, renderPdf: boolean): Promise<{doc: PDFDocument; layout: ResumeLayout}> {
   const data = normalizeResumeDraftForRender(draft);
   const doc = await docInit();
 
@@ -66,12 +80,12 @@ export async function generateResumePdfBytes(draft: ResumeDraft): Promise<Uint8A
   const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
   const fontItalic = await doc.embedFont(StandardFonts.HelveticaOblique);
 
-  // A4 portrait points (595.28 x 841.89)
-  const PAGE_W = 595.28;
-  const PAGE_H = 841.89;
-  const MARGIN_X = 46;
-  const MARGIN_TOP = 46;
-  const MARGIN_BOTTOM = 46;
+  // A4 portrait: share the same dimensions between the preview and PDF export.
+  const PAGE_W = RESUME_A4_WIDTH;
+  const PAGE_H = RESUME_A4_HEIGHT;
+  const MARGIN_X = RESUME_PAGE_MARGIN;
+  const MARGIN_TOP = RESUME_PAGE_MARGIN;
+  const MARGIN_BOTTOM = RESUME_PAGE_MARGIN;
   const CONTENT_W = PAGE_W - MARGIN_X * 2;
 
   const INK = rgb(0.1, 0.11, 0.12);
@@ -79,11 +93,32 @@ export async function generateResumePdfBytes(draft: ResumeDraft): Promise<Uint8A
   const ACCENT = rgb(0.55, 0.39, 0.12);
   const RULE = rgb(0.82, 0.83, 0.84);
 
-  let page: PDFPage = doc.addPage([PAGE_W, PAGE_H]);
+  const layout: ResumeLayout = { width: PAGE_W, height: PAGE_H, pages: [[]] };
+  let page: PDFPage | undefined = renderPdf ? doc.addPage([PAGE_W, PAGE_H]) : undefined;
   let cursorY = PAGE_H - MARGIN_TOP;
+  const toCss = (color: ReturnType<typeof rgb>) =>
+    `rgb(${Math.round(color.red * 255)}, ${Math.round(color.green * 255)}, ${Math.round(color.blue * 255)})`;
+  const drawText = (text: string, opts: { x: number; y: number; font: PDFFont; size: number; color: ReturnType<typeof rgb> }) => {
+    const { x, y, font, size, color } = opts;
+    if (!text) return;
+    layout.pages[layout.pages.length - 1].push({ type: "text", text, x, y, size, color: toCss(color), width: font.widthOfTextAtSize(text, size), weight: font === fontBold ? "bold" : font === fontItalic ? "italic" : "regular" });
+    page?.drawText(text, opts);
+  };
+  const drawLine = (opts: { start: {x:number; y:number}; end: {x:number; y:number}; thickness: number; color: ReturnType<typeof rgb> }) => {
+    layout.pages[layout.pages.length - 1].push({type: "rule", x1: opts.start.x, y1: opts.start.y, x2: opts.end.x, y2: opts.end.y, thickness: opts.thickness, color: toCss(opts.color)});
+    page?.drawLine(opts);
+  };
+  // Every normalized field is checked via the same PDF font before layout.
+  const stringFields = (value: unknown): string[] => typeof value === "string" ? [value] :
+    value && typeof value === "object" ? Object.entries(value).flatMap(([k, v]) => k === "id" ? [] : stringFields(v)) : [];
+  try {
+    for (const field of stringFields(data)) fontRegular.encodeText(toWinAnsiSafe(field));
+  } catch { throw new ResumeTextEncodingError(); }
+
 
   const newPage = () => {
-    page = doc.addPage([PAGE_W, PAGE_H]);
+    layout.pages.push([]);
+    page = renderPdf ? doc.addPage([PAGE_W, PAGE_H]) : undefined;
     cursorY = PAGE_H - MARGIN_TOP;
   };
 
@@ -100,7 +135,7 @@ export async function generateResumePdfBytes(draft: ResumeDraft): Promise<Uint8A
     const x = opts.x ?? MARGIN_X;
     for (const line of lines) {
       ensureSpace(opts.lineHeight);
-      page.drawText(line, {
+      drawText(line, {
         x,
         y: cursorY - opts.size,
         size: opts.size,
@@ -112,11 +147,11 @@ export async function generateResumePdfBytes(draft: ResumeDraft): Promise<Uint8A
   };
 
   const drawSectionHeading = (title: string, minimumFollowHeight = 46) => {
-    const headingHeight = 22;
+    const headingHeight = 30;
     // Orphan heading guard: never start a section unless heading + first item/lines fit cleanly
     ensureSpace(headingHeight + minimumFollowHeight);
     cursorY -= 6;
-    page.drawText(toWinAnsiSafe(title.toUpperCase()), {
+    drawText(toWinAnsiSafe(title.toUpperCase()), {
       x: MARGIN_X,
       y: cursorY - 10,
       size: 10,
@@ -124,7 +159,7 @@ export async function generateResumePdfBytes(draft: ResumeDraft): Promise<Uint8A
       color: ACCENT,
     });
     cursorY -= 14;
-    page.drawLine({
+    drawLine({
       start: { x: MARGIN_X, y: cursorY },
       end: { x: PAGE_W - MARGIN_X, y: cursorY },
       thickness: 0.75,
@@ -150,181 +185,88 @@ export async function generateResumePdfBytes(draft: ResumeDraft): Promise<Uint8A
 
   cursorY -= 4;
 
-  // 1. Summary
-  if (data.summary) {
-    const summaryLines = wrapLine(data.summary, fontRegular, 9.8, CONTENT_W);
-    drawSectionHeading("Summary", Math.min(summaryLines.length, 2) * 13.5);
-    drawTextLines(summaryLines, { font: fontRegular, size: 9.8, color: INK, lineHeight: 13.5 });
-  }
+  type EntryBlock = {
+    heading: string;
+    meta?: string;
+    subtitle?: string;
+    details?: string;
+    bullets?: string[];
+  };
+  const headingStyle = {font: fontBold, size: 10.2, color: INK, lineHeight: 14};
+  const metaStyle = {font: fontRegular, size: 9, color: MUTED, lineHeight: 12};
+  const bodyStyle = {font: fontRegular, size: 9.6, color: INK, lineHeight: 13};
+  const paragraph = (title: string, text: string) => {
+    const lines = wrapLine(text, bodyStyle.font, bodyStyle.size, CONTENT_W);
+    if (!lines.length) return;
+    drawSectionHeading(title, Math.min(2, lines.length) * bodyStyle.lineHeight);
+    drawTextLines(lines, bodyStyle);
+  };
 
-  // 2. Education
-  if (data.education.length > 0) {
-    drawSectionHeading("Education", 42);
-    for (const edu of data.education) {
-      const titleText = edu.institution || edu.degree;
-      const rightText = [edu.period, edu.grade].filter(Boolean).join(" | ");
-      const subText = edu.institution && edu.degree ? edu.degree : "";
-      const detailLines = edu.details ? wrapLine(edu.details, fontRegular, 9.4, CONTENT_W) : [];
-      const blockHeight = 16 + (subText ? 13 : 0) + detailLines.length * 13 + 6;
-      ensureSpace(Math.min(blockHeight, 56));
-
-      if (titleText) {
-        const rightWidth = rightText ? fontRegular.widthOfTextAtSize(toWinAnsiSafe(rightText), 9) : 0;
-        const leftMax = CONTENT_W - (rightWidth ? rightWidth + 14 : 0);
-        const leftLines = wrapLine(titleText, fontBold, 10.2, Math.max(120, leftMax));
-        if (leftLines.length > 0) {
-          page.drawText(leftLines[0], { x: MARGIN_X, y: cursorY - 10.2, size: 10.2, font: fontBold, color: INK });
-          if (rightText) {
-            page.drawText(toWinAnsiSafe(rightText), {
-              x: PAGE_W - MARGIN_X - rightWidth,
-              y: cursorY - 9.5,
-              size: 9,
-              font: fontRegular,
-              color: MUTED,
-            });
-          }
-          cursorY -= 14;
-          if (leftLines.length > 1) {
-            drawTextLines(leftLines.slice(1), { font: fontBold, size: 10.2, color: INK, lineHeight: 13.5 });
-          }
-        }
-      }
-      if (subText) {
-        drawTextLines(wrapLine(subText, fontItalic, 9.5, CONTENT_W), {
-          font: fontItalic,
-          size: 9.5,
-          color: MUTED,
-          lineHeight: 13,
-        });
-      }
-      if (detailLines.length > 0) {
-        drawTextLines(detailLines, { font: fontRegular, size: 9.4, color: INK, lineHeight: 13 });
+  const prepareBlock = (block: EntryBlock) => ({
+    heading: wrapLine(block.heading, fontBold, headingStyle.size, CONTENT_W),
+    meta: wrapLine(block.meta || "", fontRegular, metaStyle.size, CONTENT_W),
+    subtitle: wrapLine(block.subtitle || "", fontItalic, 9.5, CONTENT_W),
+    details: wrapLine(block.details || "", fontRegular, bodyStyle.size, CONTENT_W),
+    bullets: (block.bullets || []).map((b) => wrapLine(b, fontRegular, bodyStyle.size, CONTENT_W - 14)).filter((b) => b.length),
+  });
+  // Use the same stack of text lines for the HTML/SVG preview and PDF. Avoid
+  // competing left/right columns which can collide with long URLs or date labels.
+  const drawBlocks = (title: string, entries: EntryBlock[]) => {
+    const blocks = entries.map(prepareBlock).filter((b) => b.heading.length || b.meta.length || b.details.length || b.subtitle.length || b.bullets.length);
+    if (!blocks.length) return;
+    const minLead = (b: typeof blocks[number]) => {
+      const count = b.heading.length + b.meta.length + b.subtitle.length + b.details.length + (b.bullets[0]?.length || 0);
+      return Math.min(3, count) * 14 + 4;
+    };
+    drawSectionHeading(title, minLead(blocks[0]));
+    for (const block of blocks) {
+      ensureSpace(minLead(block));
+      drawTextLines(block.heading, headingStyle);
+      drawTextLines(block.meta, metaStyle);
+      drawTextLines(block.subtitle, {font:fontItalic,size:9.5,color:MUTED,lineHeight:13});
+      drawTextLines(block.details, bodyStyle);
+      for (const lines of block.bullets) {
+        ensureSpace(Math.min(lines.length, 2) * bodyStyle.lineHeight);
+        drawText("-", {x:MARGIN_X + 2,y:cursorY - bodyStyle.size,size:bodyStyle.size,font:fontBold,color:INK});
+        drawTextLines(lines, {...bodyStyle, x:MARGIN_X + 12});
       }
       cursorY -= 5;
     }
-  }
+  };
 
-  // 3. Skills
-  if (data.skillsList.length > 0) {
-    const skillsLines = wrapLine(data.skillsList.join(", "), fontRegular, 9.6, CONTENT_W);
-    drawSectionHeading("Skills", Math.min(skillsLines.length, 2) * 13.5);
-    drawTextLines(skillsLines, { font: fontRegular, size: 9.6, color: INK, lineHeight: 13.5 });
-  }
+  paragraph("Summary", data.summary);
+  drawBlocks("Education", data.education.map((edu) => ({
+    heading: edu.institution || edu.degree,
+    subtitle: edu.institution && edu.degree ? edu.degree : "",
+    meta: [edu.period, edu.grade].filter(Boolean).join(" | "),
+    details: edu.details,
+  })));
+  paragraph("Technical Skills", data.skillsList.join(", "));
+  drawBlocks("Experience", data.experience.map((exp) => ({
+    heading: [exp.role, exp.organization].filter(Boolean).join(" - "),
+    meta: [exp.location, exp.period].filter(Boolean).join(" | "),
+    bullets: exp.bulletList,
+  })));
+  drawBlocks("Projects", data.projects.map((proj) => ({
+    heading: [proj.title, proj.techStack ? `(${proj.techStack})` : ""].filter(Boolean).join(" "),
+    meta: [proj.period, proj.link].filter(Boolean).join(" | "),
+    bullets: proj.bulletList,
+  })));
+  drawBlocks("Achievements & Certifications", data.achievements.map((ach) => ({
+    heading: [ach.title, ach.issuer].filter(Boolean).join(" - "),
+    meta: ach.year,
+    details: ach.details,
+  })));
 
-  // 4. Experience (omitted cleanly when empty)
-  if (data.experience.length > 0) {
-    drawSectionHeading("Experience", 48);
-    for (const exp of data.experience) {
-      const heading = [exp.role, exp.organization].filter(Boolean).join(" - ");
-      const meta = [exp.location, exp.period].filter(Boolean).join(" | ");
-      const metaWidth = meta ? fontRegular.widthOfTextAtSize(toWinAnsiSafe(meta), 9) : 0;
-      const headLines = wrapLine(heading, fontBold, 10.2, Math.max(120, CONTENT_W - (metaWidth ? metaWidth + 14 : 0)));
-      const firstBulletLines = exp.bulletList[0]
-        ? wrapLine(`- ${exp.bulletList[0]}`, fontRegular, 9.5, CONTENT_W - 10)
-        : [];
-      ensureSpace(headLines.length * 14 + Math.min(2, firstBulletLines.length) * 13 + 8);
+  return {doc, layout};
+}
 
-      if (headLines.length > 0) {
-        page.drawText(headLines[0], { x: MARGIN_X, y: cursorY - 10.2, size: 10.2, font: fontBold, color: INK });
-        if (meta) {
-          page.drawText(toWinAnsiSafe(meta), {
-            x: PAGE_W - MARGIN_X - metaWidth,
-            y: cursorY - 9.5,
-            size: 9,
-            font: fontRegular,
-            color: MUTED,
-          });
-        }
-        cursorY -= 14;
-        if (headLines.length > 1) {
-          drawTextLines(headLines.slice(1), { font: fontBold, size: 10.2, color: INK, lineHeight: 13.5 });
-        }
-      }
+export async function generateResumeLayout(draft: ResumeDraft): Promise<ResumeLayout> {
+  const { layout } = await buildResumeDocument(draft, false);
+  return layout;
+}
 
-      for (const bullet of exp.bulletList) {
-        const bLines = wrapLine(bullet, fontRegular, 9.5, CONTENT_W - 14);
-        if (bLines.length === 0) continue;
-        ensureSpace(Math.min(bLines.length, 2) * 13);
-        page.drawText("-", { x: MARGIN_X + 2, y: cursorY - 9.5, size: 9.5, font: fontBold, color: INK });
-        drawTextLines(bLines, { font: fontRegular, size: 9.5, color: INK, lineHeight: 13, x: MARGIN_X + 12 });
-      }
-      cursorY -= 5;
-    }
-  }
-
-  // 5. Projects
-  if (data.projects.length > 0) {
-    drawSectionHeading("Projects", 48);
-    for (const proj of data.projects) {
-      const heading = proj.title + (proj.techStack ? ` (${proj.techStack})` : "");
-      const meta = [proj.period, proj.link].filter(Boolean).join(" | ");
-      const metaWidth = meta ? fontRegular.widthOfTextAtSize(toWinAnsiSafe(meta), 8.8) : 0;
-      const headLines = wrapLine(heading, fontBold, 10.2, Math.max(120, CONTENT_W - (metaWidth ? metaWidth + 14 : 0)));
-      const firstBulletLines = proj.bulletList[0]
-        ? wrapLine(proj.bulletList[0], fontRegular, 9.5, CONTENT_W - 14)
-        : [];
-      ensureSpace(headLines.length * 14 + Math.min(2, firstBulletLines.length) * 13 + 8);
-
-      if (headLines.length > 0) {
-        page.drawText(headLines[0], { x: MARGIN_X, y: cursorY - 10.2, size: 10.2, font: fontBold, color: INK });
-        if (meta) {
-          page.drawText(toWinAnsiSafe(meta), {
-            x: PAGE_W - MARGIN_X - metaWidth,
-            y: cursorY - 9.5,
-            size: 8.8,
-            font: fontRegular,
-            color: MUTED,
-          });
-        }
-        cursorY -= 14;
-        if (headLines.length > 1) {
-          drawTextLines(headLines.slice(1), { font: fontBold, size: 10.2, color: INK, lineHeight: 13.5 });
-        }
-      }
-
-      for (const bullet of proj.bulletList) {
-        const bLines = wrapLine(bullet, fontRegular, 9.5, CONTENT_W - 14);
-        if (bLines.length === 0) continue;
-        ensureSpace(Math.min(bLines.length, 2) * 13);
-        page.drawText("-", { x: MARGIN_X + 2, y: cursorY - 9.5, size: 9.5, font: fontBold, color: INK });
-        drawTextLines(bLines, { font: fontRegular, size: 9.5, color: INK, lineHeight: 13, x: MARGIN_X + 12 });
-      }
-      cursorY -= 5;
-    }
-  }
-
-  // 6. Achievements & Certifications (omitted cleanly when empty)
-  if (data.achievements.length > 0) {
-    drawSectionHeading("Achievements & Certifications", 42);
-    for (const ach of data.achievements) {
-      const heading = [ach.title, ach.issuer].filter(Boolean).join(" - ");
-      const rightWidth = ach.year ? fontRegular.widthOfTextAtSize(toWinAnsiSafe(ach.year), 9) : 0;
-      const headLines = wrapLine(heading, fontBold, 10, Math.max(120, CONTENT_W - (rightWidth ? rightWidth + 14 : 0)));
-      const detailLines = ach.details ? wrapLine(ach.details, fontRegular, 9.4, CONTENT_W) : [];
-      ensureSpace(headLines.length * 14 + Math.min(2, detailLines.length) * 13 + 6);
-
-      if (headLines.length > 0) {
-        page.drawText(headLines[0], { x: MARGIN_X, y: cursorY - 10, size: 10, font: fontBold, color: INK });
-        if (ach.year) {
-          page.drawText(toWinAnsiSafe(ach.year), {
-            x: PAGE_W - MARGIN_X - rightWidth,
-            y: cursorY - 9.2,
-            size: 9,
-            font: fontRegular,
-            color: MUTED,
-          });
-        }
-        cursorY -= 14;
-        if (headLines.length > 1) {
-          drawTextLines(headLines.slice(1), { font: fontBold, size: 10, color: INK, lineHeight: 13.5 });
-        }
-      }
-      if (detailLines.length > 0) {
-        drawTextLines(detailLines, { font: fontRegular, size: 9.4, color: INK, lineHeight: 13 });
-      }
-      cursorY -= 4;
-    }
-  }
-
+export async function generateResumePdfBytes(draft: ResumeDraft): Promise<Uint8Array> {
+  const { doc } = await buildResumeDocument(draft, true);
   return doc.save();
 }
