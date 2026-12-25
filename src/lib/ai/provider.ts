@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { sanitizePromptInput, stripPiiFromText, parseCsvList } from "./sanitize";
+import {getCareerBenchmark, localCareerAnswer} from "./career-guidance";
 
 export type AiToolType =
   | "ASSISTANT"
@@ -21,6 +22,7 @@ export interface AiExecutionContext {
   toolType: AiToolType;
   targetRole?: string;
   prompt?: string;
+  allowExternal?: boolean;
   profile?: {
     educationLevel?: string | null;
     graduationYear?: string | null;
@@ -151,16 +153,18 @@ export async function runIndependentAiTool(ctx: AiExecutionContext) {
     const matching = skills.filter((s) =>
       oppSkills.some((o) => o.toLowerCase().includes(s.toLowerCase()) || s.toLowerCase().includes(o.toLowerCase()))
     );
-    const highlightSkills = (matching.length > 0 ? matching : skills.slice(0, 4)).join(", ") || "software engineering fundamentals";
+    const highlightSkills = (matching.length > 0 ? matching : skills.slice(0, 4)).join(", ") || "[your relevant verified skills]";
     const org = opp?.organization || "[Target Organization]";
     const roleTitle = opp?.title || targetRole;
 
     const draft = [
       `Dear ${org} Hiring Team,`,
       ``,
-      `I am writing to express my strong interest in the ${roleTitle} opportunity${ctx.profile?.currentCourse ? ` as a ${ctx.profile.currentCourse} student` : ""}. Having focused on ${highlightSkills}, I am excited to contribute measurable engineering work to your team.`,
+      `I am applying for the ${roleTitle} opportunity${ctx.profile?.currentCourse ? ` as a ${ctx.profile.currentCourse} student` : ""}. My relevant skills include ${highlightSkills}.`,
       ``,
-      `In my recent coursework and technical projects, I applied ${skills.slice(0, 3).join(", ") || targetRole} to build reliable software with clear attention to testing, clean architecture, and real user impact. I particularly value ${org}'s focus on practical execution.`,
+      `[Describe one real project or experience: your own contribution, the technology or method you used, and a verified outcome. Explain why that evidence fits this specific role.]`,
+      ``,
+      `[Add one genuine reason this organization or opportunity interests you. Refer to the actual job description rather than a generic claim.]`,
       ``,
       `Thank you for considering my application. I would welcome the opportunity to discuss how my skills align with your goals.`,
       ``,
@@ -171,6 +175,7 @@ export async function runIndependentAiTool(ctx: AiExecutionContext) {
     resultPayload = {
       draft,
       highlightedSkills: matching.length > 0 ? matching : skills.slice(0, 4),
+      tailoringContext: promptText || "Add the role requirements, organization, and your actual project context.",
       truthfulnessReminder: "Review and insert only verified metrics and real projects you built before sending.",
     };
   } else if (ctx.toolType === "RESUME_BUILDER") {
@@ -179,27 +184,20 @@ export async function runIndependentAiTool(ctx: AiExecutionContext) {
         `Designed and tested a production-style ${sk} module for [Project Name], improving [specific reliability or latency metric] by [verified %].`
     );
     resultPayload = {
-      summary: `${ctx.profile?.educationLevel || "Engineering"} student focusing on ${targetRole} with hands-on experience in ${skills.join(", ") || "software development"}.`,
+      summary: `[Current education] student targeting ${targetRole}. Relevant skills: ${skills.join(", ") || "[skills you have actually used]"}. [Add one verified achievement or project contribution.]`,
       bulletTemplates,
       recommendedSections: ["Summary", "Education", "Technical Skills", "Verified Projects", "Achievements & Hackathons"],
     };
   } else if (ctx.toolType === "SKILL_GAP") {
-    const roleBenchmarks: Record<string, string[]> = {
-      "software engineer": ["TypeScript", "Data Structures", "SQL", "Git", "REST APIs", "Testing", "Docker"],
-      "ai / ml engineer": ["Python", "PyTorch", "Linear Algebra", "SQL", "FastAPI", "Evaluation Metrics", "Docker"],
-      "backend engineer": ["Node.js", "Python", "PostgreSQL", "Redis", "Authentication", "Docker", "System Design"],
-      "frontend engineer": ["React", "TypeScript", "Next.js", "Accessibility (a11y)", "Tailwind CSS", "Testing"],
-    };
-    const key =
-      Object.keys(roleBenchmarks).find((k) => targetRole.toLowerCase().includes(k.split(" ")[0])) ||
-      "software engineer";
-    const required = oppSkills.length > 0 ? oppSkills : roleBenchmarks[key];
+    const benchmark = getCareerBenchmark(targetRole);
+    const required = oppSkills.length > 0 ? oppSkills : benchmark.skills;
     const currentLower = new Set(skills.map((s) => s.toLowerCase()));
     const have = required.filter((r) => currentLower.has(r.toLowerCase()));
     const gaps = required.filter((r) => !currentLower.has(r.toLowerCase()));
 
     resultPayload = {
       targetRole,
+      benchmarkSource: oppSkills.length ? "Skills listed by the selected opportunity" : `Illustrative ${benchmark.label} benchmark; compare with the official employer description.`,
       coveredSkills: have,
       missingSkills: gaps,
       recommendedActions: gaps.map((g) => ({
@@ -210,17 +208,19 @@ export async function runIndependentAiTool(ctx: AiExecutionContext) {
     };
   } else if (ctx.toolType === "ROADMAP") {
     const weeks = 8;
-    const focusSkills = (skills.length > 0 ? skills.slice(0, 3) : ["Core Fundamentals", targetRole, "System Design"]);
+    const benchmark = getCareerBenchmark(targetRole);
+    const focusSkills = (skills.length > 0 ? skills.slice(0, 3) : benchmark.skills.slice(0,3));
     const phases = [
       { weekRange: "Weeks 1–2", milestone: "Foundations & Resume Verification", tasks: [`Audit profile & resume against ${targetRole} requirements`, `Build 1 tested baseline project using ${focusSkills[0]}`] },
       { weekRange: "Weeks 3–4", milestone: "Core Stack & Problem Solving", tasks: ["Complete 20 targeted coding & debugging exercises", "Publish architecture README & live demo"] },
-      { weekRange: "Weeks 5–6", milestone: "Hackathons & Public Credentials", tasks: ["Join 1 verified NIMBLUX hackathon to build team delivery evidence", "Request peer code review & document trade-offs"] },
+      { weekRange: "Weeks 5–6", milestone: "Practical evidence", tasks: ["Complete a small role-relevant project or participate in a suitable community event", "Request peer review and document what improved"] },
       { weekRange: "Weeks 7–8", milestone: "Applications & Interview Readiness", tasks: ["Practice 4 structured STAR behavioral & system walkthroughs", `Apply directly to matched ${targetRole} openings on NIMBLUX`] },
     ];
-    resultPayload = { targetRole, timeframeWeeks: weeks, phases };
+    resultPayload = { targetRole, timeframeWeeks: weeks, focus: promptText || benchmark.label, phases };
   } else if (ctx.toolType === "INTERVIEW_COACH") {
     resultPayload = {
       targetRole,
+      focus: promptText || "Role-relevant practice",
       questions: [
         {
           type: "Technical Architecture",
@@ -229,8 +229,8 @@ export async function runIndependentAiTool(ctx: AiExecutionContext) {
         },
         {
           type: "Data & Correctness",
-          question: "How do you validate user inputs and prevent authorization/IDOR bugs across backend API endpoints?",
-          evaluationFocus: "Server-side ownership scoping, schema validation, and explicit negative testing.",
+          question: `Choose a key ${getCareerBenchmark(targetRole).label.toLowerCase()} skill: ${getCareerBenchmark(targetRole).skills.slice(0,3).join(", ")}. How would you approach a small real-world task and verify the outcome?`,
+          evaluationFocus: "Relevant fundamentals, clear reasoning, verification and limits of your approach.",
         },
         {
           type: "Behavioral (STAR)",
@@ -243,6 +243,7 @@ export async function runIndependentAiTool(ctx: AiExecutionContext) {
     const seed = skills[0] || interests[0] || targetRole;
     resultPayload = {
       targetRole,
+      focus: promptText || seed,
       ideas: [
         {
           title: `Open Telemetry & Latency Inspector for ${seed}`,
@@ -266,7 +267,7 @@ export async function runIndependentAiTool(ctx: AiExecutionContext) {
       theme: promptText || targetRole,
       checklist: [
         "1-sentence user problem statement grounded in measurable pain",
-        "Narrow 36-hour scope: ship 1 complete end-to-end user flow live",
+        "Choose a realistic scope for the event duration: ship one complete end-to-end user flow",
         "Prepare 3-minute demo script covering Problem -> Live Working Flow -> Architecture -> Verified Next Step",
       ],
       suggestedTeamRoles: ["Frontend & Accessibility Lead", "Backend API & Database Engineer", "AI / Domain Pipeline & Demo Presenter"],
@@ -283,22 +284,22 @@ export async function runIndependentAiTool(ctx: AiExecutionContext) {
     };
   } else {
     // ASSISTANT
-    const external = await tryExternalLlmEnhancement(
-      "You are NIMBLUX AI, an honest, independent career advisor for students on nimblux.xyz. Never invent stats, guarantees, or external platforms.",
-      `Role focus: ${targetRole}\nStudent skills: ${skills.join(", ")}\nQuestion: ${promptText}`
-    );
+    const cleanQuestion = stripPiiFromText(promptText);
+    // Do not send identifying data, credentials, profile details or résumé-like
+    // text. Live mode is opt-in; local guidance is the default.
+    const eligibleQuestion = cleanQuestion === promptText &&
+      !/(password|credential|secret|api[ -]?key|passport|aadhaar|pan card|home address|full name|my name is|resume text|cv text|\b(?:resume|résumé|cv)\s*:)/i.test(promptText) &&
+      !(/\beducation\b/i.test(promptText) && /\bexperience\b/i.test(promptText) && /\bskills\b/i.test(promptText)) &&
+      promptText.length <= 1000;
+    const external = ctx.allowExternal && eligibleQuestion ? await tryExternalLlmEnhancement(
+      "You are NIMBLUX AI, an honest, independent career advisor for students on nimblux.in. Never invent stats, guarantees, or external platforms.",
+      promptText
+    ) : null;
     if (external) {
       providerUsed = external.provider;
       resultPayload = { answer: external.text };
     } else {
-      resultPayload = {
-        answer: [
-          `Here is a focused NIMBLUX recommendation for "${promptText || targetRole}":`,
-          `1. Skills baseline detected: ${skills.length > 0 ? skills.join(", ") : "None listed yet — add your core technical skills in Profile to sharpen matching"}.`,
-          `2. Next immediate step: Run the Opportunity Matcher (/ai?tab=matcher) to check mandatory eligibility gates across verified openings, then upload your resume to inspect keyword gaps.`,
-          `3. Explore verified listings directly matching your skills on /opportunities?skills=${encodeURIComponent(skills[0] || targetRole)}.`,
-        ].join("\n\n"),
-      };
+      resultPayload = { answer: localCareerAnswer(promptText || targetRole, targetRole, skills) };
     }
   }
 

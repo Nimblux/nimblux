@@ -2,13 +2,18 @@ import zlib from "zlib";
 import JSZip from "jszip";
 import { stripPiiFromText } from "./sanitize";
 
-export const MAX_RESUME_FILE_BYTES = 4 * 1024 * 1024;
+import { MAX_RESUME_FILE_BYTES, MAX_RESUME_TEXT_CHARS } from "./limits";
+export { MAX_RESUME_FILE_BYTES } from "./limits";
+const MAX_XML_BYTES = 2 * 1024 * 1024;
+const MAX_PDF_STREAM_BYTES = 512 * 1024;
+const MAX_PDF_DECODE_BUDGET = 4 * 1024 * 1024;
 export const SUPPORTED_RESUME_EXTENSIONS = [".pdf", ".docx", ".txt", ".md"] as const;
 
 export type ResumeExtractionErrorCode =
   | "EMPTY_INPUT"
   | "UNSUPPORTED_FORMAT"
   | "FILE_TOO_LARGE"
+  | "TEXT_TOO_LONG"
   | "SCANNED_OR_UNREADABLE_PDF"
   | "CORRUPT_DOCX";
 
@@ -205,7 +210,25 @@ export async function extractTextFromUpload(buffer: Buffer, fileName: string, mi
           422
         );
       }
-      const xml = await xmlFile.async("string");
+      const xml = await new Promise<string>((resolve, reject) => {
+        const stream = xmlFile.nodeStream();
+        let size = 0;
+        let rejected = false;
+        const chunks: Buffer[] = [];
+        stream.on("data", (bytes: Buffer) => {
+          if (rejected) return;
+          size += bytes.byteLength;
+          if (size > MAX_XML_BYTES) {
+            rejected = true;
+            stream.pause();
+            reject(new ResumeExtractionError("FILE_TOO_LARGE", "The document text is too large to process safely. Paste a shorter résumé.", 400));
+            return;
+          }
+          chunks.push(bytes);
+        });
+        stream.on("error", reject);
+        stream.on("end", () => { if (!rejected) resolve(Buffer.concat(chunks).toString("utf8")); });
+      });
       const stripped = decodeXmlEntities(
         xml
           .replace(/<\/w:p>/g, "\n")
@@ -249,8 +272,9 @@ export async function extractTextFromUpload(buffer: Buffer, fileName: string, mi
     const chunks: string[] = [];
     let pos = 0;
     let streamCount = 0;
+    let decodedBytes = 0;
 
-    while (streamCount < 400) {
+    while (streamCount < 400 && decodedBytes < MAX_PDF_DECODE_BUDGET) {
       const startIdx = rawLatin.indexOf("stream", pos);
       if (startIdx === -1) break;
       let dataStart = startIdx + 6;
@@ -262,10 +286,15 @@ export async function extractTextFromUpload(buffer: Buffer, fileName: string, mi
       const streamBuf = buffer.subarray(dataStart, endIdx);
       let decodedStream = "";
       try {
-        decodedStream = zlib.inflateSync(streamBuf).toString("latin1");
-      } catch {
-        decodedStream = streamBuf.toString("latin1");
+        const inflated = zlib.inflateSync(streamBuf, {maxOutputLength: Math.min(MAX_PDF_STREAM_BYTES, MAX_PDF_DECODE_BUDGET - decodedBytes)});
+        decodedStream = inflated.toString("latin1");
+      } catch (err) {
+        // Do not try reading a decompression-bomb stream as text.
+        if ((err as NodeJS.ErrnoException)?.code !== "ERR_BUFFER_TOO_LARGE" && streamBuf.byteLength <= MAX_PDF_STREAM_BYTES && streamBuf.byteLength + decodedBytes <= MAX_PDF_DECODE_BUDGET) {
+          decodedStream = streamBuf.toString("latin1");
+        }
       }
+      decodedBytes += decodedStream.length;
 
       if (
         decodedStream.includes("Tj") ||
@@ -280,7 +309,7 @@ export async function extractTextFromUpload(buffer: Buffer, fileName: string, mi
     }
 
     // Also capture top-level uncompressed Tj/TJ operators if a minimal PDF lacked stream wrappers
-    if (chunks.length === 0 && (rawLatin.includes("Tj") || rawLatin.includes("TJ"))) {
+    if (chunks.length === 0 && streamCount === 0 && rawLatin.length <= MAX_PDF_STREAM_BYTES && (rawLatin.includes("Tj") || rawLatin.includes("TJ"))) {
       chunks.push(parsePdfTextOperators(rawLatin));
     }
 
@@ -423,6 +452,7 @@ export function analyzeResumeDetailed(options: {
   jobDescription?: string | null;
 }): DetailedResumeEstimate {
   const rawText = (options.rawText || "").trim();
+  if (rawText.length > MAX_RESUME_TEXT_CHARS) throw new ResumeExtractionError("TEXT_TOO_LONG", `Résumé text exceeds ${MAX_RESUME_TEXT_CHARS.toLocaleString("en-IN")} characters. Submit a shorter résumé for reliable analysis.`, 400);
   if (rawText.length < 30 || !hasMeaningfulNaturalText(rawText)) {
     throw new ResumeExtractionError(
       "EMPTY_INPUT",

@@ -33,7 +33,7 @@ export default async function NimbluxAiPage() {
   }
 
   const externalFlag = await isFeatureEnabled("AI_EXTERNAL_LLM").catch(() => false);
-  const providerStatus = getAiProviderStatus(externalFlag || Boolean(process.env.GEMINI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim()));
+  const providerStatus = getAiProviderStatus(externalFlag);
 
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#090B0B]" />}>

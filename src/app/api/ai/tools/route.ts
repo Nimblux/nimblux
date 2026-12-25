@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { runIndependentAiTool, AiToolType } from "@/lib/ai/provider";
+import { runIndependentAiTool } from "@/lib/ai/provider";
+import { z } from "zod";
+import {checkRateLimit} from "@/lib/security";
+import {MAX_AI_PROMPT_CHARS, MAX_AI_ROLE_CHARS} from "@/lib/ai/limits";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 
-const VALID_TOOLS: AiToolType[] = [
+const VALID_TOOLS = [
   "ASSISTANT",
   "RESUME_BUILDER",
   "COVER_LETTER",
@@ -14,10 +17,23 @@ const VALID_TOOLS: AiToolType[] = [
   "PROJECT_IDEAS",
   "HACKATHON_ASSISTANT",
   "APPLICATION_ANSWER",
-];
-
+] as const;
+const ToolRequest = z.object({
+  toolType: z.enum(VALID_TOOLS),
+  targetRole: z.string().trim().max(MAX_AI_ROLE_CHARS).optional(),
+  prompt: z.string().trim().max(MAX_AI_PROMPT_CHARS).optional(),
+  opportunityId: z.string().trim().max(120).optional(),
+  allowExternal: z.boolean().optional(),
+});
 export async function POST(req: NextRequest) {
   try {
+    const parsed = ToolRequest.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({error:"Invalid request. Use a supported career tool and keep your input within the displayed limits.",code:"INVALID_REQUEST"},{status:400});
+    const {toolType, targetRole, prompt, opportunityId, allowExternal} = parsed.data;
+    if (toolType === "ASSISTANT" && !prompt) return NextResponse.json({error:"Enter a career question.",code:"EMPTY_INPUT"},{status:400});
+    const sessionUser = await requireAuth();
+    const limit = checkRateLimit(`ai-tools:${sessionUser.id}`, 10, 60 * 1000);
+    if (!limit.allowed) return NextResponse.json({error:"Too many career-tool requests. Wait a minute and retry."},{status:429});
     const enabled = await isFeatureEnabled("AI_CAREER_SUITE");
     if (!enabled) {
       return NextResponse.json(
@@ -26,7 +42,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const sessionUser = await requireAuth();
     const user = await prisma.user.findUnique({
       where: { id: sessionUser.id },
       select: {
@@ -51,17 +66,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    const { toolType, targetRole, prompt, opportunityId } = body;
-
-    if (!toolType || !VALID_TOOLS.includes(toolType)) {
-      return NextResponse.json({ error: "Invalid AI tool type" }, { status: 400 });
-    }
-
     let opportunityContext = undefined;
     if (opportunityId && typeof opportunityId === "string") {
-      const opp = await prisma.opportunity.findUnique({
-        where: { id: opportunityId },
+      const opp = await prisma.opportunity.findFirst({
+        where: { id: opportunityId, status: "APPROVED" },
         select: {
           title: true,
           organization: true,
@@ -79,6 +87,7 @@ export async function POST(req: NextRequest) {
       toolType,
       targetRole,
       prompt,
+      allowExternal: toolType === "ASSISTANT" && allowExternal === true,
       profile: user,
       opportunityContext,
     });
@@ -94,19 +103,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (toolType === "ASSISTANT" && prompt) {
-      await prisma.aiConversation.create({
-        data: {
-          userId: user.id,
-          title: String(prompt).slice(0, 80),
-          toolType: "ASSISTANT",
-          messagesJson: JSON.stringify([
-            { role: "user", content: String(prompt).slice(0, 2000), at: new Date().toISOString() },
-            { role: "assistant", content: (response.result as any).answer || "", at: new Date().toISOString() },
-          ]),
-        },
-      });
-    }
+    // Career Q&A is session-only in the browser. Preserve existing stored chats,
+    // but do not create any new raw prompt/answer history or duplicate DB writes.
 
     return NextResponse.json({
       success: true,
@@ -115,6 +113,6 @@ export async function POST(req: NextRequest) {
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Failed to run AI tool";
     const status = msg === "UNAUTHORIZED" ? 401 : msg.includes("quota") ? 429 : 500;
-    return NextResponse.json({ error: msg }, { status });
+    return NextResponse.json({ error: status === 401 ? "Sign in to use personalized career tools." : status === 429 ? "Daily AI quota reached. Try again tomorrow." : "Could not run this career tool. Try again." }, { status });
   }
 }

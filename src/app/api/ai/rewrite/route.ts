@@ -1,25 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  AiProviderError,
-  executeStructuredAiCall,
-  getAiProviderStatus,
-} from "@/lib/ai/provider-adapter";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { checkRateLimit } from "@/lib/security";
+import {MAX_AI_ROLE_CHARS, MAX_AI_REWRITE_CHARS} from "@/lib/ai/limits";
 
 const RewriteRequestSchema = z.object({
   sectionType: z.enum(["summary", "project_bullet", "experience_bullet", "achievement"]),
-  text: z.string().trim().min(15, "Provide at least 15 characters to polish.").max(2500),
-  targetRole: z.string().trim().max(120).optional(),
-});
-
-const RewriteResponseSchema = z.object({
-  proposedText: z.string().min(10).max(2800),
+  text: z.string().trim().min(15, "Provide at least 15 characters to polish.").max(MAX_AI_REWRITE_CHARS),
+  targetRole: z.string().trim().max(MAX_AI_ROLE_CHARS).optional(),
 });
 
 function extractNumericTokens(str: string): string[] {
-  return Array.from(new Set((str.match(/\b\d+(?:\.\d+)?%?\b/g) || []).map((t) => t.trim())));
+  return Array.from(new Set((str.match(/\d+(?:[,.]\d+)*(?:\s?%)?/g) || []).map((t) => t.replace(/\s/g, ""))));
 }
 
 function deterministicLocalPolish(text: string): string {
@@ -31,9 +23,9 @@ function deterministicLocalPolish(text: string): string {
   const polished = lines.map((line) => {
     const clean = line.replace(/^[-•*]\s*/, "").trim();
     const withStrongLead = clean
-      .replace(/^(i\s+)?worked on\s+/i, "Developed ")
+      .replace(/^(i\s+)?worked on\s+/i, "Contributed to ")
       .replace(/^(i\s+)?helped (with|in|to)\s+/i, "Contributed to ")
-      .replace(/^(was\s+)?responsible for\s+/i, "Managed ")
+      .replace(/^(was\s+)?responsible for\s+/i, "Responsible for ")
       .replace(/^(i\s+)?made\s+/i, "Built ")
       .replace(/\s+/g, " ")
       .trim();
@@ -85,30 +77,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await executeStructuredAiCall({
-      systemInstruction:
-        "Improve clarity and conciseness of this student résumé snippet. STRICT RULES: (1) NEVER invent numbers, percentages, employers, titles, degrees, dates, or tools not already in the input. (2) Preserve every fact and metric from the original text. Return JSON {\"proposedText\": string}.",
-      userPayload: JSON.stringify({
-        sectionType,
-        targetRole: targetRole || "Software Engineer",
-        originalText: text,
-      }),
-      schema: RewriteResponseSchema,
-      externalFlagActive: true,
-      syntheticFallback: () => ({
-        proposedText: deterministicLocalPolish(text),
-      }),
-    });
+    // Résumé snippets can contain private names, addresses and employment details.
+    // Keep this tool local even if the administrator enabled a live provider.
+    const result = {
+      data: {proposedText: deterministicLocalPolish(text)},
+      provider: "LOCAL_DETERMINISTIC",
+      usedSyntheticFixture: false,
+    };
 
     const originalNumbers = extractNumericTokens(text);
     const proposedNumbers = extractNumericTokens(result.data.proposedText);
     const droppedNumbers = originalNumbers.filter((n) => !proposedNumbers.includes(n));
     const inventedNumbers = proposedNumbers.filter((n) => !originalNumbers.includes(n));
 
-    if (inventedNumbers.length > 0 && !result.usedSyntheticFixture) {
+    if ((inventedNumbers.length > 0 || droppedNumbers.length > 0) && !result.usedSyntheticFixture) {
       return NextResponse.json(
         {
-          error: "Draft suggestion introduced unverified metrics and was withheld to protect résumé accuracy. Edit wording manually.",
+          error: "Draft suggestion changed or omitted supplied metrics and was withheld to protect résumé accuracy. Edit wording manually.",
           code: "UNVERIFIED_METRICS_BLOCKED",
         },
         { status: 422 }
@@ -130,12 +115,6 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    if (err instanceof AiProviderError) {
-      return NextResponse.json(
-        { error: err.message, code: err.code },
-        { status: err.statusCode }
-      );
-    }
     console.error("AI rewrite error:", err instanceof Error ? err.name : "UnknownError");
     return NextResponse.json(
       { error: "Unable to generate wording suggestion right now.", code: "REWRITE_FAILED" },
