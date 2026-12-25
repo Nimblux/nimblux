@@ -1,3 +1,4 @@
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/site-origin";
 import { serializeJsonLd } from "@/lib/json-ld";
 import React from "react";
 import type { Metadata } from "next";
@@ -58,8 +59,8 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <div className="font-semibold text-[#F5F1E8]">General & Partnerships</div>
-                    <a href="mailto:admin@nimblux.xyz" className="text-[#D8B77A] hover:underline">
-                      admin@nimblux.xyz
+                    <a href={`mailto:${PUBLIC_CONTACT_EMAIL}`} className="text-[#D8B77A] hover:underline">
+                      {PUBLIC_CONTACT_EMAIL}
                     </a>
                   </div>
                 </div>

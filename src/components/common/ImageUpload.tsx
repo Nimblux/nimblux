@@ -14,6 +14,7 @@ interface ImageUploadProps {
   required?: boolean;
   className?: string;
   previewHeight?: string;
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
 export default function ImageUpload({
@@ -26,6 +27,7 @@ export default function ImageUpload({
   required = false,
   className = "",
   previewHeight = "h-40",
+  onUploadingChange,
 }: ImageUploadProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -34,6 +36,7 @@ export default function ImageUpload({
   const [uploadSuccess, setUploadSuccess] = useState(false);
 
   const handleFile = async (file: File) => {
+    if (uploading) return;
     setError(null);
     setUploadSuccess(false);
 
@@ -51,6 +54,7 @@ export default function ImageUpload({
     }
 
     setUploading(true);
+    onUploadingChange?.(true);
 
     try {
       const formData = new FormData();
@@ -75,6 +79,7 @@ export default function ImageUpload({
       setError(err.message || "Failed to upload image. Please try again.");
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
     }
   };
 
@@ -119,8 +124,8 @@ export default function ImageUpload({
           <div className={`relative rounded-[14px] overflow-hidden bg-[#090B0B] border border-white/[0.12] group ${getAspectClass()}`}>
             <img
               src={value}
-              alt="Uploaded preview"
-              className="w-full h-full object-cover"
+              alt={label + " preview"}
+              className={`w-full h-full ${aspectRatio === "1:1" ? "object-contain" : "object-cover"}`}
               onError={(e) => {
                 // Prevent infinite loop if broken
                 (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2' ry='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'/%3E%3C/svg%3E";
@@ -171,13 +176,24 @@ export default function ImageUpload({
         </div>
       ) : (
         <div
+          role="button"
+          tabIndex={uploading ? -1 : 0}
+          aria-label={label + (required ? " (required)" : " (optional)")}
+          aria-disabled={uploading}
+          aria-busy={uploading}
+          onKeyDown={(e) => {
+            if (!uploading && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
           onDragOver={(e) => {
             e.preventDefault();
             setDragOver(true);
           }}
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
+          onClick={() => !uploading && fileInputRef.current?.click()}
           className={`relative rounded-[14px] border-2 border-dashed transition-all cursor-pointer p-6 flex flex-col items-center justify-center text-center ${
             dragOver
               ? "border-[#D8B77A] bg-[#D8B77A]/5"
@@ -210,6 +226,8 @@ export default function ImageUpload({
       <input
         ref={fileInputRef}
         type="file"
+        aria-label={label}
+        disabled={uploading}
         accept="image/png,image/jpeg,image/webp,image/svg+xml"
         onChange={(e) => {
           if (e.target.files && e.target.files[0]) {
@@ -220,14 +238,14 @@ export default function ImageUpload({
       />
 
       {error && (
-        <div className="flex items-center space-x-1.5 text-xs text-rose-400 font-mono">
+        <div role="alert" className="flex items-center space-x-1.5 text-xs text-rose-400 font-mono">
           <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {uploadSuccess && (
-        <div className="flex items-center space-x-1.5 text-xs text-[#8FA58E] font-mono">
+        <div role="status" className="flex items-center space-x-1.5 text-xs text-[#8FA58E] font-mono">
           <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
           <span>Image uploaded successfully!</span>
         </div>

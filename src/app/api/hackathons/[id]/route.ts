@@ -1,3 +1,4 @@
+import { isUsableImageUrl, optionalListingImageError, requiredListingMediaError } from "@/lib/opportunity-media";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
@@ -191,6 +192,21 @@ export async function PATCH(
     }
 
     const body = await req.json();
+    const mediaFields = ["organizerLogo", "logo", "coverImage", "banner"] as const;
+    for (const field of mediaFields) {
+      if (body[field] === undefined) continue;
+      const mediaError = optionalListingImageError(body[field], field);
+      if (mediaError) return NextResponse.json({ error: mediaError }, { status: 400 });
+    }
+    if (body.logo !== undefined || body.organizerLogo !== undefined) {
+      const nextOrganizerLogo = body.organizerLogo !== undefined ? body.organizerLogo : hackathon.organizerLogo;
+      const nextLogo = body.logo !== undefined ? body.logo : hackathon.logo;
+      const logoError = requiredListingMediaError({
+        logo: isUsableImageUrl(nextOrganizerLogo) ? nextOrganizerLogo : nextLogo,
+        logoLabel: "Organizer logo",
+      });
+      if (logoError) return NextResponse.json({ error: logoError }, { status: 400 });
+    }
     const updateData: any = {};
 
     const allowedFields = [
@@ -219,7 +235,9 @@ export async function PATCH(
 
     allowedFields.forEach((field) => {
       if (body[field] !== undefined) {
-        updateData[field] = body[field];
+        updateData[field] = mediaFields.includes(field as typeof mediaFields[number])
+          ? (isUsableImageUrl(body[field]) ? body[field].trim() : null)
+          : body[field];
       }
     });
 

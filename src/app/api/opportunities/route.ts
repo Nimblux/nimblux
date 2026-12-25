@@ -6,11 +6,10 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { AI_QUIZ_SLUG, QUIZ_START, QUIZ_END, REGISTRATION_CLOSE } from "@/lib/ai-quiz";
-import { isSafeUrl } from "@/lib/security";
 import { inferCompensationType, inferFeeType } from "@/lib/compensation";
 import { loadPublicWithResilience } from "@/lib/db-health";
 import { buildOpportunityListWhere, buildOpportunityOrderBy } from "@/lib/public-discovery";
-import { requiredListingMediaError } from "@/lib/opportunity-media";
+import { externalRegistrationUrlError, isOmittedListingImage, isUsableImageUrl, requiredListingMediaError } from "@/lib/opportunity-media";
 
 export async function GET(req: NextRequest) {
   try {
@@ -245,6 +244,7 @@ export async function POST(req: NextRequest) {
       prizeSpecial,
       prizeDetails,
       sourceName,
+      officialSourceUrl,
     } = body;
 
     if (!title || !category || !organization || !deadline) {
@@ -260,16 +260,20 @@ export async function POST(req: NextRequest) {
     }
 
     const resolvedIsExternal = Boolean(isExternal);
-    const candidateUrl = externalUrl?.trim() || applicationUrl?.trim();
-    if (resolvedIsExternal && candidateUrl && !isSafeUrl(candidateUrl)) {
+    const candidateSource = isOmittedListingImage(externalUrl) ? applicationUrl : externalUrl;
+    if (resolvedIsExternal && externalRegistrationUrlError(candidateSource)) {
       return NextResponse.json(
-        { error: "External URL must be a valid http or https link." },
+        { error: "Enter a valid external application or registration link (https:// or http://)." },
         { status: 400 }
       );
     }
+    if (!isOmittedListingImage(officialSourceUrl) && externalRegistrationUrlError(officialSourceUrl)) {
+      return NextResponse.json({ error: "Official source link must be a valid http or https URL." }, { status: 400 });
+    }
+    const candidateUrl = typeof candidateSource === "string" ? candidateSource.trim() : "";
     const finalAppUrl = resolvedIsExternal
-      ? candidateUrl || "https://www.nimblux.in"
-      : applicationUrl?.trim() || "in-platform";
+      ? candidateUrl
+      : typeof applicationUrl === "string" && applicationUrl.trim() ? applicationUrl.trim() : "in-platform";
 
     const baseSlug = slugify(body.slug?.trim() || `${organization}-${title}`);
     const isNativeQuiz = baseSlug === AI_QUIZ_SLUG;
@@ -295,8 +299,8 @@ export async function POST(req: NextRequest) {
         category: category.toLowerCase().trim(),
         opportunityType: determinedType,
         organization: organization.trim(),
-        logo: logo?.trim() || null,
-        banner: banner?.trim() || null,
+        logo: isUsableImageUrl(logo) ? logo.trim() : null,
+        banner: isUsableImageUrl(banner) ? banner.trim() : null,
         location: location?.trim() || "Remote",
         mode: (mode || "REMOTE").toUpperCase(),
         eligibility: eligibility?.trim() || null,
@@ -323,7 +327,7 @@ export async function POST(req: NextRequest) {
           hasPrizePool: Boolean(hasPrizePool),
         }),
         isExternal: resolvedIsExternal,
-        externalUrl: resolvedIsExternal ? externalUrl?.trim() || finalAppUrl : null,
+        externalUrl: resolvedIsExternal ? finalAppUrl : null,
         applicationUrl: finalAppUrl,
         deadline: isNativeQuiz ? new Date(REGISTRATION_CLOSE - 1) : new Date(deadline),
         startDate: isNativeQuiz ? new Date(QUIZ_START) : startDate ? new Date(startDate) : null,
@@ -362,6 +366,7 @@ export async function POST(req: NextRequest) {
         prizeSpecial: prizeSpecial?.trim() || null,
         prizeDetails: prizeDetails?.trim() || null,
         sourceName: sourceName?.trim() || null,
+        officialSourceUrl: isUsableImageUrl(officialSourceUrl) ? officialSourceUrl.trim() : null,
         status: body.status === "DRAFT" ? "DRAFT" : "PENDING",
         featured: false,
         verified: false,

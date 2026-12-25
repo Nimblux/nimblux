@@ -1,4 +1,4 @@
-import { publicSiteOrigin } from "@/lib/site-origin";
+import { publicSiteOrigin, PUBLIC_CONTACT_EMAIL } from "@/lib/site-origin";
 import nodemailer, { type Transporter, type SendMailOptions } from "nodemailer";
 import { escapeHtml } from "./security";
 
@@ -223,7 +223,7 @@ function generateOtpHtml(otp: string, name?: string): string {
                   <tr>
                     <td style="background-color: #0E1110; border-top: 1px solid rgba(255, 255, 255, 0.06); padding: 16px 36px; text-align: center;">
                       <span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; color: #7E807B;">
-                        Sent securely from <a href="mailto:admin@nimblux.xyz" style="color: #D8B77A; text-decoration: none;">admin@nimblux.xyz</a>
+                        Questions? Contact <a href="mailto:${PUBLIC_CONTACT_EMAIL}" style="color: #D8B77A; text-decoration: none;">${PUBLIC_CONTACT_EMAIL}</a>
                       </span>
                     </td>
                   </tr>
@@ -278,7 +278,7 @@ NIMBLUX staff and administrators will never ask for your code.
 If you did not request this code, you can safely ignore this email.
 --------------------------------------------------
 
-Sent securely by NIMBLUX Platform (admin@nimblux.xyz)
+Sent by NIMBLUX Platform. Contact: ${PUBLIC_CONTACT_EMAIL}
 https://www.nimblux.in
 `;
 }
@@ -311,6 +311,7 @@ export async function sendOtpEmail(options: SendOtpOptions): Promise<SendEmailRe
 
     const mailOptions: SendMailOptions = {
       from: SMTP_FROM,
+      replyTo: PUBLIC_CONTACT_EMAIL,
       to,
       subject: `Your NIMBLUX Verification Code: ${otp}`,
       text: generateOtpPlainText(otp, name),
@@ -377,6 +378,7 @@ export async function sendRawEmail(options: SendRawEmailOptions): Promise<SendEm
     const transporter = getTransporter();
     const mailOptions: SendMailOptions = {
       from: SMTP_FROM,
+      replyTo: PUBLIC_CONTACT_EMAIL,
       to,
       subject,
       html,
@@ -531,7 +533,7 @@ export async function sendCertificateIssuedEmail(params: {
         </a>
       </div>
       <p style="font-size: 12px; color: #7E807B; line-height: 1.5; margin-top: 24px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 16px;">
-        Need help or a name correction? Contact <a href="mailto:support@nimblux.xyz" style="color: #D8B77A;">support@nimblux.xyz</a>.<br/>
+        Need help or a name correction? Contact <a href="mailto:${PUBLIC_CONTACT_EMAIL}" style="color: #D8B77A;">${PUBLIC_CONTACT_EMAIL}</a>.<br/>
         NIMBLUX • Technology • Innovation • Community
       </p>
     </div>
@@ -543,7 +545,7 @@ export async function sendCertificateIssuedEmail(params: {
     to: params.to,
     subject,
     html,
-    text: `Congratulations ${params.recipientName}!\n\nYou have been awarded "${params.certificateTitle}" for ${params.eventName} by ${params.organizationName}.\nCredential ID: ${params.credentialId}\nDownload PDF: ${params.downloadUrl}\nVerify online: ${params.verifyUrl}\n\nSupport: support@nimblux.xyz`,
+    text: `Congratulations ${params.recipientName}!\n\nYou have been awarded "${params.certificateTitle}" for ${params.eventName} by ${params.organizationName}.\nCredential ID: ${params.credentialId}\nDownload PDF: ${params.downloadUrl}\nVerify online: ${params.verifyUrl}\n\nSupport: ${PUBLIC_CONTACT_EMAIL}`,
     attachments:
       params.pdfBuffer && params.pdfBuffer.length > 0 && params.pdfBuffer.length <= 5 * 1024 * 1024
         ? [

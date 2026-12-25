@@ -1,3 +1,4 @@
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/site-origin";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signJwt, AUTH_COOKIE_NAME, SESSION_HINT_COOKIE_NAME } from "@/lib/auth";
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
       // Existing user: Link Google ID and update profile image if empty
       if (user.status === "SUSPENDED") {
         return NextResponse.json(
-          { error: "Your account has been suspended. Please contact support@nimblux.xyz." },
+          { error: `Your account has been suspended. Please contact ${PUBLIC_CONTACT_EMAIL}.` },
           { status: 403 }
         );
       }

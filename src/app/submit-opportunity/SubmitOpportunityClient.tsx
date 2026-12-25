@@ -39,9 +39,9 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { OPPORTUNITY_TYPES, WORK_MODES, CATEGORIES } from "@/lib/constants";
-import ImageUpload from "@/components/common/ImageUpload";
+import ListingBranding from "@/components/organizer/ListingBranding";
 import { slugify } from "@/lib/utils";
-import { requiredListingMediaError } from "@/lib/opportunity-media";
+import { externalRegistrationUrlError, requiredListingMediaError } from "@/lib/opportunity-media";
 
 interface CustomQuestion {
   id: string;
@@ -54,7 +54,7 @@ interface CustomQuestion {
 
 const STEPS = [
   { id: 1, name: "Type", desc: "Select opportunity type" },
-  { id: 2, name: "Basics", desc: "Title, organization, media" },
+  { id: 2, name: "Brand & basics", desc: "Logo, optional banner, title and organization" },
   { id: 3, name: "Details", desc: "Type-specific specifications" },
   { id: 4, name: "Participation", desc: "Native vs external flow" },
   { id: 5, name: "Questions", desc: "Custom screening questions" },
@@ -66,6 +66,9 @@ export default function SubmitOpportunityPage() {
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [bannerUploading, setBannerUploading] = useState(false);
+  const uploadingMedia = logoUploading || bannerUploading;
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [user, setUser] = useState<any>(null);
   const [error, setError] = useState("");
@@ -100,6 +103,7 @@ export default function SubmitOpportunityPage() {
     startDate: "",
     endDate: "",
     contactInfo: "",
+    officialSourceUrl: "",
     additionalInfo: "",
     shortDescription: "",
     description: "",
@@ -140,6 +144,16 @@ export default function SubmitOpportunityPage() {
   const [newQuestionRequired, setNewQuestionRequired] = useState(true);
   const [newQuestionOptions, setNewQuestionOptions] = useState("");
 
+  // Organizer Studio can open a specific listing type.
+  useEffect(() => {
+    const type = new URLSearchParams(window.location.search).get("type")?.toUpperCase();
+    const meta = OPPORTUNITY_TYPES.find((entry) => entry.type === type);
+    if (meta) {
+      setSelectedType(meta.type);
+      setFormData((prev) => ({ ...prev, opportunityType: meta.type, category: meta.categorySlug }));
+    }
+  }, []);
+
   // Auto slug generation
   useEffect(() => {
     if (formData.title && !formData.slug) {
@@ -162,7 +176,7 @@ export default function SubmitOpportunityPage() {
               ...prev,
               organization: prev.organization || data.user.organizationName || "",
               logo: prev.logo || data.user.organizationLogo || "",
-              contactInfo: prev.contactInfo || data.user.organizationEmail || data.user.email || "",
+              contactInfo: prev.contactInfo || data.user.organizationEmail || "",
             }));
           }
         }
@@ -182,10 +196,7 @@ export default function SubmitOpportunityPage() {
       ...prev,
       opportunityType: typeKey,
       category: categorySlug,
-      hasPrizePool:
-        typeKey === "COMPETITION" || typeKey === "HACKATHON" || typeKey === "CHALLENGE"
-          ? true
-          : prev.hasPrizePool,
+      hasPrizePool: prev.hasPrizePool,
     }));
   };
 
@@ -229,6 +240,10 @@ export default function SubmitOpportunityPage() {
 
   const validateCurrentStep = () => {
     setError("");
+    if (uploadingMedia) {
+      setError("Please wait for the image upload to finish.");
+      return false;
+    }
     if (currentStep === 2) {
       if (!formData.title.trim()) {
         setError("Opportunity Title is required.");
@@ -250,10 +265,25 @@ export default function SubmitOpportunityPage() {
         setError(mediaError);
         return false;
       }
+      if (formData.officialSourceUrl.trim() && externalRegistrationUrlError(formData.officialSourceUrl)) {
+        setError("Enter a valid official source link (https:// or http://).");
+        return false;
+      }
     }
     if (currentStep === 3) {
-      if (!formData.deadline) {
-        setError("Application Deadline date is required.");
+      if (!formData.deadline || !Number.isFinite(Date.parse(formData.deadline))) {
+        setError("A valid application deadline is required.");
+        return false;
+      }
+      if (formData.startDate && formData.endDate && formData.endDate < formData.startDate) {
+        setError("The end date must not be before the start date.");
+        return false;
+      }
+    }
+    if (currentStep === 4 && formData.isExternal) {
+      const urlError = externalRegistrationUrlError(formData.externalUrl);
+      if (urlError) {
+        setError(urlError);
         return false;
       }
     }
@@ -275,6 +305,15 @@ export default function SubmitOpportunityPage() {
 
   const handleSubmit = async (submitStatus: "DRAFT" | "PENDING") => {
     setError("");
+    if (uploadingMedia) {
+      setError("Please wait for the image upload to finish.");
+      return;
+    }
+    if (formData.isExternal && externalRegistrationUrlError(formData.externalUrl)) {
+      setError("Enter a valid external application or registration link.");
+      setCurrentStep(4);
+      return;
+    }
     const mediaError = requiredListingMediaError({
       logo: formData.logo,
       banner: formData.banner,
@@ -291,7 +330,7 @@ export default function SubmitOpportunityPage() {
       const payload = {
         ...formData,
         status: submitStatus,
-        customQuestions: customQuestions.length > 0 ? JSON.stringify(customQuestions) : null,
+        customQuestions: !formData.isExternal && customQuestions.length > 0 ? JSON.stringify(customQuestions) : null,
       };
 
       const res = await fetch("/api/opportunities", {
@@ -421,6 +460,8 @@ export default function SubmitOpportunityPage() {
               <button
                 key={step.id}
                 type="button"
+                aria-current={isCurrent ? "step" : undefined}
+                disabled={uploadingMedia || step.id > currentStep}
                 onClick={() => {
                   if (isCompleted || step.id <= currentStep) {
                     setCurrentStep(step.id);
@@ -470,7 +511,7 @@ export default function SubmitOpportunityPage() {
                 What type of opportunity are you creating?
               </h2>
               <p className="text-xs text-[#A9AAA5] mt-1">
-                Choose the architecture that best fits your listing. Fields and workflows will dynamically customize.
+                Choose the type that fits your listing. Next, add your required organizer logo and a recommended, optional banner, followed by the details relevant to your opportunity.
               </p>
             </div>
 
@@ -480,10 +521,12 @@ export default function SubmitOpportunityPage() {
                 const isSelected = selectedType === typeMeta.type;
 
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={typeMeta.type}
+                    aria-pressed={isSelected}
                     onClick={() => handleTypeSelect(typeMeta.type)}
-                    className={`p-4 rounded-[14px] cursor-pointer transition-all border flex flex-col justify-between space-y-3 ${
+                    className={`text-left p-4 rounded-[14px] cursor-pointer transition-all border flex flex-col justify-between space-y-3 ${
                       isSelected
                         ? "bg-[#D8B77A]/10 border-[#D8B77A] shadow-md shadow-[#D8B77A]/5"
                         : "bg-[#0E1110] border-white/[0.06] hover:border-white/[0.15] hover:bg-white/[0.02]"
@@ -518,7 +561,7 @@ export default function SubmitOpportunityPage() {
                       <span>Mode: {typeMeta.modeLabel}</span>
                       <span>→</span>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -533,9 +576,19 @@ export default function SubmitOpportunityPage() {
                 Basic Information & Media
               </h2>
               <p className="text-xs text-[#A9AAA5] mt-1">
-                Essential identity, cloud-hosted images, location, and link configuration.
+                Start with your listing’s brand assets, then provide the title, organization, location and description.
               </p>
             </div>
+
+            <ListingBranding
+              logo={formData.logo}
+              banner={formData.banner}
+              onLogoChange={(url) => setFormData((prev) => ({ ...prev, logo: url || "" }))}
+              onBannerChange={(url) => setFormData((prev) => ({ ...prev, banner: url || "" }))}
+              onLogoUploading={setLogoUploading}
+              onBannerUploading={setBannerUploading}
+              bannerFolder="opportunities"
+            />
 
             <div className="space-y-4">
               {/* Title & Org */}
@@ -571,33 +624,6 @@ export default function SubmitOpportunityPage() {
                 </div>
               </div>
 
-              {/* Logo & Banner Upload (Cloudinary) */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-4 rounded-[14px] bg-[#0E1110] border border-white/[0.06]">
-                <div className="md:col-span-4">
-                  <ImageUpload
-                    folder="organizations"
-                    label="Organization Logo"
-                    required
-                    sublabel="Required — square PNG, JPG, WEBP, SVG (5MB)"
-                    aspectRatio="1:1"
-                    value={formData.logo}
-                    onChange={(url) => setFormData((prev) => ({ ...prev, logo: url || "" }))}
-                  />
-                </div>
-
-                <div className="md:col-span-8">
-                  <ImageUpload
-                    folder="opportunities"
-                    label="Opportunity Hero Banner"
-                    required
-                    sublabel="Required — 16:9 aspect ratio hero banner image"
-                    aspectRatio="16:9"
-                    value={formData.banner}
-                    onChange={(url) => setFormData((prev) => ({ ...prev, banner: url || "" }))}
-                  />
-                </div>
-              </div>
-
               {/* Slug & Live Preview */}
               <div className="p-4 rounded-[12px] bg-[#0E1110] border border-white/[0.06] space-y-2">
                 <label className="block text-[11px] font-mono uppercase text-[#A9AAA5] font-semibold">
@@ -605,7 +631,7 @@ export default function SubmitOpportunityPage() {
                 </label>
                 <div className="flex items-center space-x-2">
                   <span className="text-xs text-[#7E807B] font-mono hidden sm:inline">
-                    nimblux.xyz/opportunity/
+                    nimblux.in/opportunity/
                   </span>
                   <input
                     type="text"
@@ -681,6 +707,23 @@ export default function SubmitOpportunityPage() {
                   placeholder="e.g. React, Next.js, Node.js, Python, Figma"
                   className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none focus:border-[#D8B77A]/50 transition-colors"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="listing-source" className="block text-sm font-semibold text-[#A9AAA5] mb-1">Official source / organizer website (optional)</label>
+                  <input id="listing-source" type="url" name="officialSourceUrl" value={formData.officialSourceUrl} onChange={handleChange}
+                    placeholder="https://your-organization.com/opportunity"
+                    className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-sm text-[#F5F1E8]" />
+                  <p className="text-xs text-[#A9AAA5] mt-1">Helps the moderation team verify the listing.</p>
+                </div>
+                <div>
+                  <label htmlFor="listing-contact" className="block text-sm font-semibold text-[#A9AAA5] mb-1">Public organizer contact (optional)</label>
+                  <input id="listing-contact" type="text" name="contactInfo" value={formData.contactInfo} onChange={handleChange}
+                    placeholder="support@your-organization.com"
+                    className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-sm text-[#F5F1E8]" />
+                  <p className="text-xs text-[#A9AAA5] mt-1">Displayed publicly. Use an official contact, not a private number or email.</p>
+                </div>
               </div>
 
               {/* Short & Full Description */}
@@ -770,6 +813,16 @@ export default function SubmitOpportunityPage() {
                 />
               </div>
             </div>
+
+            {!["INTERNSHIP", "SCHOLARSHIP"].includes(selectedType) && (
+              <div>
+                <label htmlFor="listing-eligibility" className="block text-sm font-semibold text-[#A9AAA5] mb-1">Eligibility / who can apply</label>
+                <textarea id="listing-eligibility" name="eligibility" rows={3}
+                  value={formData.eligibility} onChange={handleChange}
+                  placeholder="Who is eligible? Include year, course, location or other restrictions only if confirmed."
+                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-[#090B0B] border border-white/[0.08] text-sm text-[#F5F1E8] resize-y" />
+              </div>
+            )}
 
             {/* INTERNSHIP SPECIFICS */}
             {selectedType === "INTERNSHIP" && (
@@ -1188,7 +1241,7 @@ export default function SubmitOpportunityPage() {
                   Users apply and register directly on NIMBLUX with profile autofill, custom screening questions, real-time pipeline management, and instant notifications.
                 </p>
                 <div className="text-[11px] font-mono text-[#D8B77A]">
-                  • Zero candidate drop-off • Built-in reviewer ranking
+                  • Review applications in the Organizer Console
                 </div>
               </div>
 
@@ -1252,7 +1305,13 @@ export default function SubmitOpportunityPage() {
         )}
 
         {/* STEP 5: CUSTOM SCREENING QUESTIONS */}
-        {currentStep === 5 && (
+        {currentStep === 5 && formData.isExternal && (
+          <section className="space-y-3">
+            <h2 className="text-lg font-bold text-[#F5F1E8]">Screening Questions</h2>
+            <p className="text-sm text-[#A9AAA5]">Your external application website collects participant details. You can continue without adding questions here.</p>
+          </section>
+        )}
+        {currentStep === 5 && !formData.isExternal && (
           <div className="space-y-6">
             <div>
               <h2 className="text-lg font-bold text-[#F5F1E8]">
@@ -1532,9 +1591,7 @@ export default function SubmitOpportunityPage() {
                     className="w-full h-full object-cover"
                   />
                 </div>
-              ) : (
-                <div className="h-28 bg-gradient-to-r from-[#111615] via-[#151A18] to-[#0E1110] border-b border-white/[0.06]" />
-              )}
+              ) : null}
 
               {/* Title & Organization Header */}
               <div className="p-6 sm:p-8 space-y-6">
@@ -1601,6 +1658,14 @@ export default function SubmitOpportunityPage() {
                   </div>
                 )}
 
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#A9AAA5]">
+                  <span>{formData.logo ? "✓ Logo uploaded" : "Logo required"}</span>
+                  <span>·</span>
+                  <span>{formData.banner ? "✓ Banner uploaded" : "No banner (optional)"}</span>
+                  <span>·</span>
+                  <span>{formData.isExternal ? "External application" : "NIMBLUX application"}</span>
+                </div>
+
                 {/* Description Preview */}
                 <div className="space-y-3 pt-4 border-t border-white/[0.06]">
                   <h3 className="font-bold text-sm text-[#F5F1E8]">About Opportunity</h3>
@@ -1629,7 +1694,7 @@ export default function SubmitOpportunityPage() {
                 )}
 
                 {/* Custom Questions Preview */}
-                {customQuestions.length > 0 && (
+                {!formData.isExternal && customQuestions.length > 0 && (
                   <div className="space-y-2 pt-4 border-t border-white/[0.06]">
                     <h3 className="font-bold text-xs text-[#D8B77A] uppercase tracking-wider font-mono">
                       Screening Questions ({customQuestions.length})
@@ -1661,7 +1726,7 @@ export default function SubmitOpportunityPage() {
                 <button
                   type="button"
                   onClick={() => handleSubmit("DRAFT")}
-                  disabled={loading}
+                  disabled={loading || uploadingMedia}
                   className="px-4 py-2 rounded-[9px] text-xs font-semibold text-[#F5F1E8] bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] disabled:opacity-50 transition-colors flex items-center space-x-1.5"
                 >
                   <Save className="w-3.5 h-3.5 text-[#A9AAA5]" />
@@ -1671,7 +1736,7 @@ export default function SubmitOpportunityPage() {
                 <button
                   type="button"
                   onClick={() => handleSubmit("PENDING")}
-                  disabled={loading}
+                  disabled={loading || uploadingMedia}
                   className="px-6 py-2 rounded-[9px] text-xs font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] disabled:opacity-50 shadow-sm transition-all flex items-center space-x-2"
                 >
                   <Send className="w-3.5 h-3.5" />
@@ -1688,6 +1753,7 @@ export default function SubmitOpportunityPage() {
             <button
               type="button"
               onClick={prevStep}
+              disabled={uploadingMedia}
               className="flex items-center space-x-2 px-4 py-2 rounded-[9px] text-xs font-semibold text-[#A9AAA5] hover:text-[#F5F1E8] bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -1701,6 +1767,7 @@ export default function SubmitOpportunityPage() {
             <button
               type="button"
               onClick={nextStep}
+              disabled={uploadingMedia}
               className="flex items-center space-x-2 px-5 py-2 rounded-[9px] text-xs font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm transition-all"
             >
               <span>Continue</span>
