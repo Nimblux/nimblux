@@ -179,52 +179,53 @@ export default function OpportunityDetailClient({
 
   const modeBadge = getWorkModeBadge(opportunity.mode);
 
-  // Check if current user has already applied / registered
-  const checkParticipationStatus = () => {
+  // Refresh on a successful submission without recording a second page view.
+  const [participationVersion, checkParticipationStatus] = React.useReducer((v: number) => v + 1, 0);
+  useEffect(() => {
+    setUserApplication(null);
+    setUserRegistration(null);
     if (!currentUser?.id) {
       setCheckingStatus(false);
       return;
     }
+
+    const controller = new AbortController();
+    const { signal } = controller;
     setCheckingStatus(true);
-    if (isApplicationFlow) {
-      fetch(`/api/opportunities/${opportunity.id}/apply`)
-        .then((res) => (res.ok ? res.json() : ({} as Record<string, any>)))
-        .then((data) => {
-          if (data.application) setUserApplication(data.application);
-        })
-        .catch(() => {})
-        .finally(() => setCheckingStatus(false));
-    } else {
-      fetch(`/api/opportunities/${opportunity.id}/register`)
-        .then((res) => (res.ok ? res.json() : ({} as Record<string, any>)))
-        .then((data) => {
-          if (data.registration) setUserRegistration(data.registration);
-        })
-        .catch(() => {})
-        .finally(() => setCheckingStatus(false));
-    }
-  };
+    const action = isApplicationFlow ? "apply" : "register";
+    fetch(`/api/opportunities/${opportunity.id}/${action}`, { signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (signal.aborted) return;
+        if (isApplicationFlow) setUserApplication(data?.application || null);
+        else setUserRegistration(data?.registration || null);
+      })
+      .catch(() => {})
+      .finally(() => { if (!signal.aborted) setCheckingStatus(false); });
+
+    return () => controller.abort();
+  }, [opportunity.id, isApplicationFlow, currentUser?.id, participationVersion]);
 
   useEffect(() => {
-    if (!currentUser?.id) {
-      setCheckingStatus(false);
-      return;
-    }
-    checkParticipationStatus();
+    setReminderSaved(false);
+    if (!currentUser?.id) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     fetch("/api/users/views", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ opportunityId: opportunity.id }),
     }).catch(() => {});
-    fetch("/api/users/reminders")
+    fetch("/api/users/reminders", { signal })
       .then((r) => (r.ok ? r.json() : { reminders: [] }))
       .then((d) => {
-        if (Array.isArray(d.reminders)) {
+        if (!signal.aborted && Array.isArray(d.reminders)) {
           setReminderSaved(d.reminders.some((rem: any) => rem.opportunityId === opportunity.id));
         }
       })
       .catch(() => {});
-  }, [opportunity.id, isApplicationFlow, currentUser?.id]);
+    return () => controller.abort();
+  }, [opportunity.id, currentUser?.id]);
 
   const handleToggleReminder = async () => {
     if (!currentUser) {
@@ -360,7 +361,6 @@ export default function OpportunityDetailClient({
   // When user signs in or registers via the AuthRequiredModal
   const handleAuthenticated = (user: any) => {
     setCurrentUser(user);
-    checkParticipationStatus();
     if (intendedAction === "apply") {
       setApplyModalOpen(true);
     } else if (intendedAction === "register") {

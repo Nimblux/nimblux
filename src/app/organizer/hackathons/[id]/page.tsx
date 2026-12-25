@@ -64,7 +64,7 @@ export default function HackathonOrganizerHubPage({
     currency: "INR",
   });
 
-  const fetchData = async () => {
+  const fetchData = React.useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch(`/api/hackathons/${params.id}`);
@@ -101,11 +101,11 @@ export default function HackathonOrganizerHubPage({
     } finally {
       setLoading(false);
     }
-  };
+  }, [params.id]);
 
   useEffect(() => {
-    fetchData();
-  }, [params.id]);
+    void fetchData();
+  }, [fetchData]);
 
   // Toggle Controls
   const handleToggle = async (field: string, value: boolean) => {

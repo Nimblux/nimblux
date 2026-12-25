@@ -83,7 +83,7 @@ export default function OpportunityManagePage() {
   const [bulkNote, setBulkNote] = useState("");
   const [bulkRunning, setBulkRunning] = useState(false);
 
-  const fetchData = async () => {
+  const fetchData = React.useCallback(async () => {
     try {
       const [oppRes, appRes, regRes, annRes] = await Promise.all([
         fetch(`/api/organizer/opportunities/${id}`),
@@ -122,11 +122,11 @@ export default function OpportunityManagePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, router]);
 
   useEffect(() => {
-    fetchData();
-  }, [id]);
+    void fetchData();
+  }, [fetchData]);
 
   // Open candidate details drawer
   const handleSelectCandidate = (app: any) => {

@@ -154,13 +154,15 @@ export default function SubmitOpportunityPage() {
     }
   }, []);
 
-  // Auto slug generation
+  // Track the complete title and organization until the organizer edits the URL.
+  const [customSlug, setCustomSlug] = useState(false);
   useEffect(() => {
-    if (formData.title && !formData.slug) {
-      const generated = slugify(`${formData.organization || "nimblux"}-${formData.title}`);
-      setFormData((prev) => ({ ...prev, slug: generated }));
-    }
-  }, [formData.title, formData.organization]);
+    if (customSlug) return;
+    const slug = formData.title.trim()
+      ? slugify(`${formData.organization || "nimblux"}-${formData.title}`)
+      : "";
+    setFormData((prev) => prev.slug === slug ? prev : { ...prev, slug });
+  }, [customSlug, formData.title, formData.organization]);
 
   // Verify auth on mount and prefill organization details
   useEffect(() => {
@@ -204,6 +206,7 @@ export default function SubmitOpportunityPage() {
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { name, value, type } = e.target;
+    if (name === "slug") setCustomSlug(true);
     if (type === "checkbox") {
       const checked = (e.target as HTMLInputElement).checked;
       setFormData((prev) => ({ ...prev, [name]: checked }));
@@ -637,6 +640,7 @@ export default function SubmitOpportunityPage() {
                     type="text"
                     name="slug"
                     value={formData.slug}
+                    onBlur={() => { if (!formData.slug.trim()) setCustomSlug(false); }}
                     onChange={handleChange}
                     placeholder="frontend-developer-intern"
                     className="flex-1 px-3 py-2 rounded-[8px] bg-[#090B0B] border border-white/[0.08] text-xs font-mono text-[#D8B77A] focus:outline-none focus:border-[#D8B77A]/50 transition-colors"

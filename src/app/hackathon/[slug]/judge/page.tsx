@@ -37,7 +37,18 @@ export default function HackathonJudgePortalPage({
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
 
-  const fetchData = async () => {
+  const selectSubmission = React.useCallback((sub: any, critList: any[]) => {
+    setSelectedSub(sub);
+    setFeedback(sub.judgeFeedback || "");
+    const initialScores: Record<string, number> = {};
+    critList.forEach((c: any) => {
+      const existing = sub.existingScores?.[c.id];
+      initialScores[c.id] = existing !== undefined ? existing : Math.min(7, c.maxScore || 10);
+    });
+    setScores(initialScores);
+  }, []);
+
+  const fetchData = React.useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch(`/api/hackathons/${params.slug}`);
@@ -60,22 +71,11 @@ export default function HackathonJudgePortalPage({
     } finally {
       setLoading(false);
     }
-  };
-
-  const selectSubmission = (sub: any, critList: any[]) => {
-    setSelectedSub(sub);
-    setFeedback(sub.judgeFeedback || "");
-    const initialScores: Record<string, number> = {};
-    critList.forEach((c: any) => {
-      const existing = sub.existingScores?.[c.id];
-      initialScores[c.id] = existing !== undefined ? existing : Math.min(7, c.maxScore || 10);
-    });
-    setScores(initialScores);
-  };
+  }, [params.slug, selectSubmission]);
 
   useEffect(() => {
-    fetchData();
-  }, [params.slug]);
+    void fetchData();
+  }, [fetchData]);
 
   const handleScoreChange = (criterionId: string, value: number) => {
     setScores((prev) => ({ ...prev, [criterionId]: value }));
