@@ -173,7 +173,7 @@ function FilterSidebarInner({
     >
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-        <div className="flex items-center space-x-2 text-[#F5F1E8] font-bold text-xs font-mono uppercase tracking-wider">
+        <div className="flex items-center space-x-2 text-[#F5F1E8] font-bold text-xs font-sans">
           <Filter className="w-3.5 h-3.5 text-[#D8B77A]" />
           <span>Filters</span>
         </div>
@@ -182,7 +182,7 @@ function FilterSidebarInner({
             type="button"
             onClick={handleSaveCurrentSearch}
             disabled={savingSearch}
-            className="inline-flex items-center space-x-1 text-[11px] text-[#D8B77A] hover:text-[#E7D5B2] font-medium"
+            className="inline-flex items-center space-x-1 text-sm text-[#D8B77A] hover:text-[#E7D5B2] font-medium"
             title="Save current search"
           >
             <BookmarkPlus className="w-3.5 h-3.5" />
@@ -192,7 +192,7 @@ function FilterSidebarInner({
             <button
               type="button"
               onClick={handleReset}
-              className="flex items-center space-x-1 text-[11px] text-rose-400 hover:text-rose-300 font-medium transition-colors"
+              className="flex items-center space-x-1 text-sm text-rose-400 hover:text-rose-300 font-medium transition-colors"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Reset</span>
@@ -202,14 +202,14 @@ function FilterSidebarInner({
       </div>
 
       {saveMessage && (
-        <div className="text-[11px] font-mono text-[#8FA58E] bg-[#8FA58E]/10 border border-[#8FA58E]/25 rounded-lg px-2.5 py-1.5">
+        <div className="text-sm font-mono text-[#8FA58E] bg-[#8FA58E]/10 border border-[#8FA58E]/25 rounded-lg px-2.5 py-1.5">
           {saveMessage}
         </div>
       )}
 
       {/* Sort By */}
       <div className="space-y-1.5">
-        <label htmlFor="filter-sort" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+        <label htmlFor="filter-sort" className="text-sm font-sans font-semibold text-[#A9AAA5] block">
           Sort By
         </label>
         <select
@@ -229,7 +229,7 @@ function FilterSidebarInner({
       {/* Skill & Location Inputs */}
       <div className="space-y-2.5">
         <div className="space-y-1">
-          <label htmlFor="filter-skill" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+          <label htmlFor="filter-skill" className="text-sm font-sans font-semibold text-[#A9AAA5] block">
             Skill Filter
           </label>
           <form
@@ -249,7 +249,7 @@ function FilterSidebarInner({
             />
             <button
               type="submit"
-              className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-white/[0.08] text-[11px] text-[#D8B77A] hover:bg-[#181F1C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
+              className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-white/[0.08] text-sm text-[#D8B77A] hover:bg-[#181F1C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
             >
               Go
             </button>
@@ -257,7 +257,7 @@ function FilterSidebarInner({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="filter-location" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+          <label htmlFor="filter-location" className="text-sm font-sans font-semibold text-[#A9AAA5] block">
             Location
           </label>
           <form
@@ -277,7 +277,7 @@ function FilterSidebarInner({
             />
             <button
               type="submit"
-              className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-white/[0.08] text-[11px] text-[#D8B77A] hover:bg-[#181F1C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
+              className="px-2.5 py-1.5 rounded-lg bg-[#151A18] border border-white/[0.08] text-sm text-[#D8B77A] hover:bg-[#181F1C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8B77A]"
             >
               Go
             </button>
@@ -287,7 +287,7 @@ function FilterSidebarInner({
 
       {/* Work Mode */}
       <div className="space-y-1.5">
-        <label className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+        <label className="text-sm font-sans font-semibold text-[#A9AAA5] block">
           Work Mode
         </label>
         <div className="grid grid-cols-2 gap-1.5">
@@ -326,7 +326,7 @@ function FilterSidebarInner({
 
       {/* Compensation (Stipend / Salary) - Separate from Registration Fee */}
       <div className="space-y-1.5">
-        <label htmlFor="filter-comp" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+        <label htmlFor="filter-comp" className="text-sm font-sans font-semibold text-[#A9AAA5] block">
           Stipend / Salary
         </label>
         <select
@@ -344,7 +344,7 @@ function FilterSidebarInner({
 
       {/* Registration Fee - Separate from Compensation */}
       <div className="space-y-1.5">
-        <label className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+        <label className="text-sm font-sans font-semibold text-[#A9AAA5] block">
           Registration Fee
         </label>
         <div className="grid grid-cols-2 gap-1.5">
@@ -378,7 +378,7 @@ function FilterSidebarInner({
       {/* Experience & Education */}
       <div className="grid grid-cols-1 gap-2.5">
         <div className="space-y-1">
-          <label htmlFor="filter-experience" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+          <label htmlFor="filter-experience" className="text-sm font-sans font-semibold text-[#A9AAA5] block">
             Experience Level
           </label>
           <select
@@ -395,7 +395,7 @@ function FilterSidebarInner({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="filter-education" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+          <label htmlFor="filter-education" className="text-sm font-sans font-semibold text-[#A9AAA5] block">
             Education Eligibility
           </label>
           <select
@@ -416,7 +416,7 @@ function FilterSidebarInner({
       {/* Deadline Window & Verified Only */}
       <div className="space-y-2.5">
         <div className="space-y-1">
-          <label htmlFor="filter-deadline" className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+          <label htmlFor="filter-deadline" className="text-sm font-sans font-semibold text-[#A9AAA5] block">
             Deadline
           </label>
           <select
@@ -446,7 +446,7 @@ function FilterSidebarInner({
 
       {/* Categories List */}
       <div className="space-y-2 pt-2 border-t border-white/[0.08]">
-        <label className="text-[11px] font-mono font-semibold text-[#A9AAA5] uppercase tracking-wider block">
+        <label className="text-sm font-sans font-semibold text-[#A9AAA5] block">
           Categories
         </label>
         <div className="max-h-56 overflow-y-auto space-y-1 pr-1">

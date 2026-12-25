@@ -204,24 +204,31 @@ html.light body {
   color: var(--nmx-text-primary);
 }
 
-html.light [class*="bg-[#090B0B]"],
-html.light [class*="bg-charcoal-950"] {
+html.light [class~="bg-[#090B0B]"],
+html.light [class~="bg-[#090B0B]/85"],
+html.light [class~="bg-[#090B0B]/90"],
+html.light [class~="bg-[#090B0B]/95"],
+html.light [class~="bg-charcoal-950"] {
   background-color: #f8f9fd !important;
 }
 
-html.light header[class*="bg-[#090B0B]"],
-html.light nav[class*="bg-[#090B0B]"] {
+html.light header[class~="bg-[#090B0B]"],
+html.light nav[class~="bg-[#090B0B]"] {
   background-color: rgba(255, 255, 255, 0.98) !important;
 }
 
-html.light [class*="bg-[#0E1110]"],
-html.light [class*="bg-[#0B0E0D]"],
-html.light [class*="bg-charcoal-900"] {
+html.light [class~="bg-[#0E1110]"],
+html.light [class~="bg-[#0E1110]/70"],
+html.light [class~="bg-[#0E1110]/80"],
+html.light [class~="bg-[#0B0E0D]"],
+html.light [class~="bg-charcoal-900"] {
   background-color: #edf0fa !important;
 }
 
-html.light [class*="bg-[#111615]"],
-html.light [class*="bg-charcoal-card"] {
+html.light [class~="bg-[#111615]"],
+html.light [class~="bg-[#111615]/80"],
+html.light [class~="bg-[#111615]/90"],
+html.light [class~="bg-charcoal-card"] {
   background-color: #ffffff !important;
 }
 
@@ -229,8 +236,8 @@ html.light [class*="bg-[#111615]/95"] {
   background-color: rgba(255, 255, 255, 0.96) !important;
 }
 
-html.light [class*="bg-[#151A18]"],
-html.light [class*="bg-charcoal-800"] {
+html.light [class~="bg-[#151A18]"],
+html.light [class~="bg-charcoal-800"] {
   background-color: #edf0fa !important;
 }
 
@@ -250,37 +257,37 @@ html.light [class*="bg-white/["] {
   background-color: rgba(20, 23, 22, 0.05) !important;
 }
 
-html.light [class*="text-[#F5F1E8]"],
-html.light [class*="text-[#FAFAF7]"],
-html.light [class*="text-ivory-100"],
-html.light [class*="text-ivory-200"],
-html.light [class*="text-ivory-300"] {
+html.light [class~="text-[#F5F1E8]"],
+html.light [class~="text-[#FAFAF7]"],
+html.light [class~="text-ivory-100"],
+html.light [class~="text-ivory-200"],
+html.light [class~="text-ivory-300"] {
   color: #14162d !important;
 }
 
-html.light [class*="text-[#A9AAA5]"],
-html.light [class*="text-ivory-400"] {
+html.light [class~="text-[#A9AAA5]"],
+html.light [class~="text-ivory-400"] {
   color: #555c71 !important;
 }
 
-html.light [class*="text-[#7E807B]"],
-html.light [class*="text-ivory-500"] {
+html.light [class~="text-[#7E807B]"],
+html.light [class~="text-ivory-500"] {
   color: #626981 !important;
 }
 
-html.light [class*="text-[#D8B77A]"],
-html.light [class*="text-bronze-300"],
-html.light [class*="text-bronze-400"] {
+html.light [class~="text-[#D8B77A]"],
+html.light [class~="text-bronze-300"],
+html.light [class~="text-bronze-400"] {
   color: #5046e5 !important;
 }
 
-html.light [class*="text-[#8FA58E]"],
-html.light [class*="text-forest-300"],
-html.light [class*="text-forest-400"] {
+html.light [class~="text-[#8FA58E]"],
+html.light [class~="text-forest-300"],
+html.light [class~="text-forest-400"] {
   color: #215e3d !important;
 }
 
-html.light [class*="bg-[#D8B77A]"] {
+html.light [class~="bg-[#D8B77A]"] {
   color: #090b0b !important;
 }
 
@@ -307,14 +314,14 @@ html.light option {
 
 /* Cohesive, high-contrast discovery palette on all existing authenticated/public views. */
 html.light body{font-family:DM,var(--font-inter),Arial,sans-serif;background:#f8f9fd;color:#14162d}
-html.light h1,html.light h2,html.light h3{font-family:Jakarta,DM,var(--font-inter),Arial,sans-serif;letter-spacing:-.025em}
-html.light [class*="bg-[#D8B77A]"]:not([class*="bg-[#D8B77A]/"]){background-color:#5046e5!important;color:#fff!important}
+html.light h1,html.light h2,html.light h3,html.light h4,html.light h5,html.light h6{font-family:Jakarta,DM,var(--font-inter),Arial,sans-serif;letter-spacing:-.025em}
+html.light [class~="bg-[#D8B77A]"]:not([class*="bg-[#D8B77A]/"]){background-color:#5046e5!important;color:#fff!important}
 html.light [class*="hover:bg-[#E7D5B2]"]:hover{background-color:#3c33c5!important;color:#fff!important}
 html.light [class*="border-[#D8B77A]"]{border-color:#c1bcff!important}
 html.light [class*="fill-[#D8B77A]"]{fill:#5046e5!important}
-html.light [class*="text-amber-300"],html.light [class*="text-amber-200"],html.light [class*="text-amber-100"]{color:#854b13!important}
-html.light [class*="text-rose-300"],html.light [class*="text-rose-400"]{color:#a92346!important}
-html.light [class*="text-emerald-300"],html.light [class*="text-emerald-400"]{color:#146b53!important}
+html.light [class~="text-amber-300"],html.light [class~="text-amber-200"],html.light [class~="text-amber-100"]{color:#854b13!important}
+html.light [class~="text-rose-300"],html.light [class~="text-rose-400"]{color:#a92346!important}
+html.light [class~="text-emerald-300"],html.light [class~="text-emerald-400"]{color:#146b53!important}
 html.light :focus-visible{outline-color:#5046e5}
 html.light ::selection{background:#dcd9ff;color:#14162d}
 html.light ::-webkit-scrollbar-track{background:#f8f9fd}
@@ -360,3 +367,54 @@ html.light .nmx-directory-card [class~="font-mono"]{font-family:DM,Arial,sans-se
   html.light .nmx-auth-story h1{font-size:1.25rem}
   html.light .nmx-auth-card{margin-top:0}
 }
+
+/* Discover typography is the single source of truth for the application UI.
+ * Do not apply this to rendered certificate artwork or actual source-code samples. */
+html.light {
+  --nmx-ui-font: DM, var(--font-inter), Arial, sans-serif;
+  --nmx-display-font: Jakarta, DM, var(--font-inter), Arial, sans-serif;
+  --nmx-ink: #14162d;
+  --nmx-copy: #4e566d;
+  --nmx-muted: #626981;
+}
+html.light #main-content { font-family:var(--nmx-ui-font); font-size:16px; line-height:1.55; }
+html.light #main-content :where(button,input,select,textarea) {font-family:var(--nmx-ui-font);}
+html.light #main-content :where(.font-mono):not(:where(pre,code,kbd,samp,pre *,code *,kbd *,samp *)) {
+  font-family:var(--nmx-ui-font)!important;
+  letter-spacing:normal;
+}
+html.light #main-content :where(pre,code,kbd,samp) {font-family:ui-monospace,SFMono-Regular,Consolas,monospace;}
+html.light #main-content .font-serif-heading {font-family:var(--nmx-display-font);font-weight:700;}
+/* Comfortable body copy and UI labels. Discover has its own exact reference scale. */
+html.light #main-content :where(.text-xs):not(.nmx-reference *,pre *,code *) {font-size:.875rem;line-height:1.45}
+html.light #main-content :where(.text-sm):not(.nmx-reference *,pre *,code *) {font-size:.9375rem;line-height:1.5}
+html.light #main-content :where([class~="text-[9px]"],[class~="text-[9.5px]"],[class~="text-[10px]"],[class~="text-[10.5px]"],[class~="text-[11px]"],[class~="text-[11.5px]"]):not(.nmx-reference *,pre *,code *) {font-size:.8125rem;line-height:1.45}
+html.light #main-content :where(.font-mono.uppercase,.font-mono.tracking-wider):not(.nmx-reference *) {text-transform:none;letter-spacing:normal}
+html.light #main-content :where(h1,h2,h3,h4,h5,h6)[class~="text-[#D8B77A]"],
+html.light #main-content :where(h1,h2,h3,h4,h5,h6)[class~="text-bronze-300"],
+html.light #main-content :where(h1,h2,h3,h4,h5,h6)[class~="text-bronze-400"] {color:var(--nmx-ink)!important}
+html.light #main-content :where(p,span,label,div)[class~="text-[#D8B77A]"]:not(.nmx-reference *,[role="status"],[class~="bg-[#D8B77A]"]),
+html.light #main-content :where(p,span,label,div)[class~="text-bronze-300"]:not(.nmx-reference *,[role="status"],[class~="bg-bronze-500"]),
+html.light #main-content :where(p,span,label,div)[class~="text-bronze-400"]:not(.nmx-reference *,[role="status"],[class~="bg-bronze-400"]) {color:var(--nmx-ink)!important}
+html.light #main-content a[class~="text-[#D8B77A]"]:not(.nmx-reference *,[class~="bg-[#D8B77A]"]),
+html.light #main-content a[class~="text-bronze-300"]:not(.nmx-reference *,[class~="bg-bronze-500"]){color:var(--nmx-ink)!important;text-decoration-thickness:1px;text-underline-offset:3px}
+html.light #main-content a[class~="text-[#D8B77A]"]:hover,
+html.light #main-content a[class~="text-bronze-300"]:hover{text-decoration:underline}
+html.light .nmx-directory-card h3 {color:var(--nmx-ink)!important;font-family:var(--nmx-display-font);font-size:1.125rem;font-weight:700;line-height:1.35}
+html.light .nmx-directory-card p {font-size:.9375rem;line-height:1.5;color:var(--nmx-copy)!important}
+html.light .nmx-directory-card [class~="font-mono"]{font-family:var(--nmx-ui-font)!important}
+html.light .nmx-directory-card [class~="text-[#D8B77A]"]:not([class~="bg-[#D8B77A]"]) {color:var(--nmx-ink)!important}
+html.light .nmx-directory-card .group\/title:hover h3 {text-decoration:underline;text-underline-offset:3px}
+html.light .nmx-directory-card [class~="bg-[#0E1110]/70"] {background:rgba(255,255,255,.6)!important;}
+html.light .nmx-directory-card [class~="bg-[#0E1110]/80"] {background:rgba(255,255,255,.47)!important;}
+/* Preserve readable hover states after switching from substring utility selectors. */
+html.light [class~="hover:bg-[#151A18]"]:hover,
+html.light [class~="hover:bg-[#181F1C]"]:hover,
+html.light [class~="hover:bg-[#0E1110]"]:hover,
+html.light [class~="hover:bg-charcoal-900"]:hover,
+html.light [class~="hover:bg-charcoal-800"]:hover {background-color:#eef0fa!important}
+html.light [class~="hover:text-[#F5F1E8]"]:hover,
+html.light [class~="hover:text-[#FAFAF7]"]:hover,
+html.light [class~="hover:text-ivory-100"]:hover,
+html.light [class~="hover:text-ivory-200"]:hover,
+html.light [class~="hover:text-[#E7D5B2]"]:hover {color:#14162d!important}
