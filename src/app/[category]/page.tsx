@@ -19,7 +19,7 @@ import FilterSidebar from "@/components/filters/FilterSidebar";
 import SearchBar from "@/components/filters/SearchBar";
 import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
 import { getCategoryDirectoryData } from "@/lib/public-discovery";
-import { Sparkles, Inbox, ArrowLeft, ChevronLeft, ChevronRight, Clock, ShieldCheck } from "lucide-react";
+import { Inbox, ArrowLeft, ChevronLeft, ChevronRight, Clock, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { generateBreadcrumbSchema } from "@/lib/structured-data";
 
@@ -79,7 +79,7 @@ export async function generateMetadata({
     title: categoryMeta.slug === "internships"
       ? "Internships for College Students in India"
       : `${categoryMeta.name} for Students`,
-    description: `${categoryMeta.description} Verified openings, direct applications, and zero fees.`,
+    description: `${categoryMeta.description} Compare verified listings, eligibility, deadlines and fees.`,
     alternates: {
       canonical: canonicalUrl,
     },
@@ -175,7 +175,7 @@ export default async function CategoryPage({
       />
 
       {/* Category Header */}
-      <div className="mb-8">
+      <div className="nmx-category-hero mb-6 rounded-2xl p-6 sm:p-8 bg-[#111615] border border-white/[0.08]">
         <Link
           href="/opportunities"
           className="inline-flex items-center space-x-1.5 text-xs text-[#A9AAA5] hover:text-[#D8B77A] font-mono mb-3 transition-colors"
@@ -183,15 +183,12 @@ export default async function CategoryPage({
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>All Opportunities</span>
         </Link>
-        <div className="flex items-center space-x-2 text-[#D8B77A] text-xs font-mono uppercase tracking-wider mb-1.5 font-semibold">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>VERIFIED TRACK</span>
-        </div>
+        <p className="text-sm font-semibold text-[#A9AAA5] mb-2">{categoryMeta.name}</p>
         <h1 className="font-[700] text-3xl sm:text-4xl text-[#F5F1E8] tracking-tight">
           {categoryMeta.name} for Students & Freshers
         </h1>
         <p className="mt-2 text-xs sm:text-sm text-[#A9AAA5] max-w-2xl leading-relaxed">
-          {categoryMeta.description} All listings are reviewed for official sources, zero fees, and active deadlines.
+          {categoryMeta.description} Compare eligibility, deadlines and registration requirements before applying.
         </p>
       </div>
 
@@ -208,7 +205,7 @@ export default async function CategoryPage({
       )}
 
       {/* Top Search Bar */}
-      <div className="mb-8">
+      <div className="mb-6">
         <SearchBar
           initialQuery={q}
           initialCategory={categorySlug}
@@ -217,7 +214,7 @@ export default async function CategoryPage({
       </div>
 
       {/* Main Layout: Sidebar Filters + Cards Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
         <div className="lg:col-span-1">
           <FilterSidebar
             selectedCategory={categorySlug}

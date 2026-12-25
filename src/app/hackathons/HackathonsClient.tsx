@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 import {
-  Sparkles,
   Search,
   PlusCircle,
   Trophy,
@@ -82,39 +81,32 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
   );
 
   return (
-    <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-10">
-      {/* 1. HERO BANNER */}
-      <section className="relative rounded-3xl bg-gradient-to-b from-charcoal-card via-charcoal-card to-charcoal-950 p-8 sm:p-12 border border-charcoal-cardBorder shadow-card overflow-hidden text-center sm:text-left">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-forest-radial opacity-60 blur-3xl pointer-events-none" />
-        
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-8">
-          <div className="max-w-2xl space-y-3">
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-forest-500/10 border border-forest-500/20 text-forest-300 text-xs font-mono">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>NIMBLUX Hackathon Arena</span>
-            </div>
-            <h1 className="font-serif-heading font-medium text-3xl sm:text-4xl lg:text-5xl text-ivory-100 tracking-tight leading-tight">
+    <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+      {/* A quiet, content-first directory heading; no decorative gradient. */}
+      <section className="nmx-hackathon-hero rounded-2xl bg-charcoal-card border border-charcoal-cardBorder p-6 sm:p-8">
+        <Link href="/opportunities" className="text-sm text-ivory-500 hover:underline">All opportunities</Link>
+        <div className="mt-3 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+          <div className="max-w-3xl">
+            <p className="text-sm font-semibold text-ivory-400 mb-2">Hackathons</p>
+            <h1 className="font-bold text-3xl sm:text-4xl text-ivory-100 tracking-tight leading-tight">
               Upcoming Hackathons for College Students in India
             </h1>
-            <p className="text-xs sm:text-sm text-ivory-400 leading-relaxed font-normal">
-              Explore online and in-person hackathons, compare event dates and registration deadlines, and open each listing for eligibility and registration details. Past events are kept for reference.
+            <p className="mt-3 text-sm text-ivory-400 leading-relaxed">
+              Find online and in-person hackathons, compare registration deadlines, prizes and eligibility, and explore past events.
             </p>
           </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-3 flex-shrink-0">
-            <Link
-              href="/organize-hackathon"
-              className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-6 py-3 rounded-2xl font-bold text-xs sm:text-sm text-charcoal-950 bg-bronze-500 hover:bg-bronze-400 shadow-button transition-all text-center"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>Organize a Hackathon</span>
-            </Link>
-          </div>
+          <Link
+            href="/organize-hackathon"
+            className="nmx-directory-secondary inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-charcoal-cardBorder text-sm font-semibold text-ivory-100 transition-colors shrink-0"
+          >
+            <PlusCircle className="w-4 h-4" />
+            Organize a hackathon
+          </Link>
         </div>
       </section>
 
       {/* 2. SEARCH & FILTER CONTROLS BAR */}
-      <section className="p-4 sm:p-5 rounded-2xl bg-charcoal-card border border-charcoal-cardBorder shadow-card space-y-4">
+      <section className="nmx-hackathon-controls p-4 sm:p-5 rounded-xl bg-charcoal-card border border-charcoal-cardBorder space-y-4">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
           {/* Search Input */}
           <div className="relative flex-1">
@@ -125,18 +117,18 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search hackathons by title, organizer, tech stack, or location..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-xs text-ivory-100 placeholder-ivory-500 focus:outline-none focus:border-bronze-500/50 transition-colors font-mono"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-sm text-ivory-100 placeholder-ivory-500 focus:outline-none focus:border-bronze-500/50 transition-colors"
             />
           </div>
 
           {/* Sort Selector */}
           <div className="flex items-center space-x-3">
-            <span className="text-xs text-ivory-500 font-mono hidden sm:inline-block">Sort:</span>
+            <span className="text-sm text-ivory-500 hidden sm:inline-block">Sort:</span>
             <select
               aria-label="Sort hackathons"
               value={sortFilter}
               onChange={(e) => setSortFilter(e.target.value)}
-              className="px-3.5 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-xs text-ivory-200 focus:outline-none focus:border-bronze-500/50 cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-sm text-ivory-200 focus:outline-none focus:border-bronze-500/50 cursor-pointer"
             >
               <option value="openFirst">Open Registration First</option>
               <option value="latest">Latest First</option>
@@ -150,7 +142,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
 
         {/* Filter Pills */}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-charcoal-cardBorder/60 text-xs">
-          <div className="flex items-center space-x-1 text-ivory-500 font-mono text-[11px] mr-2">
+          <div className="flex items-center space-x-1 text-ivory-500 text-sm mr-2">
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>Filters:</span>
           </div>
@@ -166,9 +158,9 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
               key={mode.value}
               aria-pressed={modeFilter === mode.value}
               onClick={() => setModeFilter(mode.value)}
-              className={`px-3 py-1.5 rounded-xl transition-all ${
+              className={`px-3 py-2 rounded-lg transition-colors ${
                 modeFilter === mode.value
-                  ? "bg-bronze-500 text-charcoal-950 font-bold shadow-button"
+                  ? "bg-bronze-500 text-charcoal-950 font-bold "
                   : "bg-charcoal-900 text-ivory-400 hover:text-ivory-200 border border-charcoal-cardBorder"
               }`}
             >
@@ -180,9 +172,9 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
           <button
             aria-pressed={prizeFilter === "prize"}
             onClick={() => setPrizeFilter(prizeFilter === "prize" ? "all" : "prize")}
-            className={`px-3 py-1.5 rounded-xl transition-all flex items-center space-x-1 ${
+            className={`px-3 py-2 rounded-lg transition-colors flex items-center space-x-1 ${
               prizeFilter === "prize"
-                ? "bg-amber-500 text-charcoal-950 font-bold shadow-button"
+                ? "bg-amber-500 text-charcoal-950 font-bold "
                 : "bg-charcoal-900 text-ivory-400 hover:text-amber-300 border border-charcoal-cardBorder"
             }`}
           >
@@ -194,9 +186,9 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
           <button
             aria-pressed={statusFilter === "open"}
             onClick={() => setStatusFilter(statusFilter === "open" ? "all" : "open")}
-            className={`px-3 py-1.5 rounded-xl transition-all ${
+            className={`px-3 py-2 rounded-lg transition-colors ${
               statusFilter === "open"
-                ? "bg-forest-500 text-charcoal-950 font-bold shadow-button"
+                ? "bg-forest-500 text-charcoal-950 font-bold "
                 : "bg-charcoal-900 text-ivory-400 hover:text-forest-300 border border-charcoal-cardBorder"
             }`}
           >
@@ -206,7 +198,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
       </section>
 
       {/* 3. RESULTS SUMMARY */}
-      <div className="flex items-center justify-between pb-2 border-b border-charcoal-cardBorder text-xs text-ivory-500 font-mono">
+      <div className="flex items-center justify-between pb-2 border-b border-charcoal-cardBorder text-sm text-ivory-500">
         <div role="status">
           Showing <span className="font-bold text-ivory-100">{openEntries.length}</span> open
           {pastEntries.length > 0 && <> · {pastEntries.length} past/closed</>} hackathons
@@ -233,7 +225,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
           <div className="pt-2">
             <Link
               href="/organize-hackathon"
-              className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl font-bold text-xs text-charcoal-950 bg-bronze-500 hover:bg-bronze-400 transition-all shadow-button"
+              className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl font-bold text-xs text-charcoal-950 bg-bronze-500 hover:bg-bronze-400 transition-all "
             >
               <PlusCircle className="w-3.5 h-3.5" />
               <span>Organize a Hackathon</span>
@@ -241,11 +233,11 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
           </div>
         </div>
       ) : (
-        <div className="space-y-12">
+        <div className="space-y-10">
           {openEntries.length > 0 && (
             <section aria-label="Open and upcoming hackathons">
-              <h2 className="text-lg font-bold text-ivory-100 mb-5">Open &amp; Upcoming</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <h2 className="text-xl font-bold text-ivory-100 mb-4">Open &amp; Upcoming</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {openEntries.map(renderEntry)}
               </div>
             </section>
@@ -253,7 +245,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
           {pastEntries.length > 0 && (
             <section aria-label="Past and closed hackathons">
               <h2 className="text-lg font-bold text-ivory-400 mb-5">Past &amp; Closed</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 opacity-80">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {pastEntries.map(renderEntry)}
               </div>
             </section>

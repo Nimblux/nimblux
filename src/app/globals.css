@@ -326,11 +326,6 @@ html.light :focus-visible{outline-color:#5046e5}
 html.light ::selection{background:#dcd9ff;color:#14162d}
 html.light ::-webkit-scrollbar-track{background:#f8f9fd}
 html.light ::-webkit-scrollbar-thumb{background:#d2d5e8}
-html.light .nmx-directory-card[data-category="hackathons"]{background:#eeebff!important;border-color:#ddd9fa!important}
-html.light .nmx-directory-card[data-category="internships"]{background:#ffefd9!important;border-color:#f6e0bf!important}
-html.light .nmx-directory-card[data-category="scholarships"]{background:#dcf6ed!important;border-color:#c8ecdf!important}
-html.light .nmx-directory-card[data-category="competitions"]{background:#ffebf3!important;border-color:#f0d7e3!important}
-html.light .nmx-directory-card[data-category="jobs"],html.light .nmx-directory-card[data-category="campus-opportunities"]{background:#e5efff!important;border-color:#d0e2ff!important}
 html.light .editorial-panel{background:rgba(255,255,255,.94)}
 html.light .editorial-btn-primary{background:#5046e5;color:#fff}
 
@@ -424,3 +419,18 @@ html.light .nmx-search-control {background:#f8f9fd!important;border-color:#d7d9e
 html.light .nmx-search-control:focus-within {border-color:#5046e5!important}
 html.light .nmx-search-control input,html.light .nmx-search-control select {color:var(--nmx-ink)!important;font-size:.9375rem}
 html.light .nmx-search-control input::placeholder {color:var(--nmx-muted)!important}
+
+/* Minimal directory surfaces: leave Discover's reference cards untouched. */
+html.light .nmx-hackathon-hero,html.light .nmx-category-hero {background:#fff!important;border-color:#e0e2ed!important;box-shadow:none!important}
+html.light .nmx-hackathon-controls {background:#fff!important;border-color:#e0e2ed!important}
+html.light .nmx-directory-secondary {background:#fff;border-color:#d8dbea!important;color:var(--nmx-ink)!important}
+html.light .nmx-directory-secondary:hover {background:#f2f3fa}
+html.light .nmx-directory-card,html.light .nmx-native-hackathon-card {background:#fff!important;border-color:#e0e2ed!important;box-shadow:none!important}
+html.light .nmx-directory-card:hover,html.light .nmx-native-hackathon-card:hover {border-color:#bfb9f1!important;box-shadow:0 4px 14px rgba(36,34,84,.06)!important}
+html.light .nmx-card-meta > span + span::before {content:"·";margin-right:.35rem;color:#737b92}
+html.light .nmx-card-meta > span:last-child::before {content:none}
+html.light .nmx-card-eligibility {color:var(--nmx-copy)!important}
+html.light .nmx-card-footer {background:#fafbfe!important;border-color:#e8eaf2!important}
+html.light .nmx-native-hackathon-card h3 {font-family:var(--nmx-display-font);font-size:1.125rem;font-weight:700;color:var(--nmx-ink)!important;line-height:1.35}
+html.light .nmx-native-hackathon-card p {font-size:.9375rem;line-height:1.5;color:var(--nmx-copy)!important}
+html.light .nmx-native-hackathon-card .nmx-hackathon-cover {background:#f1f3fa;border-bottom:1px solid #e8eaf2}
