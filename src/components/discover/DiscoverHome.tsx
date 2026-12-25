@@ -76,14 +76,17 @@ export default function DiscoverHome({items,dataStatus,fetchedAt}:{items:Discove
  if(filters.soon)dirParams.set("deadline","7d");
  if(filters.order==="date")dirParams.set("sort","deadline");
  const directory="/opportunities"+(dirParams.size?"?"+dirParams.toString():"");
- const applied=[query&&"“"+query+"”",filters.remote&&"Remote",filters.free&&"Free registration",filters.soon&&"Closing in 7 days",filters.order==="date"&&"Closest deadline"].filter(Boolean);
+ const refinements=[filters.remote&&"Remote",filters.free&&"Free registration",filters.soon&&"Closing in 7 days",filters.order==="date"&&"Closest deadline"].filter(Boolean);
+ const applied=query ? [`“${query}”`, ...refinements] : refinements;
+ const count=visibleItems.length;
+ const matchText=count===1 ? "1 featured match" : `${count} featured matches`;
  return <div className="nmx-reference">
   <section className="hero wrap" aria-labelledby="headline">
    <div className="intro">
     <h1 id="headline">Find your next<br/><span>opportunity.<svg viewBox="0 0 400 28" aria-hidden="true" preserveAspectRatio="none"><path d="M4 22C80 7 238 -4 392 13C399 14 398 18 390 18C251 9 108 17 9 27C3 28 -2 25 4 22Z" fill="#ffc428"/></svg></span></h1>
     <p>NIMBLUX helps students in India find internships, hackathons, jobs and scholarships.<span className="comparison"><br className="long"/> Compare deadlines, fees and stipends before you apply.</span></p>
     <form id="search" role="search" action="/opportunities" onSubmit={e=>{e.preventDefault();setQuery(search.current?.value.trim().slice(0,120)||"");setLimit(6);heading.current?.scrollIntoView({block:"start"});heading.current?.focus({preventScroll:true});}}>
-     <Search className="ic" aria-hidden="true"/><input ref={search} type="search" name="q" aria-label="Search by skill, role or company" placeholder="Search by skill, role or company" autoComplete="off" maxLength={120}/>
+     <Search className="ic" aria-hidden="true"/><input ref={search} type="search" name="q" aria-label="Search by skill, role or company" placeholder="Skill, role or company" autoComplete="off" maxLength={120}/>
      <button className="primary" type="submit">Search</button>
     </form>
     <div className="popular"><span>Popular</span><Link prefetch={false} href="/opportunities?category=internships&mode=remote&comp=paid&deadline=open">Paid remote internships</Link><Link prefetch={false} href="/opportunities?category=hackathons&fee=free&deadline=open">Free hackathons</Link><Link prefetch={false} href="/ai-ml-internships">AI &amp; ML</Link></div>
@@ -94,9 +97,9 @@ export default function DiscoverHome({items,dataStatus,fetchedAt}:{items:Discove
   <section id="browse" aria-labelledby="title"><div className="wrap">
     <div className="row"><h2 ref={heading} id="title" tabIndex={-1}>{query?"Search results":category==="all"?"Featured opportunities":"Opportunities"}</h2><Link prefetch={false} href={directory} className="all">View all</Link></div>
     <div className="filters"><div className="categories" role="group" aria-label="Filter by category">{GROUPS.map(g=><button key={g.id} type="button" aria-pressed={category===g.id} onClick={()=>{setCategory(g.id);setLimit(6);}}>{g.label}</button>)}</div>
-    <button id="tune" type="button" aria-haspopup="dialog" aria-label="Filters and sorting" onClick={()=>{setDraft({...filters});dialog.current?.showModal();}}><SlidersHorizontal className="ic"/><span>Filters</span>{applied.length>0&&<b>{applied.length}</b>}</button></div>
+    <button id="tune" type="button" aria-haspopup="dialog" aria-label="Filters and sorting" onClick={()=>{setDraft({...filters});dialog.current?.showModal();}}><SlidersHorizontal className="ic"/><span>Filters</span>{refinements.length>0&&<b>{refinements.length}</b>}</button></div>
     {dataStatus!=="ok"&&<p className="nmx-error" role="status">{dataStatus==="stale_fallback"?"Showing the last available public snapshot. Confirm deadlines on official listings.":"Live opportunities are temporarily unavailable. No listings have been deleted; please try again later."}</p>}
-    {(applied.length>0||category!=="all")&&<div id="applied"><span>{visibleItems.length} featured matches{applied.length?" · "+applied.join(" · "):""}</span><button onClick={reset} type="button">Clear all</button></div>}
+    {(applied.length>0||category!=="all")&&<div id="applied"><span>{matchText}{applied.length?" · "+applied.join(" · "):""}</span><button onClick={reset} type="button">Clear all</button></div>}
     <div id="results" className="grid">{visibleItems.slice(0,limit).map(x=>{
       const left=now===null?null:Math.ceil((Date.parse(x.deadline)-now)/86400000);
       return <article key={x.id} className={"card "+x.category}>
@@ -109,7 +112,7 @@ export default function DiscoverHome({items,dataStatus,fetchedAt}:{items:Discove
     })}</div>
     {!visibleItems.length&&dataStatus!=="unavailable"&&<div id="empty"><h3>No featured matches</h3><p>Try a different search, or open the full directory.</p><button className="primary" onClick={reset}>Show featured opportunities</button></div>}
     <div className="end">{limit<visibleItems.length&&<button id="expand" onClick={()=>setLimit(v=>v+6)}>Show more</button>}<Link prefetch={false} href={directory}>Browse all opportunities on NIMBLUX</Link></div>
-    <p id="notice">{fetchedAt?"Listings last loaded "+DATE.format(new Date(fetchedAt))+". ":""}Check the official source for updates before applying.</p><span className="sr" role="status">{visibleItems.length} featured opportunities found. {notice}</span>
+    <p id="notice">{fetchedAt?"Listings last loaded "+DATE.format(new Date(fetchedAt))+". ":""}Check the official source for updates before applying.</p><span className="sr" role="status">{matchText}. {notice}</span>
   </div></section>
   <dialog id="sheet" ref={dialog} aria-labelledby="filter-title"><form id="refine" onSubmit={e=>{e.preventDefault();setFilters({...draft});setLimit(6);dialog.current?.close();}}>
     <div className="row"><h2 id="filter-title">Filters</h2><button id="dismiss" type="button" aria-label="Close filters" onClick={()=>dialog.current?.close()}><X className="ic"/></button></div>

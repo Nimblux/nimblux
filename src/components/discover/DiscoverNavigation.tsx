@@ -19,11 +19,16 @@ export default function DiscoverNavigation(){
  const [error,setError]=useState("");
  const header=useRef<HTMLDivElement>(null);
  const trigger=useRef<HTMLButtonElement>(null);
+ const mobileTrigger=useRef<HTMLButtonElement>(null);
+ const isGuest=sessionLoaded&&!user;
+ const accountLabel=isGuest ? "Sign in" : "My dashboard";
  useEffect(()=>{setOpen(false);},[pathname]);
  useEffect(()=>{
    if(!open)return;
    function outside(e:PointerEvent){if(header.current&&!header.current.contains(e.target as Node))setOpen(false);}
-   function key(e:KeyboardEvent){if(e.key==="Escape"){setOpen(false);trigger.current?.focus();}}
+   function key(e:KeyboardEvent){if(e.key==="Escape"){setOpen(false);
+     const button=mobileTrigger.current?.offsetWidth ? mobileTrigger.current : trigger.current;
+     button?.focus();}}
    document.addEventListener("pointerdown",outside);document.addEventListener("keydown",key);
    return ()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",key);};
  },[open]);
@@ -40,8 +45,11 @@ export default function DiscoverNavigation(){
    <Logo/>
    <nav className="nav" aria-label="Main navigation">{PRIMARY.map(p=><Link key={p.href} prefetch={false} href={p.href} className={pathname===p.href?"current":undefined} aria-current={pathname===p.href?"page":undefined}>{p.label}</Link>)}<button ref={trigger} type="button" aria-controls="extras" aria-expanded={open} onClick={switchMenu}>More <ChevronDown className="ic"/></button></nav>
    <div className="actions"><Link prefetch={false} href="/saved" className="saved" aria-label="Saved opportunities"><Bookmark className="ic"/><span>Saved</span></Link>
-   <Link prefetch={false} href="/dashboard" className="dashboard primary"><UserIcon className="ic"/>My dashboard</Link>
-   <button id="hamburger" type="button" aria-label="Menu" aria-expanded={open} aria-controls="extras" onClick={switchMenu}><Menu className="ic"/></button>
+   <Link prefetch={false} href={isGuest ? "/login" : "/dashboard"} aria-label={accountLabel}
+     className={isGuest ? "dashboard primary guest" : "dashboard primary"}>
+     <UserIcon className="ic" aria-hidden="true"/><span>{accountLabel}</span>
+   </Link>
+   <button ref={mobileTrigger} id="hamburger" type="button" aria-label="Menu" aria-expanded={open} aria-controls="extras" onClick={switchMenu}><Menu className="ic"/></button>
    </div>
    <nav id="extras" className="nmx-menu" aria-label="More links" hidden={!open}>
     <div className="mobile-only">{PRIMARY.map(p=><Link key={p.href} href={p.href} prefetch={false}>{p.label}</Link>)}</div>
