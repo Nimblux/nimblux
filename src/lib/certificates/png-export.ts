@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { CERTIFICATE_VERIFY_URL } from "@/lib/site-origin";
 import {
   CertificateLayoutConfig,
   PlaceholderValues,
@@ -141,7 +142,7 @@ export async function exportCertificateLayoutToPngBlob(params: {
       const verifyUrl =
         resolvePlaceholders(el.content || "{{verification_url}}", params.values).trim() ||
         params.values.verification_url ||
-        "https://www.nimblux.xyz/certificates/verify";
+        CERTIFICATE_VERIFY_URL;
       const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
         width: 300,
         margin: 2,

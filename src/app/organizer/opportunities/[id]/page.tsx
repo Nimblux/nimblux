@@ -770,7 +770,7 @@ export default function OpportunityManagePage() {
               Issue Official Verified Certificates
             </h2>
             <p className="text-xs text-ivory-400 max-w-xl leading-relaxed">
-              Generate unique cryptographically verifiable certificates for your participants, shortlisted candidates, and winners with public links on <strong className="text-ivory-200">nimblux.xyz/certificate/[code]</strong>.
+              Issue certificates to participants, shortlisted candidates and winners. Anyone can verify a certificate at <strong className="text-ivory-200">www.nimblux.in/certificates/verify/[code]</strong>.
             </p>
           </div>
 

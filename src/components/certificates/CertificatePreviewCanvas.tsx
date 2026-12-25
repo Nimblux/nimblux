@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
+import { CERTIFICATE_VERIFY_URL } from "@/lib/site-origin";
 import {
   BUILT_IN_TEMPLATES,
   CertificateLayoutConfig,
@@ -58,7 +59,7 @@ export default function CertificatePreviewCanvas({
   const qrLight = qrEl?.bgColor || "#FFFFFF";
 
   const verifyUrl =
-    values.verification_url || "https://www.nimblux.xyz/certificates/verify";
+    values.verification_url || CERTIFICATE_VERIFY_URL;
 
   useEffect(() => {
     let active = true;

@@ -12,6 +12,7 @@ import {
 } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import QRCode from "qrcode";
+import { CERTIFICATE_VERIFY_URL } from "@/lib/site-origin";
 import {
   BUILT_IN_TEMPLATES,
   CertificateElement,
@@ -536,7 +537,7 @@ export async function generateCertificatePdf(params: {
       const verifyUrl =
         resolvePlaceholders(el.content || "{{verification_url}}", params.values).trim() ||
         params.values.verification_url ||
-        "https://www.nimblux.xyz/certificates/verify";
+        CERTIFICATE_VERIFY_URL;
       const qrDark = el.color || "#090B0B";
       const qrLight = el.bgColor || "#FFFFFF";
       const qrPng = await QRCode.toBuffer(verifyUrl, {

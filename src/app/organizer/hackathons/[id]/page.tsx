@@ -635,7 +635,7 @@ export default function HackathonOrganizerHubPage({
               NIMBLUX Verifiable Certificate Generator
             </h2>
             <p className="text-xs sm:text-sm text-ivory-400 leading-relaxed">
-              Generate cryptographically indexed participation and winner certificates for all registered builders. Each certificate is verifiable at <code className="text-bronze-300 font-mono">nimblux.xyz/certificate/[code]</code>.
+              Issue participation and winner certificates. Anyone can verify a certificate at <code className="text-bronze-300 font-mono">www.nimblux.in/certificates/verify/[code]</code>.
             </p>
           </div>
 
