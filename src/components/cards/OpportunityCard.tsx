@@ -197,7 +197,7 @@ export default function OpportunityCard({
     if (opportunity.hasPrizePool && opportunity.totalPrizePool) {
       return (
         <div className="flex flex-col items-start gap-0.5">
-          <span className="text-[#D8B77A] font-medium font-mono text-[12px]">
+          <span className="text-[#D8B77A] font-medium font-sans text-[12px]">
             Prize: {formatCurrency(opportunity.totalPrizePool, opportunity.prizeCurrency || "INR")}
           </span>
         </div>
@@ -206,7 +206,7 @@ export default function OpportunityCard({
     if (financial.compensationType === "PAID") {
       return (
         <div className="flex flex-col items-start gap-0.5 min-w-0">
-          <span className="text-[#8FA58E] font-medium font-mono text-[12px] leading-snug break-words">
+          <span className="text-[#8FA58E] font-medium font-sans text-[12px] leading-snug break-words">
             {financial.compensationLabel}
           </span>
         </div>
@@ -215,14 +215,14 @@ export default function OpportunityCard({
     if (financial.compensationType === "UNPAID") {
       return (
         <div className="flex flex-col items-start gap-0.5">
-          <span className="text-[#A9AAA5] font-medium font-mono text-[11.5px]">Unpaid</span>
+          <span className="text-[#A9AAA5] font-medium font-sans text-[11.5px]">Unpaid</span>
         </div>
       );
     }
     return (
       <div className="flex flex-col items-start gap-0.5">
         {["INTERNSHIP", "INTERNSHIPS", "JOB", "JOBS", "APPRENTICESHIP", "FELLOWSHIP", "FELLOWSHIPS"].includes(oppType) && (
-          <span className="text-[10px] font-mono text-[#7E807B]">Comp. not disclosed</span>
+          <span className="text-xs font-sans text-[#7E807B]">Comp. not disclosed</span>
         )}
       </div>
     );
@@ -234,17 +234,17 @@ export default function OpportunityCard({
 
   return (
     <article
-      data-category={opportunity.category}
+      data-category={opportunity.category.replace(/-/g, " ")}
       className={`nmx-directory-card group relative rounded-[18px] bg-[#111615] border transition-all duration-200 flex flex-col justify-between overflow-hidden ${
         opportunity.featured
           ? "border-white/[0.12] hover:border-[#D8B77A]/40 shadow-card hover:shadow-card-hover"
-          : "border-white/[0.08] hover:border-white/[0.15] hover:bg-[#151A18] shadow-soft"
+          : "border-white/[0.08] hover:border-white/[0.15] shadow-soft"
       } ${isExpired ? "opacity-80" : ""}`}
     >
       {/* Featured Badge */}
       {opportunity.featured && !isExpired && (
         <div className="absolute top-0 right-0 z-10">
-          <div className="flex items-center space-x-1 px-2.5 py-0.5 bg-[#D8B77A] text-[#090B0B] text-[9.5px] font-mono font-bold tracking-wider uppercase rounded-bl-[10px]">
+          <div className="flex items-center space-x-1 px-2.5 py-0.5 bg-[#D8B77A] text-[#090B0B] text-[9.5px] font-sans font-bold tracking-wider uppercase rounded-bl-[10px]">
             <Sparkles className="w-2.5 h-2.5" />
             <span>Featured</span>
           </div>
@@ -267,7 +267,7 @@ export default function OpportunityCard({
                   onError={() => setLogoError(true)}
                 />
               ) : (
-                <div className="w-full h-full rounded-[7px] bg-[#151A18] flex items-center justify-center font-bold text-[#D8B77A] text-xs font-mono">
+                <div className="w-full h-full rounded-[7px] bg-[#151A18] flex items-center justify-center font-bold text-[#D8B77A] text-xs font-sans">
                   {opportunity.organization.slice(0, 2).toUpperCase()}
                 </div>
               )}
@@ -275,7 +275,7 @@ export default function OpportunityCard({
 
             <div className="min-w-0">
               <div className="flex items-center space-x-1.5">
-                <span className="font-medium text-[13px] text-[#F5F1E8] truncate">
+                <span className="font-semibold text-sm text-[#F5F1E8] truncate">
                   {opportunity.organization}
                 </span>
                 {!isUnverifiedState ? (
@@ -283,16 +283,16 @@ export default function OpportunityCard({
                     <ShieldCheck className="w-3.5 h-3.5 text-[#8FA58E] flex-shrink-0" />
                   </span>
                 ) : (
-                  <span className="inline-flex px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[9px] font-mono uppercase">
+                  <span className="inline-flex px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[9px] font-sans uppercase">
                     Unverified
                   </span>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10px] font-mono font-medium bg-white/[0.05] text-[#A9AAA5] border border-white/[0.06] capitalize">
-                  {opportunity.category}
+                <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] text-xs font-sans font-medium bg-white/[0.05] text-[#A9AAA5] border border-white/[0.06] capitalize">
+                  {opportunity.category.replace(/-/g, " ")}
                 </span>
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[10px] font-mono bg-[#0E1110] text-[#D8B77A] border border-white/[0.06]">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-xs font-sans bg-[#0E1110] text-[#D8B77A] border border-white/[0.06]">
                   {modeBadge.label}
                 </span>
                 <span className="inline-flex items-center space-x-0.5 text-[11px] text-[#7E807B] truncate max-w-[140px]">
@@ -335,7 +335,7 @@ export default function OpportunityCard({
           href={`/opportunity/${opportunity.slug}`} prefetch={false}
           className="block group/title focus:outline-none"
         >
-          <h3 className="font-semibold text-base text-[#F5F1E8] group-hover/title:text-[#D8B77A] transition-colors line-clamp-2 leading-snug">
+          <h3 className="font-bold text-lg text-[#F5F1E8] group-hover/title:underline decoration-1 underline-offset-4 transition-colors line-clamp-2 leading-snug">
             {opportunity.title}
           </h3>
         </Link>
@@ -360,14 +360,14 @@ export default function OpportunityCard({
 
         {/* Description */}
         {!compact && opportunity.description && (
-          <p className="text-xs text-[#A9AAA5] line-clamp-2 leading-relaxed font-normal">
+          <p className="text-sm text-[#A9AAA5] line-clamp-2 leading-relaxed font-normal">
             {opportunity.description}
           </p>
         )}
 
         {/* Eligibility Summary */}
         {!compact && (
-          <div className="text-[11px] text-[#A9AAA5] line-clamp-1 font-mono bg-[#0E1110]/70 px-2.5 py-1 rounded-[6px] border border-white/[0.05]">
+          <div className="text-xs text-[#A9AAA5] line-clamp-2 font-sans bg-[#0E1110]/70 px-2.5 py-1 rounded-[6px] border border-white/[0.05]">
             <span className="text-[#7E807B]">Eligibility: </span>
             <span>
               {opportunity.eligibility?.trim() || "Check official notice for eligibility"}
@@ -381,7 +381,7 @@ export default function OpportunityCard({
             {skillsList.map((skill) => (
               <span
                 key={skill}
-                className="px-2 py-0.5 rounded-[5px] text-[10px] bg-[#0E1110] text-[#A9AAA5] border border-white/[0.06]"
+                className="px-2 py-0.5 rounded-[5px] text-xs bg-[#0E1110] text-[#A9AAA5] border border-white/[0.06]"
               >
                 {skill}
               </span>
@@ -390,7 +390,7 @@ export default function OpportunityCard({
         )}
 
         {/* Source & Last Checked Metadata */}
-        <div className="flex items-center justify-between text-[10.5px] text-[#7E807B] font-mono pt-1 gap-2">
+        <div className="flex items-center justify-between text-xs text-[#7E807B] font-sans pt-1 gap-2">
           <span className="inline-flex items-center space-x-1 truncate">
             <Globe className="w-3 h-3 text-[#7E807B] flex-shrink-0" />
             <span className="truncate">{sourceLabel}</span>
@@ -405,7 +405,7 @@ export default function OpportunityCard({
       <div className="px-5 py-3 bg-[#0E1110]/80 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-col min-w-0">
           {renderCompensation()}
-          <div className="flex items-center space-x-1 font-mono text-[10.5px] text-[#7E807B] mt-0.5">
+          <div className="flex items-center space-x-1 font-sans text-xs text-[#7E807B] mt-0.5">
             <Clock className="w-3 h-3 text-[#A9AAA5] flex-shrink-0" />
             <span
               className={

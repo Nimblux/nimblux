@@ -55,7 +55,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const dynamicRes = await getResilientSitemapDynamicRoutes(baseUrl);
-  const dynamicRoutes = dynamicRes.data ?? [];
+  // A previously cached sitemap may carry the old hostname after a domain move.
+  // Canonicalize only routes from the domains we own before dedupe and publishing.
+  const dynamicRoutes: MetadataRoute.Sitemap = (dynamicRes.data ?? []).flatMap((entry) => {
+    try {
+      const url = new URL(entry.url);
+      if (url.protocol !== "https:" || !["nimblux.xyz", "www.nimblux.xyz", "nimblux.in", "www.nimblux.in"].includes(url.hostname)) return [];
+      return [{...entry, url: baseUrl + url.pathname}];
+    } catch {
+      return [];
+    }
+  });
 
   const routes = [
     ...staticRoutes,
