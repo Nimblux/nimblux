@@ -9,6 +9,7 @@ export interface ClientSessionUser {
   email: string;
   role: "USER" | "ADMIN";
   profileImage?: string | null;
+  college?: string | null;
   isOrganizer?: boolean;
   isVerifiedOrganizer?: boolean;
   organizationName?: string | null;

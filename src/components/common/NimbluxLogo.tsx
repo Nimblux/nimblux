@@ -54,7 +54,7 @@ export default function NimbluxLogo({
 
   const currentHeight = heightMap[size] || heightMap.md;
   const effectiveTheme = theme === "auto" ? resolvedTheme : theme;
-  const logoSrc = effectiveTheme === "light" ? "/nimblux-logo-dark.png" : "/nimblux-logo-white.png";
+  const logoSrc = effectiveTheme === "light" ? "/discover/nimblux.png" : "/nimblux-logo-white.png";
 
   const content = (
     <div className={`inline-flex items-center group select-none ${className}`}>

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Building2, Sparkles, ArrowRight, ArrowLeft, ShieldCheck, Lock } from "lucide-react";
@@ -12,8 +13,8 @@ export default function OrganizerLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const { user, sessionLoaded } = useClientSession();
+  const loading = !sessionLoaded;
 
   const isPublicProfile =
     pathname.startsWith("/organizer/") &&
@@ -30,34 +31,16 @@ export default function OrganizerLayout({
     pathname !== "/organizer";
 
   useEffect(() => {
-    if (isPublicProfile || pathname.startsWith("/organizer/onboarding")) {
-      setLoading(false);
-      return;
+    if (!isPublicProfile && !pathname.startsWith("/organizer/onboarding") && sessionLoaded && !user) {
+      router.replace("/login?redirect=" + encodeURIComponent(pathname));
     }
-
-    fetch("/api/auth/me")
-      .then((res) => {
-        if (!res.ok) throw new Error("Unauthorized");
-        return res.json();
-      })
-      .then((data) => {
-        if (!data.user) {
-          router.push(`/login?redirect=${pathname}`);
-        } else {
-          setUser(data.user);
-        }
-      })
-      .catch(() => {
-        router.push(`/login?redirect=${pathname}`);
-      })
-      .finally(() => setLoading(false));
-  }, [pathname, router, isPublicProfile]);
+  }, [pathname, router, isPublicProfile, sessionLoaded, user]);
 
   if (isPublicProfile || pathname.startsWith("/organizer/onboarding")) {
     return <>{children}</>;
   }
 
-  if (loading) {
+  if (loading || !user) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center space-y-3">
         <div className="w-8 h-8 rounded-full border-2 border-[#D8B77A] border-t-transparent animate-spin" />

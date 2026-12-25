@@ -78,7 +78,7 @@ export default function OpportunityCard({
   onBookmarkToggle,
   compact = false,
 }: OpportunityCardProps) {
-  const { bookmarkedIds, setLocalBookmark } = useClientSession();
+  const { user, sessionLoaded, bookmarkedIds, setLocalBookmark } = useClientSession();
   const [saved, setSaved] = useState(
     Boolean(opportunity.isBookmarked || bookmarkedIds.has(opportunity.id))
   );
@@ -87,10 +87,13 @@ export default function OpportunityCard({
   const [logoError, setLogoError] = useState(false);
 
   React.useEffect(() => {
-    if (opportunity.isBookmarked || bookmarkedIds.has(opportunity.id)) {
-      setSaved(true);
-    }
-  }, [bookmarkedIds, opportunity.id, opportunity.isBookmarked]);
+    if (!sessionLoaded) return;
+    if (user) { setSaved(bookmarkedIds.has(opportunity.id)); return; }
+    try {
+      const ids: unknown = JSON.parse(localStorage.getItem("nimblux_guest_bookmarks") || "[]");
+      setSaved(Array.isArray(ids) && ids.includes(opportunity.id));
+    } catch { setSaved(false); }
+  }, [user, sessionLoaded, bookmarkedIds, opportunity.id]);
 
   const oppType = (opportunity.opportunityType || opportunity.category || "OTHER").toUpperCase();
   const timeline = deriveTimelineDisplay(opportunity);
@@ -114,53 +117,28 @@ export default function OpportunityCard({
   const handleBookmark = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!sessionLoaded || saving) return;
     setSaving(true);
     const nextSaved = !saved;
-    setSaved(nextSaved);
-    setLocalBookmark(opportunity.id, nextSaved);
-
-    trackEvent("bookmark", {
-      opportunity_id: opportunity.id,
-      title: opportunity.title,
-      category: opportunity.category,
-      saved: nextSaved,
-    });
-
     try {
-      const res = await fetch("/api/bookmarks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ opportunityId: opportunity.id }),
-      });
-
-      if (!res.ok) {
-        try {
-          const raw = localStorage.getItem("nimblux_guest_bookmarks");
-          let ids: string[] = raw ? JSON.parse(raw) : [];
-          if (nextSaved) {
-            if (!ids.includes(opportunity.id)) ids.push(opportunity.id);
-          } else {
-            ids = ids.filter((id) => id !== opportunity.id);
-          }
-          localStorage.setItem("nimblux_guest_bookmarks", JSON.stringify(ids));
-        } catch {}
-      } else if (onBookmarkToggle) {
-        onBookmarkToggle(opportunity.id, nextSaved);
-      }
-    } catch {
-      try {
-        const raw = localStorage.getItem("nimblux_guest_bookmarks");
-        let ids: string[] = raw ? JSON.parse(raw) : [];
-        if (nextSaved) {
-          if (!ids.includes(opportunity.id)) ids.push(opportunity.id);
-        } else {
-          ids = ids.filter((id) => id !== opportunity.id);
-        }
+      if (!user) {
+        const raw = JSON.parse(localStorage.getItem("nimblux_guest_bookmarks") || "[]");
+        let ids: string[] = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+        ids = nextSaved ? Array.from(new Set([...ids, opportunity.id])).slice(-500) : ids.filter(id => id !== opportunity.id);
         localStorage.setItem("nimblux_guest_bookmarks", JSON.stringify(ids));
-      } catch {}
-    } finally {
-      setSaving(false);
-    }
+        setSaved(nextSaved);
+        onBookmarkToggle?.(opportunity.id, nextSaved);
+      } else {
+        const res=await fetch("/api/bookmarks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({opportunityId:opportunity.id})});
+        if (!res.ok) throw new Error("Could not save bookmark");
+        const data=await res.json();
+        if (typeof data.saved !== "boolean") throw new Error("Invalid bookmark result");
+        setSaved(data.saved);setLocalBookmark(opportunity.id,data.saved);
+        onBookmarkToggle?.(opportunity.id,data.saved);
+      }
+      trackEvent("bookmark",{opportunity_id:opportunity.id,title:opportunity.title,category:opportunity.category,saved:nextSaved});
+    } catch { /* Preserve previous state on failure; no guest fallback for signed-in users. */ }
+    finally { setSaving(false); }
   };
 
   const handleShare = async (e: React.MouseEvent) => {
@@ -256,7 +234,8 @@ export default function OpportunityCard({
 
   return (
     <article
-      className={`group relative rounded-[15px] bg-[#111615] border transition-all duration-200 flex flex-col justify-between overflow-hidden ${
+      data-category={opportunity.category}
+      className={`nmx-directory-card group relative rounded-[18px] bg-[#111615] border transition-all duration-200 flex flex-col justify-between overflow-hidden ${
         opportunity.featured
           ? "border-white/[0.12] hover:border-[#D8B77A]/40 shadow-card hover:shadow-card-hover"
           : "border-white/[0.08] hover:border-white/[0.15] hover:bg-[#151A18] shadow-soft"
@@ -337,7 +316,7 @@ export default function OpportunityCard({
             <button
               type="button"
               onClick={handleBookmark}
-              disabled={saving}
+              disabled={saving || !sessionLoaded}
               className={`p-1.5 rounded-[8px] border transition-colors ${
                 saved
                   ? "bg-[#D8B77A]/15 text-[#D8B77A] border-[#D8B77A]/30"
@@ -353,7 +332,7 @@ export default function OpportunityCard({
 
         {/* Opportunity Title */}
         <Link
-          href={`/opportunity/${opportunity.slug}`}
+          href={`/opportunity/${opportunity.slug}`} prefetch={false}
           className="block group/title focus:outline-none"
         >
           <h3 className="font-semibold text-base text-[#F5F1E8] group-hover/title:text-[#D8B77A] transition-colors line-clamp-2 leading-snug">

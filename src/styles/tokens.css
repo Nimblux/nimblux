@@ -18,18 +18,18 @@ html.dark {
 }
 
 html.light {
-  --nmx-bg: #f8f7f4;
+  --nmx-bg: #f8f9fd;
   --nmx-surface: #ffffff;
   --nmx-card: #ffffff;
-  --nmx-card-elevated: #f1efe9;
+  --nmx-card-elevated: #eef0fa;
   --nmx-border: rgba(15, 23, 22, 0.1);
   --nmx-border-strong: rgba(15, 23, 22, 0.18);
-  --nmx-text-primary: #141716;
-  --nmx-text-secondary: #4a4e4c;
-  --nmx-text-muted: #6c706d;
-  --nmx-accent: #9a6f28;
-  --nmx-accent-hover: #7c581c;
+  --nmx-text-primary: #14162d;
+  --nmx-text-secondary: #555c71;
+  --nmx-text-muted: #626981;
+  --nmx-accent: #5046e5;
+  --nmx-accent-hover: #3c33c5;
   --nmx-success: #2f6b47;
-  --nmx-nav-bg: rgba(248, 247, 244, 0.92);
+  --nmx-nav-bg: rgba(255, 255, 255, 0.96);
   color-scheme: light;
 }

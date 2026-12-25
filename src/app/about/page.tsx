@@ -1,3 +1,4 @@
+import { serializeJsonLd } from "@/lib/json-ld";
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -59,7 +60,7 @@ export default function AboutPage() {
         <script
           key={idx}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(s) }}
         />
       ))}
 

@@ -1,26 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
+import "../styles/discover.css";
 import PublicShell from "@/components/layout/PublicShell";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { SessionAndBookmarkProvider } from "@/components/common/SessionAndBookmarkProvider";
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "../../public/discover/dm-sans.woff2",
   variable: "--font-inter",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  display: "swap",
-});
-
 export const viewport: Viewport = {
-  themeColor: "#090B0B",
-  colorScheme: "dark",
+  themeColor: "#ffffff",
+  colorScheme: "light",
   width: "device-width",
   initialScale: 1,
 };
@@ -94,7 +89,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en-IN" suppressHydrationWarning className={`dark scroll-smooth ${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en-IN" suppressHydrationWarning className={`light scroll-smooth ${inter.variable}`}>
       <body className="bg-[var(--nmx-bg)] text-[var(--nmx-text-primary)] min-h-screen flex flex-col antialiased selection:bg-[#D8B77A]/20">
         <ThemeProvider>
           <SessionAndBookmarkProvider>

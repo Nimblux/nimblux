@@ -206,18 +206,18 @@ html.light body {
 
 html.light [class*="bg-[#090B0B]"],
 html.light [class*="bg-charcoal-950"] {
-  background-color: #f8f7f4 !important;
+  background-color: #f8f9fd !important;
 }
 
 html.light header[class*="bg-[#090B0B]"],
 html.light nav[class*="bg-[#090B0B]"] {
-  background-color: rgba(248, 247, 244, 0.94) !important;
+  background-color: rgba(255, 255, 255, 0.98) !important;
 }
 
 html.light [class*="bg-[#0E1110]"],
 html.light [class*="bg-[#0B0E0D]"],
 html.light [class*="bg-charcoal-900"] {
-  background-color: #efede6 !important;
+  background-color: #edf0fa !important;
 }
 
 html.light [class*="bg-[#111615]"],
@@ -231,11 +231,11 @@ html.light [class*="bg-[#111615]/95"] {
 
 html.light [class*="bg-[#151A18]"],
 html.light [class*="bg-charcoal-800"] {
-  background-color: #ece9e0 !important;
+  background-color: #edf0fa !important;
 }
 
 html.light [class*="from-[#151A18]"] {
-  --tw-gradient-from: #f5f3ec var(--tw-gradient-from-position) !important;
+  --tw-gradient-from: #f8f9fd var(--tw-gradient-from-position) !important;
 }
 
 html.light [class*="to-[#111615]"] {
@@ -243,7 +243,7 @@ html.light [class*="to-[#111615]"] {
 }
 
 html.light [class*="from-[#090B0B]"] {
-  --tw-gradient-from: rgba(248, 247, 244, 0.85) var(--tw-gradient-from-position) !important;
+  --tw-gradient-from: rgba(248,249,253,0.85) var(--tw-gradient-from-position) !important;
 }
 
 html.light [class*="bg-white/["] {
@@ -255,23 +255,23 @@ html.light [class*="text-[#FAFAF7]"],
 html.light [class*="text-ivory-100"],
 html.light [class*="text-ivory-200"],
 html.light [class*="text-ivory-300"] {
-  color: #141716 !important;
+  color: #14162d !important;
 }
 
 html.light [class*="text-[#A9AAA5]"],
 html.light [class*="text-ivory-400"] {
-  color: #464b49 !important;
+  color: #555c71 !important;
 }
 
 html.light [class*="text-[#7E807B]"],
 html.light [class*="text-ivory-500"] {
-  color: #5e6360 !important;
+  color: #626981 !important;
 }
 
 html.light [class*="text-[#D8B77A]"],
 html.light [class*="text-bronze-300"],
 html.light [class*="text-bronze-400"] {
-  color: #8a5e16 !important;
+  color: #5046e5 !important;
 }
 
 html.light [class*="text-[#8FA58E]"],
@@ -285,8 +285,8 @@ html.light [class*="bg-[#D8B77A]"] {
 }
 
 html.light [class*="bg-[#D8B77A]/1"] {
-  background-color: rgba(154, 111, 40, 0.12) !important;
-  color: #7c5412 !important;
+  background-color: rgba(80,70,229,0.12) !important;
+  color: #3c33c5 !important;
 }
 
 html.light [class*="border-white/["],
@@ -298,9 +298,65 @@ html.light input,
 html.light textarea,
 html.light select,
 html.light option {
-  color: #141716;
+  color: #14162d;
 }
 
 html.light option {
   background-color: #ffffff;
+}
+
+/* Cohesive, high-contrast discovery palette on all existing authenticated/public views. */
+html.light body{font-family:DM,var(--font-inter),Arial,sans-serif;background:#f8f9fd;color:#14162d}
+html.light h1,html.light h2,html.light h3{font-family:Jakarta,DM,var(--font-inter),Arial,sans-serif;letter-spacing:-.025em}
+html.light [class*="bg-[#D8B77A]"]:not([class*="bg-[#D8B77A]/"]){background-color:#5046e5!important;color:#fff!important}
+html.light [class*="hover:bg-[#E7D5B2]"]:hover{background-color:#3c33c5!important;color:#fff!important}
+html.light [class*="border-[#D8B77A]"]{border-color:#c1bcff!important}
+html.light [class*="fill-[#D8B77A]"]{fill:#5046e5!important}
+html.light [class*="text-amber-300"],html.light [class*="text-amber-200"],html.light [class*="text-amber-100"]{color:#854b13!important}
+html.light [class*="text-rose-300"],html.light [class*="text-rose-400"]{color:#a92346!important}
+html.light [class*="text-emerald-300"],html.light [class*="text-emerald-400"]{color:#146b53!important}
+html.light :focus-visible{outline-color:#5046e5}
+html.light ::selection{background:#dcd9ff;color:#14162d}
+html.light ::-webkit-scrollbar-track{background:#f8f9fd}
+html.light ::-webkit-scrollbar-thumb{background:#d2d5e8}
+html.light .nmx-directory-card[data-category="hackathons"]{background:#eeebff!important;border-color:#ddd9fa!important}
+html.light .nmx-directory-card[data-category="internships"]{background:#ffefd9!important;border-color:#f6e0bf!important}
+html.light .nmx-directory-card[data-category="scholarships"]{background:#dcf6ed!important;border-color:#c8ecdf!important}
+html.light .nmx-directory-card[data-category="competitions"]{background:#ffebf3!important;border-color:#f0d7e3!important}
+html.light .nmx-directory-card[data-category="jobs"],html.light .nmx-directory-card[data-category="campus-opportunities"]{background:#e5efff!important;border-color:#d0e2ff!important}
+html.light .editorial-panel{background:rgba(255,255,255,.94)}
+html.light .editorial-btn-primary{background:#5046e5;color:#fff}
+
+/* Match the approved indigo discovery design across workspace controls and gallery. */
+html.light { --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace; }
+html.light [class~="bg-bronze-500"], html.light [class~="bg-bronze-400"] { background-color:#5046e5!important; color:#fff!important; }
+html.light [class~="hover:bg-bronze-400"]:hover,html.light [class~="hover:bg-bronze-500"]:hover {background-color:#3c33c5!important;color:#fff!important}
+html.light [class~="bg-bronze-500/10"],html.light [class~="bg-bronze-400/10"],html.light [class~="bg-bronze-500/15"],html.light [class~="bg-bronze-500/20"] {background-color:#eeebff!important}
+html.light [class~="text-bronze-200"],html.light [class~="text-bronze-500"],html.light [class~="text-bronze-600"] {color:#5046e5!important}
+html.light [class*="border-bronze-"] {border-color:#cbc6f9!important}
+html.light [class~="bg-charcoal-850"],html.light [class~="bg-charcoal-hover"],html.light [class~="hover:bg-charcoal-850"]:hover {background-color:#eff0fb!important}
+html.light [class~="text-ivory-50"],html.light [class~="text-white"][class~="bg-white"] {color:#14162d!important}
+html.light .nmx-workspace-tabs {border:1px solid #e0e2f0;background:#fff;border-radius:16px;padding:12px;}
+html.light .nmx-workspace-tabs a {padding:10px 13px;}
+html.light .nmx-workspace-tabs a:not([class~="bg-bronze-500"]):hover {background:#eeebff!important;color:#3c33c5!important}
+html.light .nmx-section-intro {padding:30px 26px;background:linear-gradient(115deg,#eeebff,#f7f8ff 70%,#e9f4ff);border:1px solid #e1ddfc;border-radius:22px}
+html.light .nmx-gallery-card {box-shadow:0 5px 18px rgba(36,34,84,.045);border-color:#e0e2f0!important}
+html.light .nmx-gallery-card:hover {border-color:#bcb5ff!important}
+html.light .nmx-gallery-card .nmx-photo-overlay {color:white!important}
+html.light .nmx-auth-story{background:linear-gradient(135deg,#eeebff,#f0f4ff)!important;border-color:#e0ddfc!important}
+html.light .nmx-auth-art{border-radius:16px;mix-blend-mode:multiply}
+html.light .nmx-auth-card{box-shadow:0 16px 48px rgba(36,34,84,.085)!important;border-color:#e0e2f0!important}
+html.light [class~="shadow-card"],html.light [class~="shadow-soft"]{box-shadow:0 4px 16px rgba(36,34,84,.06)!important}
+html.light [class~="hover:shadow-card-hover"]:hover{box-shadow:0 9px 22px rgba(36,34,84,.09)!important}
+html.light .nmx-directory-card{box-shadow:none!important;border-color:#daddec!important}
+html.light .nmx-directory-card:hover{box-shadow:0 5px 16px rgba(36,34,84,.065)!important;border-color:#c6bfff!important}
+html.light .nmx-directory-card h3{font-size:1.04rem;font-weight:700;line-height:1.35}
+html.light .nmx-directory-card [class~="font-mono"]{font-family:DM,Arial,sans-serif}
+@media(max-width:767px){
+  html.light .nmx-auth-story{padding:20px 22px}
+  html.light .nmx-auth-story .nmx-auth-trust{display:none}
+  html.light .nmx-auth-story .mt-8{margin-top:12px}
+  html.light .nmx-auth-story .space-y-4 > :not([hidden]) ~ :not([hidden]){margin-top:8px}
+  html.light .nmx-auth-story h1{font-size:1.25rem}
+  html.light .nmx-auth-card{margin-top:0}
 }

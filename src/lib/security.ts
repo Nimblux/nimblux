@@ -72,6 +72,7 @@ export function escapeHtml(str: string): string {
 export function isSafeUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   const trimmed = url.trim();
+  if (/[\x00-\x1f\x7f\\]/.test(trimmed)) return false;
   if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
   try {
     const parsed = new URL(trimmed);

@@ -12,16 +12,16 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  preference: "dark",
-  resolvedTheme: "dark",
+  preference: "light",
+  resolvedTheme: "light",
   setPreference: () => {},
 });
 
-const STORAGE_KEY = "nimblux_theme_preference";
+const STORAGE_KEY = "nimblux_theme_preference_v2";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [preference, setPreferenceState] = useState<ThemePreference>("dark");
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
+  const [preference, setPreferenceState] = useState<ThemePreference>("light");
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
 
   useEffect(() => {
     try {

@@ -89,7 +89,7 @@ export default function GalleryClient({
   return (
     <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-12">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-white/[0.08]">
+      <div className="nmx-section-intro flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-white/[0.08]">
         <div className="space-y-3 max-w-2xl">
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-[6px] bg-[#D8B77A]/10 border border-[#D8B77A]/25 text-[#D8B77A] text-[11px] font-mono uppercase tracking-wider font-semibold">
             <Camera className="w-3.5 h-3.5" />
@@ -220,7 +220,7 @@ export default function GalleryClient({
               <Link
                 key={album.id}
                 href={`/gallery/${album.slug}`}
-                className="group rounded-[16px] overflow-hidden bg-[#111615] border border-white/[0.08] hover:border-[#D8B77A]/40 transition-all flex flex-col"
+                className="nmx-gallery-card group rounded-[16px] overflow-hidden bg-[#111615] border border-white/[0.08] hover:border-[#D8B77A]/40 transition-all flex flex-col"
               >
                 <div className="aspect-[16/10] bg-[#0E1110] relative overflow-hidden">
                   {album.coverImage ? (
@@ -303,7 +303,7 @@ export default function GalleryClient({
               <Link
                 key={photo.id}
                 href={`/gallery/${photo.album.slug}`}
-                className="group relative aspect-square rounded-xl overflow-hidden bg-[#111615] border border-white/[0.08]"
+                className="nmx-gallery-card group relative aspect-square rounded-xl overflow-hidden bg-[#111615] border border-white/[0.08]"
               >
                 <img
                   src={photo.thumbnailUrl}
@@ -312,7 +312,7 @@ export default function GalleryClient({
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
                 <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                  <div className="text-[10px] text-[#F5F1E8] truncate">{photo.album.title}</div>
+                  <div className="nmx-photo-overlay text-[10px] text-[#F5F1E8] truncate">{photo.album.title}</div>
                 </div>
               </Link>
             ))}
