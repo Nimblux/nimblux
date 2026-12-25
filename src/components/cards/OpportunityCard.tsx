@@ -234,8 +234,8 @@ export default function OpportunityCard({
 
   return (
     <article
-      data-category={opportunity.category.replace(/-/g, " ")}
-      className={`nmx-directory-card group relative rounded-[18px] bg-[#111615] border transition-all duration-200 flex flex-col justify-between overflow-hidden ${
+      data-category={opportunity.category}
+      className={`nmx-directory-card group relative rounded-xl bg-[#111615] border transition-all duration-200 flex flex-col justify-between overflow-hidden ${
         opportunity.featured
           ? "border-white/[0.12] hover:border-[#D8B77A]/40 shadow-card hover:shadow-card-hover"
           : "border-white/[0.08] hover:border-white/[0.15] shadow-soft"
@@ -252,18 +252,19 @@ export default function OpportunityCard({
       )}
 
       {/* Main Card Body */}
-      <div className="p-5 space-y-3">
+      <div className="nmx-card-body p-5 space-y-3">
+        <div className="nmx-card-identity space-y-3">
         {/* Organization Header */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-10 h-10 rounded-[10px] bg-[#0E1110] border border-white/[0.08] flex items-center justify-center p-1.5 shadow-sm overflow-hidden flex-shrink-0">
+            <div className="w-11 h-11 rounded-lg bg-[#0E1110] border border-white/[0.08] flex items-center justify-center p-1.5 shadow-sm overflow-hidden flex-shrink-0">
               {opportunity.logo && !logoError ? (
                 <img
                   src={opportunity.logo}
                   alt=""
                   aria-hidden="true"
                   loading="lazy"
-                  className="w-full h-full object-cover rounded-[7px]"
+                  className="w-full h-full object-contain rounded-[7px]"
                   onError={() => setLogoError(true)}
                 />
               ) : (
@@ -288,17 +289,19 @@ export default function OpportunityCard({
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] text-xs font-sans font-medium bg-white/[0.05] text-[#A9AAA5] border border-white/[0.06] capitalize">
+              <div className="nmx-card-meta flex flex-wrap items-center gap-1.5 mt-1">
+                <span className="text-xs font-medium text-[#A9AAA5] capitalize">
                   {opportunity.category.replace(/-/g, " ")}
                 </span>
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-xs font-sans bg-[#0E1110] text-[#D8B77A] border border-white/[0.06]">
+                <span className="text-xs text-[#A9AAA5]">
                   {modeBadge.label}
                 </span>
-                <span className="inline-flex items-center space-x-0.5 text-[11px] text-[#7E807B] truncate max-w-[140px]">
-                  <MapPin className="w-2.5 h-2.5 flex-shrink-0" />
-                  <span className="truncate">{opportunity.location}</span>
-                </span>
+                {opportunity.location && opportunity.location.trim().toLowerCase() !== modeBadge.label.trim().toLowerCase() && (
+                  <span className="nmx-card-location inline-flex items-center space-x-0.5 text-[11px] text-[#7E807B] truncate max-w-[140px]">
+                    <MapPin className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{opportunity.location}</span>
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -323,7 +326,8 @@ export default function OpportunityCard({
                   : "bg-[#0E1110] text-[#7E807B] border-white/[0.06] hover:text-[#F5F1E8] hover:border-white/[0.14]"
               }`}
               title={saved ? "Remove from saved" : "Save opportunity"}
-              aria-label="Save opportunity"
+              aria-label={saved ? "Remove from saved" : "Save opportunity"}
+              aria-pressed={saved}
             >
               <Bookmark className={`w-3.5 h-3.5 ${saved ? "fill-[#D8B77A]" : ""}`} />
             </button>
@@ -339,6 +343,7 @@ export default function OpportunityCard({
             {opportunity.title}
           </h3>
         </Link>
+        </div>
 
         {/* Fee + deadline urgency badges (decision info first) */}
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Fee and deadline">
@@ -367,7 +372,7 @@ export default function OpportunityCard({
 
         {/* Eligibility Summary */}
         {!compact && (
-          <div className="text-xs text-[#A9AAA5] line-clamp-2 font-sans bg-[#0E1110]/70 px-2.5 py-1 rounded-[6px] border border-white/[0.05]">
+          <div className="nmx-card-eligibility text-xs text-[#A9AAA5] line-clamp-2">
             <span className="text-[#7E807B]">Eligibility: </span>
             <span>
               {opportunity.eligibility?.trim() || "Check official notice for eligibility"}
@@ -402,7 +407,7 @@ export default function OpportunityCard({
       </div>
 
       {/* Footer Info & Action Button */}
-      <div className="px-5 py-3 bg-[#0E1110]/80 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
+      <div className="nmx-card-footer px-5 py-3.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-col min-w-0">
           {renderCompensation()}
           <div className="flex items-center space-x-1 font-sans text-xs text-[#7E807B] mt-0.5">
@@ -432,7 +437,7 @@ export default function OpportunityCard({
             <Link
               href={`/opportunity/${opportunity.slug}${actionQuery}`}
               onClick={handleApplyClick}
-              className={`inline-flex items-center space-x-1 px-3.5 py-1.5 rounded-[8px] text-[12px] font-semibold transition-all flex-shrink-0 ${
+              className={`inline-flex items-center space-x-1 px-3.5 py-1.5 rounded-[8px] text-sm font-semibold transition-colors flex-shrink-0 ${
                 isExpired
                   ? "bg-[#151A18] text-[#A9AAA5] border border-white/[0.08] hover:text-[#F5F1E8]"
                   : "text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] shadow-sm"
