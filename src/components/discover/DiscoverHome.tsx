@@ -81,7 +81,7 @@ export default function DiscoverHome({items,dataStatus,fetchedAt}:{items:Discove
   <section className="hero wrap" aria-labelledby="headline">
    <div className="intro">
     <h1 id="headline">Find your next<br/><span>opportunity.<svg viewBox="0 0 400 28" aria-hidden="true" preserveAspectRatio="none"><path d="M4 22C80 7 238 -4 392 13C399 14 398 18 390 18C251 9 108 17 9 27C3 28 -2 25 4 22Z" fill="#ffc428"/></svg></span></h1>
-    <p>Explore internships, hackathons and scholarships.<span className="comparison"><br className="long"/> Compare deadlines, fees and stipends before you apply.</span></p>
+    <p>NIMBLUX helps students in India find internships, hackathons, jobs and scholarships.<span className="comparison"><br className="long"/> Compare deadlines, fees and stipends before you apply.</span></p>
     <form id="search" role="search" action="/opportunities" onSubmit={e=>{e.preventDefault();setQuery(search.current?.value.trim().slice(0,120)||"");setLimit(6);heading.current?.scrollIntoView({block:"start"});heading.current?.focus({preventScroll:true});}}>
      <Search className="ic" aria-hidden="true"/><input ref={search} type="search" name="q" aria-label="Search by skill, role or company" placeholder="Search by skill, role or company" autoComplete="off" maxLength={120}/>
      <button className="primary" type="submit">Search</button>

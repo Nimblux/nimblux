@@ -5,6 +5,12 @@
 
 import { deriveFinancialDisplay } from "@/lib/compensation";
 
+function asIsoDate(value: unknown): string | undefined {
+  if (typeof value !== "string" && !(value instanceof Date)) return undefined;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
+}
+
 export interface BreadcrumbItem {
   name: string;
   url: string;
@@ -59,7 +65,8 @@ export function generateOrganizationSchema() {
 }
 
 export function generateOpportunitySchema(opp: any) {
-  const isExpired = new Date(opp.deadline).getTime() < Date.now();
+  const deadline = asIsoDate(opp.deadline);
+  const isExpired = !deadline || Date.parse(deadline) < Date.now();
   const canonicalUrl = `https://www.nimblux.in/opportunity/${opp.slug}`;
   const categoryLower = opp.category.toLowerCase();
 
@@ -69,26 +76,32 @@ export function generateOpportunitySchema(opp: any) {
     { name: opp.title, url: canonicalUrl },
   ]);
 
-  // Genuine job or internship listing
+  // Only in-platform listings have an attributable original posting date.
+  // Curated listings may have an editorial cutoff and imported creation date;
+  // neither proves an employer's posting date or continued availability.
   if (categoryLower === "internships" || categoryLower === "jobs") {
-    const isRemote = (opp.mode || "").toUpperCase() === "REMOTE";
+    const datePosted = asIsoDate(opp.createdAt);
+    const location = typeof opp.location === "string" ? opp.location.trim() : "";
+    const isRemote = String(opp.mode || "").toUpperCase() === "REMOTE";
+    const explicitIndia = /\bIndia\b/i.test(location);
+    if (isExpired || opp.status !== "APPROVED" || opp.isExternal ||
+        opp.isNimbluxHosted !== true || !datePosted || !opp.applicationUrl ||
+        !opp.organization || !explicitIndia || (!isRemote && !/[^,]+,\s*India$/i.test(location))) {
+      return [breadcrumbs];
+    }
 
     const jobPosting: Record<string, any> = {
       "@context": "https://schema.org",
       "@type": "JobPosting",
       title: opp.title,
       description: opp.description,
-      datePosted: opp.createdAt ? new Date(opp.createdAt).toISOString() : new Date().toISOString(),
-      // No validThrough: opp.deadline is NIMBLUX's listing cutoff, not a verified employer deadline.
-      employmentType: categoryLower === "internships" ? "INTERN" : "FULL_TIME",
+      datePosted,
+      ...(categoryLower === "internships" ? { employmentType: "INTERN" } : {}),
       hiringOrganization: {
         "@type": "Organization",
         name: opp.organization,
         logo: opp.logo || undefined,
-        sameAs: opp.applicationUrl || undefined,
       },
-      // Apply happens on the official site, not on NIMBLUX.
-      directApply: false,
       url: canonicalUrl,
     };
 
@@ -98,75 +111,54 @@ export function generateOpportunitySchema(opp: any) {
         "@type": "Country",
         name: "India",
       };
-      jobPosting.jobLocation = {
-        "@type": "Place",
-        address: {
-          "@type": "PostalAddress",
-          addressCountry: "IN",
-        },
-      };
     } else {
       jobPosting.jobLocation = {
         "@type": "Place",
         address: {
           "@type": "PostalAddress",
-          addressLocality: opp.location || "India",
+          addressLocality: location.replace(/,\s*India$/i, "").trim(),
           addressCountry: "IN",
         },
       };
     }
 
-    const financial = deriveFinancialDisplay(opp);
-    if (financial.compensationType === "PAID") {
-      const rawPay = opp.stipend || opp.salary || "";
-      const nums = rawPay.replace(/,/g, "").match(/\d+(?:\.\d+)?/g);
-      const minVal = typeof opp.minCompensation === "number" && opp.minCompensation > 0 ? opp.minCompensation : nums ? Number(nums[0]) : null;
-      if (minVal && Number.isFinite(minVal) && minVal > 0 && !/lpa/i.test(rawPay)) {
-        jobPosting.baseSalary = {
-          "@type": "MonetaryAmount",
-          currency: financial.compensationCurrency || "INR",
-          value: {
-            "@type": "QuantitativeValue",
-            value: minVal,
-            unitText: (financial.compensationCadence || "MONTH").toUpperCase(),
-          },
-        };
-      }
-    }
-
+    // No employer-specific expiry, directApply, employment type or guaranteed
+    // compensation amount is inferred from editorial/general listing fields.
     return [breadcrumbs, jobPosting];
   }
 
-  // Genuine Event / Workshop / Conference / Webinar
+  // An editorial creation date or application deadline is not an event date.
+  // Limit Google Event markup to upcoming physical events with a stated venue.
+  // Keep purely online listings discoverable normally without leaking private
+  // joining URLs or misrepresenting an application link as the event location.
   if (["events", "workshops", "conferences", "webinars"].includes(categoryLower)) {
-    const isOnline = (opp.mode || "").toUpperCase() === "REMOTE";
+    const startDate = asIsoDate(opp.startDate);
+    const endDate = asIsoDate(opp.endDate);
+    const venue = typeof opp.venue === "string" ? opp.venue.trim() : "";
+    const locality = typeof opp.location === "string" ? opp.location.trim() : "";
+    if (!startDate || (endDate && Date.parse(endDate) < Date.parse(startDate)) ||
+        Date.parse(endDate || startDate) < Date.now() ||
+        opp.status !== "APPROVED" || String(opp.mode || "").toUpperCase() !== "ONSITE" ||
+        !venue || !locality || !/[^,]+,\s*India$/i.test(locality)) {
+      return [breadcrumbs];
+    }
     const eventSchema: Record<string, any> = {
       "@context": "https://schema.org",
       "@type": "Event",
       name: opp.title,
       description: opp.description,
-      startDate: opp.startDate ? new Date(opp.startDate).toISOString() : new Date(opp.createdAt).toISOString(),
-      endDate: opp.endDate ? new Date(opp.endDate).toISOString() : new Date(opp.deadline).toISOString(),
-      eventStatus: isExpired
-        ? "https://schema.org/EventCompleted"
-        : "https://schema.org/EventScheduled",
-      eventAttendanceMode: isOnline
-        ? "https://schema.org/OnlineEventAttendanceMode"
-        : "https://schema.org/OfflineEventAttendanceMode",
-      location: isOnline
-        ? {
-            "@type": "VirtualLocation",
-            url: opp.applicationUrl || canonicalUrl,
-          }
-        : {
-            "@type": "Place",
-            name: opp.location || "Onsite",
-            address: {
-              "@type": "PostalAddress",
-              addressLocality: opp.location || "India",
-              addressCountry: "IN",
-            },
-          },
+      startDate,
+      ...(endDate ? { endDate } : {}),
+      eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+      location: {
+        "@type": "Place",
+        name: venue,
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: locality.replace(/,\s*India$/i, "").trim(),
+          addressCountry: "IN",
+        },
+      },
       organizer: {
         "@type": "Organization",
         name: opp.organization,
@@ -174,20 +166,7 @@ export function generateOpportunitySchema(opp: any) {
       },
       url: canonicalUrl,
     };
-
-    const eventFinancial = deriveFinancialDisplay(opp);
-    if (eventFinancial.feeType !== "NOT_DISCLOSED") {
-      const feeNum = eventFinancial.feeAmount?.replace(/,/g, "").match(/\d+(?:\.\d+)?/);
-      eventSchema.offers = {
-        "@type": "Offer",
-        price: eventFinancial.feeType === "FREE" ? "0" : feeNum ? feeNum[0] : undefined,
-        priceCurrency: opp.currency || "INR",
-        availability: isExpired ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
-        url: opp.applicationUrl || canonicalUrl,
-        // No validThrough: opp.deadline is NIMBLUX's listing cutoff, not a verified employer deadline.
-      };
-    }
-
+    // Registration cutoff does not establish ticket inventory or event status.
     return [breadcrumbs, eventSchema];
   }
 
@@ -233,65 +212,46 @@ export function generateOpportunitySchema(opp: any) {
 }
 
 export function generateHackathonSchema(hack: any) {
-  const isExpired = new Date(hack.endDate).getTime() < Date.now();
   const canonicalUrl = `https://www.nimblux.in/hackathon/${hack.slug}`;
-  const isOnline = (hack.mode || "").toUpperCase() === "ONLINE";
-
   const breadcrumbs = generateBreadcrumbSchema([
     { name: "Home", url: "https://www.nimblux.in" },
     { name: "Hackathons", url: "https://www.nimblux.in/hackathons" },
     { name: hack.title, url: canonicalUrl },
   ]);
+  const startDate = asIsoDate(hack.startDate);
+  const endDate = asIsoDate(hack.endDate);
+  const locality = typeof hack.location === "string" ? hack.location.trim() : "";
+  const venueParts = locality.split(",").map((part: string) => part.trim()).filter(Boolean);
+  const hasSpecificVenue = venueParts.length >= 3 && /\bIndia$/i.test(locality);
+  if (!startDate || !endDate || Date.parse(endDate) < Date.parse(startDate) ||
+      Date.parse(endDate) < Date.now() ||
+      String(hack.mode || "").toUpperCase() !== "OFFLINE" ||
+      !hasSpecificVenue) {
+    return [breadcrumbs];
+  }
 
-  const eventSchema: Record<string, any> = {
+  // Prize currency and registration pricing are distinct facts. Do not
+  // manufacture offers, inventory, event status or venue information.
+  return [breadcrumbs, {
     "@context": "https://schema.org",
     "@type": "Event",
     name: hack.title,
     description: hack.shortDescription,
-    startDate: new Date(hack.startDate).toISOString(),
-    endDate: new Date(hack.endDate).toISOString(),
-    eventStatus: isExpired
-      ? "https://schema.org/EventCompleted"
-      : "https://schema.org/EventScheduled",
-    eventAttendanceMode: isOnline
-      ? "https://schema.org/OnlineEventAttendanceMode"
-      : hack.mode === "OFFLINE"
-      ? "https://schema.org/OfflineEventAttendanceMode"
-      : "https://schema.org/MixedEventAttendanceMode",
-    location: isOnline
-      ? {
-          "@type": "VirtualLocation",
-          url: canonicalUrl,
-        }
-      : {
-          "@type": "Place",
-          name: hack.location || "India",
-          address: {
-            "@type": "PostalAddress",
-            addressLocality: hack.location || "India",
-            addressCountry: "IN",
-          },
-        },
+    startDate,
+    endDate,
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: {
+      "@type": "Place",
+      name: venueParts[0],
+      address: locality,
+    },
     organizer: {
       "@type": "Organization",
       name: hack.organizerName,
       logo: hack.organizerLogo || undefined,
-      url: hack.websiteUrl || undefined,
-    },
-    offers: {
-      "@type": "Offer",
-      price: hack.isPaid ? hack.registrationFee || "0" : "0",
-      priceCurrency: hack.prizeCurrency || "INR",
-      availability: hack.isRegistrationOpen && !isExpired
-        ? "https://schema.org/InStock"
-        : "https://schema.org/SoldOut",
-      validThrough: new Date(hack.regEndDate).toISOString(),
-      url: canonicalUrl,
     },
     url: canonicalUrl,
-  };
-
-  return [breadcrumbs, eventSchema];
+  }];
 }
 
 export function generateArticleSchema(article: {

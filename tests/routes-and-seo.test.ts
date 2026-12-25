@@ -26,6 +26,7 @@ import {
   generateOrganizationSchema,
   generateGalleryAlbumSchema,
   generateOpportunitySchema,
+  generateHackathonSchema,
 } from "@/lib/structured-data";
 import { buildPlaceholderValues } from "@/lib/certificates/service";
 import { BUILT_IN_TEMPLATES, CERTIFICATE_CATEGORIES, CERTIFICATE_PLACEHOLDERS } from "@/lib/certificates/constants";
@@ -85,13 +86,18 @@ describe("SEO & Structured Data", () => {
       description: "Build scalable systems.",
       organization: "NIMBLUX",
       mode: "REMOTE",
-      location: "Remote",
-      deadline: "2027-01-15T00:00:00.000Z",
-      createdAt: "2026-12-01T00:00:00.000Z",
+      location: "Remote, India",
+      status: "APPROVED",
+      isNimbluxHosted: true,
+      applicationUrl: "https://www.nimblux.in/apply",
+      deadline: new Date(Date.now() + 86400000),
+      createdAt: new Date(Date.now() - 86400000),
     });
     const job = schemas.find((item) => item["@type"] === "JobPosting");
     expect(job).toBeDefined();
     expect((job as { employmentType: string }).employmentType).toBe("INTERN");
+    expect(job).not.toHaveProperty("jobLocation");
+    expect(job).not.toHaveProperty("hiringOrganization.sameAs");
   });
 
   it("matches JSON-LD Course offers and JobPosting baseSalary strictly to visible pay/fee truth", () => {
@@ -127,6 +133,53 @@ describe("SEO & Structured Data", () => {
     const undisclosedJob = undisclosedJobSchemas.find((item) => item["@type"] === "JobPosting") as any;
     expect(undisclosedJob?.baseSalary).toBeUndefined();
   });
+
+  it("does not publish JobPosting for curated, expired, unpublished, or location-ambiguous listings", () => {
+    const job = {
+      title: "Engineer", slug: "engineer", category: "jobs",
+      description: "Build scalable systems.", organization: "Example",
+      mode: "REMOTE", location: "Remote, India", applicationUrl: "https://example.com/apply",
+      isNimbluxHosted: true, status: "APPROVED",
+      deadline: new Date(Date.now() + 86400000), createdAt: new Date(Date.now() - 86400000),
+      salary: "Up to ₹1,000 performance based", minCompensation: 1000,
+    };
+    const types = (value: object) => generateOpportunitySchema(value).map((x) => x["@type"]);
+    expect(types({...job, isNimbluxHosted: false})).not.toContain("JobPosting");
+    expect(types({...job, isExternal: true})).not.toContain("JobPosting");
+    expect(types({...job, status: "PENDING"})).not.toContain("JobPosting");
+    expect(types({...job, deadline: new Date(Date.now() - 86400000)})).not.toContain("JobPosting");
+    expect(types({...job, createdAt: null})).not.toContain("JobPosting");
+    expect(types({...job, location: "Remote"})).not.toContain("JobPosting");
+    const schema = generateOpportunitySchema(job).find((x) => x["@type"] === "JobPosting");
+    expect(schema).toBeDefined();
+    expect(schema).not.toHaveProperty("employmentType");
+    expect(schema).not.toHaveProperty("baseSalary");
+  });
+
+  it("does not invent event dates, attendance details, ticket stock or completion from application cutoff", () => {
+    const event = {
+      title: "Engineering workshop", slug: "workshop", category: "workshops",
+      description: "Practical workshop.", organization: "Example", status: "APPROVED",
+      mode: "ONSITE", venue: "Engineering Hall", location: "Agra, India",
+      createdAt: new Date(Date.now() - 86400000),
+      deadline: new Date(Date.now() - 3600000),
+      startDate: new Date(Date.now() + 3600000), endDate: new Date(Date.now() + 86400000),
+      applicationUrl: "https://example.com/apply", feeType: "PAID", registrationFee: "₹100",
+    };
+    const schema = generateOpportunitySchema(event).find((x) => x["@type"] === "Event");
+    expect(schema).toBeDefined();
+    expect(schema).toHaveProperty("startDate", event.startDate.toISOString());
+    expect(schema).not.toHaveProperty("eventStatus");
+    expect(schema).not.toHaveProperty("offers");
+    expect(generateOpportunitySchema({...event, startDate: null}).map(x=>x["@type"])).not.toContain("Event");
+    expect(generateOpportunitySchema({...event, venue: ""}).map(x=>x["@type"])).not.toContain("Event");
+    expect(generateOpportunitySchema({...event, mode: "REMOTE", meetingUrl: "https://private.example"}).map(x=>x["@type"])).not.toContain("Event");
+    expect(generateHackathonSchema({title:"Hackathon",slug:"hackathon",mode:"ONLINE",startDate:event.startDate,endDate:event.endDate}).map(x=>x["@type"])).not.toContain("Event");
+    const hack = generateHackathonSchema({title:"Hackathon",slug:"hackathon",mode:"OFFLINE",location:"Engineering Hall, Agra, India",startDate:event.startDate,endDate:event.endDate,registrationFee:"Unknown",isPaid:true}).find(x=>x["@type"]==="Event");
+    expect(hack).toBeDefined();
+    expect(hack).not.toHaveProperty("offers");
+  });
+
 });
 
 describe("Certificate Ecosystem Constants & Placeholder Builder", () => {
