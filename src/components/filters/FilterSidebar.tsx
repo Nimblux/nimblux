@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Filter, RotateCcw, Check, BookmarkPlus } from "lucide-react";
+import { ChevronDown, Filter, RotateCcw, Check, BookmarkPlus } from "lucide-react";
 import { CATEGORIES, WORK_MODES } from "@/lib/constants";
 import {
   buildFilterNavigationUrl,
@@ -86,6 +86,9 @@ function FilterSidebarInner({
   const currentLocation = searchParams?.get("location") ?? selectedLocation;
   const currentSort = normalizeSortParam(searchParams?.get("sort") ?? selectedSort);
 
+  const [expanded, setExpanded] = useState(false);
+  const panelId = React.useId();
+  const toggleRef = React.useRef<HTMLButtonElement>(null);
   const [skillInput, setSkillInput] = useState(currentSkill);
   const [locationInput, setLocationInput] = useState(currentLocation);
   const [savingSearch, setSavingSearch] = useState(false);
@@ -153,7 +156,7 @@ function FilterSidebarInner({
   };
 
   const hasActiveFilters =
-    currentCategory !== "all" ||
+    (!isCategoryRoute && currentCategory !== "all") ||
     currentMode !== "all" ||
     currentComp !== "all" ||
     currentFee !== "all" ||
@@ -169,8 +172,16 @@ function FilterSidebarInner({
   return (
     <aside
       aria-label="Opportunity filters"
-      className="w-full bg-[#111615] rounded-2xl p-5 border border-white/[0.08] space-y-5 shadow-card"
+      className="w-full bg-[#111615] rounded-2xl px-4 py-2 lg:p-5 border border-white/[0.08] space-y-5 shadow-card"
     >
+      <button type="button" ref={toggleRef} aria-expanded={expanded} aria-controls={panelId}
+        onClick={() => setExpanded(value => !value)}
+        className="lg:hidden flex w-full items-center gap-2 min-h-11 text-sm font-semibold">
+        <Filter size={17} aria-hidden="true" /> Filters and sorting
+        {hasActiveFilters && <span className="text-indigo-700">Active</span>}
+        <ChevronDown size={18} aria-hidden="true" className={`ml-auto ${expanded ? "rotate-180" : ""}`} />
+      </button>
+      <div id={panelId} className={`space-y-5 ${expanded ? "block" : "hidden lg:block"}`}>
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
         <div className="flex items-center space-x-2 text-[#F5F1E8] font-bold text-xs font-sans">
@@ -482,13 +493,21 @@ function FilterSidebarInner({
           })}
         </div>
       </div>
+      <button type="button" className="lg:hidden block w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold"
+        onClick={() => {
+          setExpanded(false);
+          const toggle = toggleRef.current;
+          toggle?.focus({ preventScroll: true });
+          toggle?.scrollIntoView({ block: "center" });
+        }}>Show results</button>
+      </div>
     </aside>
   );
 }
 
 export default function FilterSidebar(props: FilterSidebarProps) {
   return (
-    <Suspense fallback={<div className="w-full lg:w-72 h-96 rounded-2xl bg-[#111615] animate-pulse" />}>
+    <Suspense fallback={<div className="w-full lg:w-72 h-16 lg:h-96 rounded-2xl bg-[#111615] animate-pulse" />}>
       <FilterSidebarInner {...props} />
     </Suspense>
   );

@@ -34,7 +34,7 @@ export function normalizeDiscoveryParams<T extends object>(params:T):T{
    if(key==="limit"){if(typeof v==="number"&&Number.isFinite(v))result.limit=Math.max(1,Math.min(50,Math.floor(v)));continue;}
    const s=boundedText(v,key==="q"?120:100);
    if(!s)continue;
-   if(ENUMS[key]){
+   if(Object.prototype.hasOwnProperty.call(ENUMS,key)){
      const normalized=s.toLowerCase();
      if(ENUMS[key].has(normalized))result[key]=normalized;
    } else if(["q","skills","location","type"].includes(key)) result[key]=s;

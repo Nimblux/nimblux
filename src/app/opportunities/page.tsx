@@ -29,7 +29,7 @@ export const revalidate = 900;
 const directoryMetadata: Metadata = {
   title: "Student Opportunities — Internships & Hackathons",
   description:
-    "Browse verified student internships, coding competitions, hackathons, scholarships, and technical campus opportunities in India and remote.",
+    "Browse student internships, coding competitions, hackathons, scholarships, and technical campus opportunities in India and remote.",
   alternates: {
     canonical: "https://www.nimblux.in/opportunities",
   },
@@ -40,13 +40,13 @@ const directoryMetadata: Metadata = {
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "NIMBLUX" }],
     title: "Explore Opportunities on NIMBLUX",
     description:
-      "Verified internships, hackathons, jobs, and student programs with direct application links.",
+      "Internships, hackathons, jobs, and student programs with direct application links.",
     url: "https://www.nimblux.in/opportunities",
   },
   twitter: {
     card: "summary_large_image",
     title: "Explore Opportunities on NIMBLUX",
-    description: "Verified internships, hackathons, jobs, and student programs with direct application links.",
+    description: "Internships, hackathons, jobs, and student programs with direct application links.",
     images: ["/og-image.png"],
   },
 };
@@ -79,8 +79,13 @@ export function generateMetadata({ searchParams }: PageProps): Metadata {
     "experience", "education", "deadline", "verified", "sort", "featured", "status",
   ];
   const hasFilters = filterKeys.some((key) => Boolean(searchParams[key]));
+  const page = Number(searchParams.page);
   return {
     ...directoryMetadata,
+    ...(!hasFilters && Number.isInteger(page) && page > 1 && page <= 500 ? {
+      title: `Student Opportunities – Page ${page}`,
+      alternates: { canonical: `https://www.nimblux.in/opportunities?page=${page}` },
+    } : {}),
     ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
   };
 }
@@ -150,8 +155,8 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
     { name: "Opportunities", url: "https://www.nimblux.in/opportunities" },
   ]);
   const itemList = generateItemListSchema(
-    "Verified Student Opportunities",
-    "https://www.nimblux.in/opportunities",
+    "Student Opportunities",
+    `https://www.nimblux.in/opportunities${pageNum > 1 ? "?page=" + pageNum : ""}`,
     opportunities.map((opp: { title: string; slug: string }) => ({
       name: opp.title,
       url: `https://www.nimblux.in/opportunity/${opp.slug}`,
@@ -196,17 +201,17 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
       <div className="mb-8">
         <div className="flex items-center space-x-2 text-[#D8B77A] text-xs font-mono uppercase tracking-wider mb-2 font-semibold">
           <Compass className="w-3.5 h-3.5" />
-          <span>Verified Student Directory</span>
+          <span>Student Directory</span>
         </div>
         <h1 className="font-bold text-3xl sm:text-4xl text-[#F5F1E8] tracking-tight">
           {activeCategoryMeta
             ? activeCategoryMeta.name
-            : "Explore All Verified Opportunities"}
+            : "Explore student opportunities"}
         </h1>
         <p className="mt-2 text-xs sm:text-sm text-[#A9AAA5] max-w-2xl leading-relaxed">
           {activeCategoryMeta
             ? activeCategoryMeta.description
-            : "Discover verified student internships, jobs, hackathons, scholarships, and learning programs with official source links."}
+            : "Discover student internships, jobs, hackathons, scholarships, and learning programs with official source links."}
         </p>
       </div>
 
@@ -298,7 +303,7 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 pb-3 border-b border-white/[0.08] text-xs text-[#A9AAA5] font-mono gap-3">
             <div>
               Showing <span className="font-bold text-[#F5F1E8]">{opportunities.length}</span> of{" "}
-              <span className="font-bold text-[#F5F1E8]">{totalCount}</span> verified opportunities
+              <span className="font-bold text-[#F5F1E8]">{totalCount}</span> opportunities
             </div>
 
             <div className="flex items-center space-x-2">
@@ -346,30 +351,29 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
                 <Inbox className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-[#F5F1E8]">
-                Kuch nahi mila — no matching opportunities
+                No matching opportunities
               </h3>
               <p className="text-sm text-[#A9AAA5] max-w-md mx-auto leading-relaxed">
-                Filters thode kam karke try karo, ya neeche se ek category chuno. Fee aur
-                deadline har card par pehle se clear dikhega.
+                Try a broader search or clear a filter to see more listings.
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-2">
                 <Link
                   href="/opportunities"
                   className="inline-flex px-4 py-2.5 rounded-full bg-[#D8B77A] text-[#090B0B] text-sm font-semibold hover:bg-[#E7D5B2]"
                 >
-                  Sab opportunities dekho
+                  Clear filters
                 </Link>
                 <Link
                   href="/opportunities?fee=free&deadline=open&sort=deadline"
                   className="inline-flex px-4 py-2.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-sm font-semibold"
                 >
-                  Free wale dekho
+                  Free registration
                 </Link>
                 <Link
                   href="/opportunities?deadline=7d&sort=deadline"
                   className="inline-flex px-4 py-2.5 rounded-full border border-white/10 bg-[#0E1110] text-[#F5F1E8] text-sm font-semibold"
                 >
-                  7 din me closing
+                  Closing within 7 days
                 </Link>
               </div>
             </div>

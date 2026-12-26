@@ -212,3 +212,49 @@
 }
 
 .nmx-reference{min-width:0;width:100%;isolation:isolate}.nmx-header{position:sticky;top:0;z-index:45}.nmx-reference h1 svg{z-index:-1}.nmx-reference h1 span{isolation:isolate}.nmx-reference .card .art{object-fit:contain}.nmx-reference .jobs,.nmx-reference .other{--tint:#e5efff;--edge:#d0e2ff;--label:#24569a}.nmx-reference .card h3 a:after{pointer-events:none}.nmx-reference .card h3 a:hover{text-decoration:underline}.nmx-reference .card .save{min-width:39px}.nmx-reference .card .org{overflow-wrap:anywhere}.nmx-reference .notice{margin-top:24px;font-size:.875rem;color:var(--muted)}.nmx-reference .all,.nmx-reference .end a{text-decoration:none}.nmx-reference .nmx-menu{max-height:calc(100dvh - 90px);overflow:auto}.nmx-reference .menu-signout{width:100%;text-align:left;padding:.63rem .9rem;font-weight:550;border-radius:8px}.nmx-reference .menu-signout:hover{background:#f4f5fe}.nmx-reference .nav>a{display:flex;align-items:center}.nmx-reference .nmx-browse-link{cursor:pointer}.nmx-reference .nmx-error{background:#fff5e5;border:1px solid #f4d6a5;padding:14px;border-radius:12px;margin-bottom:16px;color:#71450c}.nmx-reference button:disabled{opacity:.5;cursor:wait}
+
+.nmx-reference .student-answers {
+  display:grid; grid-template-columns:1fr 2fr; gap:clamp(24px,5vw,72px);
+  padding-block:clamp(36px,5vw,68px); border-bottom:1px solid var(--rule);
+}
+.student-answers details {border-bottom:1px solid var(--rule)}
+.student-answers details:first-child {border-top:1px solid var(--rule)}
+.student-answers summary {
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:19px 0; font-size:1.0625rem; font-weight:680; cursor:pointer; list-style:none;
+}
+.student-answers summary::-webkit-details-marker {display:none}
+.student-answers summary .ic {color:var(--blue)}
+.student-answers details[open] .ic {transform:rotate(45deg)}
+.nmx-reference .student-answers p {color:var(--muted); line-height:1.65; max-width:65ch}
+.nmx-reference .student-answers h2 {margin-bottom:12px}
+.nmx-reference .student-answers a {display:inline-block; margin:10px 0 20px; color:var(--blue);font-weight:650}
+.student-answers a:hover {text-decoration:underline}
+.student-answers summary:focus-visible {outline:3px solid var(--blue);outline-offset:3px}
+.nmx-reference #sheet {max-height:85dvh; overflow-y:auto; overscroll-behavior:contain}
+.nmx-reference .card h3,.nmx-reference .facts span {overflow-wrap:anywhere}
+.nmx-reference .card .facts span {max-width:100%}
+.nmx-reference #toast {overflow-wrap:anywhere}
+@media(max-width:740px) {
+  .nmx-reference .student-answers {grid-template-columns:1fr;gap:8px}
+  .student-answers summary {font-size:1rem}
+  .nmx-reference .categories {scroll-snap-type:x proximity}
+  .nmx-reference .categories button {scroll-snap-align:start}
+}
+.nmx-reference #extras strong {
+  display:block; padding:12px 14px 5px; color:var(--blue);
+  font-size:.84rem; font-weight:750;
+}
+.nmx-reference #extras {overscroll-behavior:contain}
+@media(min-width:941px) {
+  .nmx-reference #extras {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); right:0;
+    width:min(800px,100%); padding:14px; gap:12px;
+  }
+  .nmx-reference #extras div+div:not(:nth-child(2)) {border-left:1px solid var(--rule);padding-left:10px}
+  .nmx-reference #extras a,.nmx-reference #extras button {padding:8px 14px;font-size:.94rem;line-height:1.4}
+}
+@media(max-width:940px) {
+  .nmx-reference #extras {width:min(360px,100%);min-width:0}
+  .nmx-reference #extras .mobile-only {display:grid!important;grid-template-columns:1fr 1fr;font-size:.9rem}
+}
