@@ -9,10 +9,11 @@ export const metadata: Metadata = {
 };
 
 interface PageProps {
-  searchParams: { status?: string };
+  searchParams: Promise<{ status?: string }>;
 }
 
-export default function NewsletterConfirmedPage({ searchParams }: PageProps) {
+export default async function NewsletterConfirmedPage({ searchParams: searchParamsPromise }: PageProps) {
+  const searchParams = await searchParamsPromise;
   const { status } = searchParams;
 
   const isSuccess = status === "success";

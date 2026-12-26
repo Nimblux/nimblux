@@ -52,7 +52,7 @@ const directoryMetadata: Metadata = {
 };
 
 interface PageProps {
-  searchParams: {
+  searchParams: Promise<{
     q?: string;
     category?: string;
     mode?: string;
@@ -69,12 +69,13 @@ interface PageProps {
     featured?: string;
     page?: string;
     status?: string;
-  };
+  }>;
 }
 
-export function generateMetadata({ searchParams }: PageProps): Metadata {
+export async function generateMetadata({ searchParams: searchParamsPromise }: PageProps): Promise<Metadata> {
+  const searchParams = await searchParamsPromise;
   // Keep the canonical directory indexable; do not index ad hoc filter/sort variants.
-  const filterKeys: (keyof PageProps["searchParams"])[] = [
+  const filterKeys: (keyof Awaited<PageProps["searchParams"]>)[] = [
     "q", "category", "mode", "paid", "comp", "fee", "skills", "location",
     "experience", "education", "deadline", "verified", "sort", "featured", "status",
   ];
@@ -90,7 +91,8 @@ export function generateMetadata({ searchParams }: PageProps): Metadata {
   };
 }
 
-export default async function OpportunitiesPage({ searchParams }: PageProps) {
+export default async function OpportunitiesPage({ searchParams: searchParamsPromise }: PageProps) {
+  let searchParams = await searchParamsPromise;
   searchParams = normalizeDiscoveryParams(searchParams);
   const {
     q,
@@ -253,14 +255,14 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
       </nav>
 
       {!q && !category && !mode && !comp && !fee && !verified && (
-        <nav aria-label="Quick opportunity filters" className="mb-4 flex flex-wrap gap-2">
+        <nav aria-label="Quick opportunity filters" className="mb-4 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
           {[
             ["Closing in 7 days", "/opportunities?deadline=7d&sort=deadline"],
             ["Paid remote internships", "/opportunities?category=internships&mode=remote&comp=paid&deadline=open"],
             ["Open online hackathons", "/opportunities?category=hackathons&mode=remote&deadline=open"],
             ["Open scholarships", "/opportunities?category=scholarships&deadline=open"],
           ].map(([label, href]) => (
-            <Link key={href} href={href} className="rounded-lg border border-white/10 bg-[#111615] px-3 py-2 text-sm text-[#F5F1E8] hover:border-[#D8B77A]/40">
+            <Link key={href} href={href} className="shrink-0 rounded-lg border border-white/10 bg-[#111615] px-3 py-2 text-sm text-[#F5F1E8] hover:border-[#D8B77A]/40">
               {label}
             </Link>
           ))}

@@ -8,8 +8,9 @@ import { getClientIp } from "@/lib/otp";
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await requireAuth();
     const existing = await prisma.certificateAsset.findUnique({ where: { id: params.id } });
@@ -89,8 +90,9 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await requireAuth();
     const asset = await prisma.certificateAsset.findUnique({ where: { id: params.id } });
@@ -133,8 +135,9 @@ export async function DELETE(
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await requireAuth();
     if (user.role !== "ADMIN" && !user.isOrganizer) {

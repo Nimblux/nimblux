@@ -10,8 +10,9 @@ import { generateCertificatePdf } from "@/lib/certificates/pdf";
 
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { credentialId: string } }
+  { params: routeParams }: { params: Promise<{ credentialId: string }> }
 ) {
+  const params = await routeParams;
   try {
     const credentialId = safeDecodeURIComponent(params.credentialId).trim().toUpperCase();
     if (!credentialId || credentialId.length > 80) {

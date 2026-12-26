@@ -4,8 +4,9 @@ import { getCurrentUser } from "@/lib/auth";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string; teamId: string } }
+  { params: routeParams }: { params: Promise<{ id: string; teamId: string }> }
 ) {
+  const params = await routeParams;
   try {
     const viewer = await (await import("@/lib/auth")).getCurrentUser().catch(() => null);
     const hackathon = await prisma.hackathon.findFirst({
@@ -79,8 +80,9 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string; teamId: string } }
+  { params: routeParams }: { params: Promise<{ id: string; teamId: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
@@ -142,8 +144,9 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string; teamId: string } }
+  { params: routeParams }: { params: Promise<{ id: string; teamId: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });

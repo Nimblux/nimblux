@@ -6,8 +6,9 @@ import { sendCertificateIssuedEmail } from "@/lib/email";
 
 export async function POST(
   _req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await requireAuth();
     const cert = await prisma.issuedCertificate.findUnique({ where: { id: params.id } });

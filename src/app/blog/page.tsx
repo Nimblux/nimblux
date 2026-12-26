@@ -37,10 +37,11 @@ const baseBlogMetadata: Metadata = {
 };
 
 interface BlogPageProps {
-  searchParams: { category?: string; q?: string };
+  searchParams: Promise<{ category?: string; q?: string }>;
 }
 
-export function generateMetadata({ searchParams }: BlogPageProps): Metadata {
+export async function generateMetadata({ searchParams: searchParamsPromise }: BlogPageProps): Promise<Metadata> {
+  const searchParams = await searchParamsPromise;
   const hasFilters = Boolean((searchParams.category && searchParams.category !== "all") || searchParams.q);
   return {
     ...baseBlogMetadata,
@@ -48,7 +49,8 @@ export function generateMetadata({ searchParams }: BlogPageProps): Metadata {
   };
 }
 
-export default async function BlogIndexPage({ searchParams }: BlogPageProps) {
+export default async function BlogIndexPage({ searchParams: searchParamsPromise }: BlogPageProps) {
+  const searchParams = await searchParamsPromise;
   const { category, q } = searchParams;
   const res = await getBlogIndexPublicData(category, q);
   const posts = res.data ?? [];

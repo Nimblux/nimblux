@@ -67,7 +67,7 @@ export function verifyJwt(token: string): { id: string; email: string; role: str
 
 export async function getCurrentUser(): Promise<SessionUser | null> {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
 
     if (!token) return null;

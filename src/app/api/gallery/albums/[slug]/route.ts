@@ -3,8 +3,9 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { slug: string } }
+  { params: routeParams }: { params: Promise<{ slug: string }> }
 ) {
+  const params = await routeParams;
   try {
     const album = await prisma.galleryAlbum.findFirst({
       where: {

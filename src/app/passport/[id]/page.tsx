@@ -9,7 +9,8 @@ import { formatDate } from "@/lib/utils";
 
 export const revalidate = 120;
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params: paramsPromise }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const params = await paramsPromise;
   const user = await prisma.user.findFirst({
     where: {
       OR: [{ id: params.id }, { passportSlug: params.id }],
@@ -29,10 +30,11 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 }
 
 export default async function AchievementPassportPage({
-  params,
+  params: paramsPromise,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const params = await paramsPromise;
   const user = await prisma.user.findFirst({
     where: {
       OR: [{ id: params.id }, { passportSlug: params.id }],

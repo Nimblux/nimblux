@@ -26,8 +26,8 @@ import { generateBreadcrumbSchema, generateItemListSchema } from "@/lib/structur
 export const revalidate = 1800;
 
 interface CategoryPageProps {
-  params: { category: string };
-  searchParams: {
+  params: Promise<{ category: string }>;
+  searchParams: Promise<{
     q?: string;
     mode?: string;
     paid?: string;
@@ -42,13 +42,15 @@ interface CategoryPageProps {
     sort?: string;
     page?: string;
     status?: string;
-  };
+  }>;
 }
 
 export async function generateMetadata({
-  params,
-  searchParams,
+  params: paramsPromise,
+  searchParams: searchParamsPromise,
 }: CategoryPageProps): Promise<Metadata> {
+  const params = await paramsPromise;
+  const searchParams = await searchParamsPromise;
   const categoryMeta = CATEGORIES.find(
     (c) => c.slug.toLowerCase() === params.category.toLowerCase()
   );
@@ -106,9 +108,11 @@ export async function generateMetadata({
 }
 
 export default async function CategoryPage({
-  params,
-  searchParams,
+  params: paramsPromise,
+  searchParams: searchParamsPromise,
 }: CategoryPageProps) {
+  const params = await paramsPromise;
+  let searchParams = await searchParamsPromise;
   searchParams = normalizeDiscoveryParams(searchParams);
   const categorySlug = params.category.toLowerCase();
   const categoryMeta = CATEGORIES.find((c) => c.slug === categorySlug);

@@ -6,8 +6,9 @@ import { calculateTotalPrizePool } from "@/lib/hackathon";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const slugOrId = params.id;
     const currentUser = await getCurrentUser();
@@ -167,8 +168,9 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -279,8 +281,9 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await getCurrentUser();
     if (!user) {

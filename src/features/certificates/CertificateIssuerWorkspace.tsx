@@ -1318,6 +1318,7 @@ export default function CertificateIssuerWorkspace({
                 {sourceMode === "MANUAL" && (
                   <div className="p-4 rounded-xl bg-[#090B0B] border border-dashed border-white/[0.15] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
+                      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- API response requires native browser navigation */}
                       <a
                         href="/api/certificates/bulk-issue?template=csv"
                         className="inline-flex items-center space-x-1 text-[#D8B77A] hover:underline"

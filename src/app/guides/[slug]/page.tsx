@@ -3,10 +3,11 @@ import { permanentRedirect } from "next/navigation";
 /**
  * Consolidates duplicate article URLs onto the canonical /blog/[slug] route via 308 redirect.
  */
-export default function GuideDetailRedirectPage({
-  params,
+export default async function GuideDetailRedirectPage({
+  params: paramsPromise,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
+  const params = await paramsPromise;
   permanentRedirect(`/blog/${params.slug}`);
 }

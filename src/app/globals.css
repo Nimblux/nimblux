@@ -462,3 +462,12 @@ html.light .nmx-card-footer {background:#fafbfe!important;border-color:#e8eaf2!i
 html.light .nmx-native-hackathon-card h3 {font-family:var(--nmx-display-font);font-size:1.125rem;font-weight:700;color:var(--nmx-ink)!important;line-height:1.35}
 html.light .nmx-native-hackathon-card p {font-size:.9375rem;line-height:1.5;color:var(--nmx-copy)!important}
 html.light .nmx-native-hackathon-card .nmx-hackathon-cover {background:#f1f3fa;border-bottom:1px solid #e8eaf2}
+
+@media (max-width: 639px) {
+  html.light .nmx-search-control :is(input, select),
+  html.light #credential-id-input { font-size: 1rem !important; }
+  .nmx-listing-hero { padding: 1rem; margin-bottom: 1rem; }
+  .nmx-listing-hero h1 { font-size: 1.625rem; line-height: 1.15; overflow-wrap: anywhere; }
+  .nmx-listing-hero .nmx-hero-insight { padding: .625rem .75rem; }
+  .nmx-category-hero .nmx-hero-insight > div { display: flex; gap: .5rem; align-items: center; }
+}

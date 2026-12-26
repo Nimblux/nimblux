@@ -12,10 +12,11 @@ import { ArrowLeft, Download, ExternalLink, ShieldCheck } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 
 export default async function StudentCertificateDetailPage({
-  params,
+  params: paramsPromise,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const params = await paramsPromise;
   const user = await getCurrentUser();
   if (!user) {
     redirect(`/login?redirect=/dashboard/certificates/${params.id}`);

@@ -9,8 +9,9 @@ import { getClientIp } from "@/lib/otp";
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const admin = await requireAdmin();
     const existing = await prisma.galleryPhoto.findUnique({ where: { id: params.id } });
@@ -67,8 +68,9 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const admin = await requireAdmin();
     const photo = await prisma.galleryPhoto.findUnique({ where: { id: params.id } });

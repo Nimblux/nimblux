@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   Trophy,
   Users,
@@ -32,11 +32,8 @@ import {
 import { formatDate } from "@/lib/utils";
 import { formatCurrency, getHackathonStatusBadge } from "@/lib/hackathon";
 
-export default function HackathonOrganizerHubPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default function HackathonOrganizerHubPage() {
+  const params = useParams<{ id: string }>();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [hackathon, setHackathon] = useState<any>(null);

@@ -12,10 +12,11 @@ import HackathonCard, { HackathonCardData } from "@/components/cards/HackathonCa
 export const revalidate = 60;
 
 interface PageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params: paramsPromise }: PageProps): Promise<Metadata> {
+  const params = await paramsPromise;
   const decodedSlug = safeDecodeURIComponent(params.slug).replace(/-/g, " ").trim();
   const compactSlug = decodedSlug.replace(/\s+/g, " ");
 
@@ -66,7 +67,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function OrganizerPublicProfilePage({ params }: PageProps) {
+export default async function OrganizerPublicProfilePage({ params: paramsPromise }: PageProps) {
+  const params = await paramsPromise;
   const decodedSlug = safeDecodeURIComponent(params.slug).replace(/-/g, " ").trim();
   const compactSlug = decodedSlug.replace(/\s+/g, " ");
 

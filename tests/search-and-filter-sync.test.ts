@@ -123,13 +123,13 @@ describe("Task 1: Search & Filter URL Synchronization", () => {
     });
 
     const pageEl = await OpportunitiesPage({
-      searchParams: {
+      searchParams: Promise.resolve({
         q: "InternDoor",
         category: "internships",
         mode: "remote",
         comp: "paid",
         deadline: "open",
-      },
+      }),
     });
     const pageHtml = renderToStaticMarkup(pageEl);
 
@@ -268,14 +268,14 @@ describe("Task 1: Search & Filter URL Synchronization", () => {
     });
     const page2Html = renderToStaticMarkup(
       await OpportunitiesPage({
-        searchParams: {
+        searchParams: Promise.resolve({
           q: "InternDoor",
           category: "internships",
           mode: "remote",
           comp: "paid",
           deadline: "open",
           page: "2",
-        },
+        }),
       })
     );
     expect(page2Html).not.toContain("page=1&");

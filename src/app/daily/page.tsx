@@ -32,10 +32,11 @@ export const metadata: Metadata = {
 };
 
 export default async function NimbluxDailyPage({
-  searchParams,
+  searchParams: searchParamsPromise,
 }: {
-  searchParams: { date?: string };
+  searchParams: Promise<{ date?: string }>;
 }) {
+  const searchParams = await searchParamsPromise;
   const now = new Date();
   const archiveDate = searchParams.date ? new Date(searchParams.date) : null;
   const isValidArchive = Boolean(archiveDate && !Number.isNaN(archiveDate.getTime()));

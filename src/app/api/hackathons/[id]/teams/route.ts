@@ -5,8 +5,9 @@ import { generateTeamCode } from "@/lib/hackathon";
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -116,8 +117,9 @@ export async function POST(
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const hackathon = await prisma.hackathon.findFirst({
       where: { OR: [{ id: params.id }, { slug: params.id }] },

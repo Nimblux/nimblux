@@ -9,10 +9,11 @@ import CertificateVerificationClient from "@/features/certificates/CertificateVe
 export const revalidate = 0;
 
 interface PageProps {
-  params: { credentialId: string };
+  params: Promise<{ credentialId: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params: paramsPromise }: PageProps): Promise<Metadata> {
+  const params = await paramsPromise;
   const code = safeDecodeURIComponent(params.credentialId).trim().toUpperCase();
   return {
     title: `Verify Credential ${code} `,
@@ -21,7 +22,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function CertificateVerifyDetailPage({ params }: PageProps) {
+export default async function CertificateVerifyDetailPage({ params: paramsPromise }: PageProps) {
+  const params = await paramsPromise;
   const code = safeDecodeURIComponent(params.credentialId).trim().toUpperCase();
   const baseUrl = publicSiteOrigin(process.env.NEXT_PUBLIC_APP_URL);
   const verifiedAt = new Date().toISOString();

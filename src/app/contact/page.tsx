@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/site-origin";
 import { serializeJsonLd } from "@/lib/json-ld";
 import React from "react";
@@ -81,7 +82,7 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <div className="font-semibold text-[#F5F1E8]">Verification & Reports</div>
-                    <div>To report an expired or suspicious listing, please visit our <a href="/report-opportunity" className="text-[#D8B77A] hover:underline">Report Center</a>.</div>
+                    <div>To report an expired or suspicious listing, please visit our <Link href="/report-opportunity" className="text-[#D8B77A] hover:underline">Report Center</Link>.</div>
                   </div>
                 </div>
               </div>
@@ -92,12 +93,12 @@ export default function ContactPage() {
               <p className="text-xs text-[#A9AAA5] leading-relaxed">
                 Hosting a national hackathon, college coding contest, or student hiring drive? You can submit your opportunity directly through our free organizer portal.
               </p>
-              <a
+              <Link
                 href="/submit-opportunity"
                 className="inline-block text-xs font-semibold text-[#D8B77A] hover:underline"
               >
                 Submit an Opportunity →
-              </a>
+              </Link>
             </div>
           </div>
 

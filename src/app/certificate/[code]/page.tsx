@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 
-export default function LegacyCertificateRedirectPage({
-  params,
+export default async function LegacyCertificateRedirectPage({
+  params: paramsPromise,
 }: {
-  params: { code: string };
+  params: Promise<{ code: string }>;
 }) {
+  const params = await paramsPromise;
   redirect(`/certificates/verify/${encodeURIComponent(params.code)}`);
 }
