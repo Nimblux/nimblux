@@ -40,13 +40,13 @@ describe("Student discovery", () => {
   });
 
   it("gives page two its own canonical and excludes custom results", async () => {
-    const params = {category:"internships"};
-    const searchParams = {page:"2"};
+    const params = Promise.resolve({category:"internships"});
+    const searchParams = Promise.resolve({page:"2"});
     const listings = await category({params, searchParams});
     expect(listings.alternates?.canonical).toBe("https://www.nimblux.in/internships?page=2");
-    expect(directory({searchParams}).alternates?.canonical).toBe("https://www.nimblux.in/opportunities?page=2");
-    const filtered = {...searchParams, q:"developer"};
+    expect((await directory({searchParams})).alternates?.canonical).toBe("https://www.nimblux.in/opportunities?page=2");
+    const filtered = Promise.resolve({...(await searchParams), q:"developer"});
     expect((await category({params,searchParams:filtered})).robots).toMatchObject({index:false});
-    expect(directory({searchParams:filtered}).robots).toMatchObject({index:false});
+    expect((await directory({searchParams:filtered})).robots).toMatchObject({index:false});
   });
 });

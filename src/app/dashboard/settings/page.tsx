@@ -197,6 +197,7 @@ export default function StudentSettingsPage() {
           </p>
         </div>
 
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- API response requires native browser navigation */}
         <a
           href="/api/users/export"
           className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-[#090B0B] border border-white/[0.12] hover:border-[#D8B77A]/50 text-xs font-semibold text-[#F5F1E8]"

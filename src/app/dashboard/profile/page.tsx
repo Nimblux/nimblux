@@ -291,6 +291,7 @@ export default function ProfilePage() {
                 <span>Connected</span>
               </span>
             ) : (
+              // eslint-disable-next-line @next/next/no-html-link-for-pages -- OAuth requires native browser navigation
               <a
                 href="/api/auth/google/redirect?redirect=/dashboard/profile"
                 className="px-3 py-1.5 rounded-[8px] text-[11px] font-semibold text-[#090B0B] bg-[#D8B77A] hover:bg-[#E7D5B2] transition-colors"

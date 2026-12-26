@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   Trophy,
   Code,
@@ -20,11 +20,8 @@ import {
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 
-export default function HackathonJudgePortalPage({
-  params,
-}: {
-  params: { slug: string };
-}) {
+export default function HackathonJudgePortalPage() {
+  const params = useParams<{ slug: string }>();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [hackathon, setHackathon] = useState<any>(null);

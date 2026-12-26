@@ -13,10 +13,11 @@ import { generateOpportunitySchema } from "@/lib/structured-data";
 export const revalidate = 600;
 
 interface PageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params: paramsPromise }: PageProps): Promise<Metadata> {
+  const params = await paramsPromise;
   const res = await getPublicOpportunityBySlug(params.slug);
   const opportunity = res.data?.opportunity;
 
@@ -65,7 +66,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function OpportunityDetailPage({ params }: PageProps) {
+export default async function OpportunityDetailPage({ params: paramsPromise }: PageProps) {
+  const params = await paramsPromise;
   const pubRes = await getPublicOpportunityBySlug(params.slug);
 
   if (pubRes.status === "unavailable" && !pubRes.data) {

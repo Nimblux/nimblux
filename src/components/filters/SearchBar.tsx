@@ -76,7 +76,9 @@ function SearchBarInner({
       const raw = localStorage.getItem(RECENT_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setRecentSearches(parsed.slice(0, 5));
+        if (Array.isArray(parsed)) {
+          setRecentSearches(parsed.filter((term) => typeof term === "string" && term.trim()).slice(0, 5));
+        }
       }
     } catch {}
   }, []);
@@ -162,7 +164,7 @@ function SearchBarInner({
                 setQuery(e.target.value);
                 setShowSuggestions(true);
               }}
-              placeholder="Search internship, hackathon, scholarship..."
+              placeholder="Role, skill or company"
               aria-label="Search opportunities"
               className="w-full min-w-0 bg-transparent text-base sm:text-sm text-[#F5F1E8] placeholder-[#7E807B] focus:outline-none"
             />
@@ -190,7 +192,7 @@ function SearchBarInner({
               value={normalizeCategoryParam(category)}
               onChange={(e) => setCategory(normalizeCategoryParam(e.target.value))}
               aria-label="Filter by category"
-              className="w-full bg-transparent text-xs text-[#D6D5CD] focus:outline-none cursor-pointer"
+              className="w-full min-w-0 bg-transparent text-base md:text-xs text-[#D6D5CD] focus:outline-none cursor-pointer"
             >
               <option value="all" className="bg-[#111615] text-[#F5F1E8]">
                 All Categories
@@ -210,7 +212,7 @@ function SearchBarInner({
               value={normalizeModeParam(mode)}
               onChange={(e) => setMode(normalizeModeParam(e.target.value))}
               aria-label="Filter by work mode"
-              className="w-full bg-transparent text-xs text-[#D6D5CD] focus:outline-none cursor-pointer whitespace-nowrap"
+              className="w-full min-w-0 bg-transparent text-base md:text-xs text-[#D6D5CD] focus:outline-none cursor-pointer whitespace-nowrap"
             >
               <option value="all" className="bg-[#111615] text-[#F5F1E8]">
                 Any Mode
@@ -259,7 +261,7 @@ function SearchBarInner({
                       setQuery(term);
                       executeSearch({ query: term });
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-[#090B0B] border border-white/[0.06] text-xs text-[#F5F1E8] hover:border-[#D8B77A]/40 transition-colors"
+                    className="max-w-full [overflow-wrap:anywhere] px-2.5 py-1 rounded-lg bg-[#090B0B] border border-white/[0.06] text-xs text-[#F5F1E8] hover:border-[#D8B77A]/40 transition-colors"
                   >
                     {term}
                   </button>

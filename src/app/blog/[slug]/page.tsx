@@ -12,10 +12,11 @@ import { generateArticleSchema } from "@/lib/structured-data";
 export const revalidate = 600;
 
 interface PageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params: paramsPromise }: PageProps): Promise<Metadata> {
+  const params = await paramsPromise;
   const res = await getPublicBlogPostBySlug(params.slug);
   const post = res.data?.post;
 
@@ -54,7 +55,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function BlogPostDetailPage({ params }: PageProps) {
+export default async function BlogPostDetailPage({ params: paramsPromise }: PageProps) {
+  const params = await paramsPromise;
   const res = await getPublicBlogPostBySlug(params.slug);
 
   if (res.status === "unavailable" && !res.data) {

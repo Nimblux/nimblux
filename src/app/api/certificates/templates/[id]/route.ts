@@ -6,8 +6,9 @@ import { getClientIp } from "@/lib/otp";
 
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await requireAuth();
     const template = await prisma.certificateTemplate.findUnique({
@@ -37,8 +38,9 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await requireAuth();
     const existing = await prisma.certificateTemplate.findUnique({ where: { id: params.id } });
@@ -104,8 +106,9 @@ export async function PATCH(
 
 export async function POST(
   _req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await requireAuth();
     if (user.role !== "ADMIN" && !user.isOrganizer) {
@@ -154,8 +157,9 @@ export async function POST(
 
 export async function DELETE(
   _req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await requireAuth();
     const existing = await prisma.certificateTemplate.findUnique({ where: { id: params.id } });

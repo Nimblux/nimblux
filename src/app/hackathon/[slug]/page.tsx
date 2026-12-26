@@ -10,10 +10,11 @@ import { generateHackathonSchema } from "@/lib/structured-data";
 export const revalidate = 300;
 
 interface PageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params: paramsPromise }: PageProps): Promise<Metadata> {
+  const params = await paramsPromise;
   const hackathon = await prisma.hackathon.findFirst({
     where: {
       OR: [{ slug: params.slug }, { id: params.slug }],
@@ -57,7 +58,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function HackathonDetailPage({ params }: PageProps) {
+export default async function HackathonDetailPage({ params: paramsPromise }: PageProps) {
+  const params = await paramsPromise;
   const currentUser = await getCurrentUser();
 
   const hackathon = await prisma.hackathon.findFirst({

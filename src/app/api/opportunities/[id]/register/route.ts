@@ -5,8 +5,9 @@ import { AI_QUIZ_SLUG } from "@/lib/ai-quiz";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -40,8 +41,9 @@ export async function GET(
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -177,8 +179,9 @@ export async function POST(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await getCurrentUser();
     if (!user) {

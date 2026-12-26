@@ -7,8 +7,9 @@ import { resolveIssuedCertificateLayout } from "@/lib/certificates/service";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { code: string } }
+  { params: routeParams }: { params: Promise<{ code: string }> }
 ) {
+  const params = await routeParams;
   try {
     const ip = getClientIp(req.headers);
     const rate = checkRateLimit(`cert-verify:${ip}`, 60, 60 * 1000);

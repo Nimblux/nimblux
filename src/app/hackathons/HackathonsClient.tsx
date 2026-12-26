@@ -121,8 +121,8 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
               aria-label="Search hackathons"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search hackathons by title, organizer, tech stack, or location..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-sm text-ivory-100 placeholder-ivory-500 focus:outline-none focus:border-bronze-500/50 transition-colors"
+              placeholder="Title, host, tech or city"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-base sm:text-sm text-ivory-100 placeholder-ivory-500 focus:outline-none focus:border-bronze-500/50 transition-colors"
             />
           </div>
 

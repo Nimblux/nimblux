@@ -6,8 +6,9 @@ import { getClientIp } from "@/lib/otp";
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   try {
     const user = await requireAuth();
     const cert = await prisma.issuedCertificate.findUnique({ where: { id: params.id } });

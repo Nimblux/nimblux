@@ -288,9 +288,9 @@ export default function CertificateVerificationClient({
                 type="text"
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
-                placeholder="Enter Credential ID (e.g. NMX-2026-...)"
+                placeholder="NMX-2026-…"
                 aria-label="Credential ID"
-                className="w-full bg-transparent text-xs sm:text-sm text-[#F5F1E8] font-mono uppercase focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-base sm:text-sm text-[#F5F1E8] font-mono uppercase focus:outline-none"
               />
             </div>
             <button
