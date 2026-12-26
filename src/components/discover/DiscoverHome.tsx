@@ -1,5 +1,6 @@
 "use client";
 import React, {useEffect,useMemo,useRef,useState} from "react";
+import { deadlineLabel } from "@/lib/discover-time";
 import Link from "next/link";
 import Image from "next/image";
 import {Bookmark,Calendar,Search,SlidersHorizontal,X} from "lucide-react";
@@ -34,15 +35,27 @@ export default function DiscoverHome({items,dataStatus,fetchedAt}:{items:Discove
  const search=useRef<HTMLInputElement>(null);
  const requestRef=useRef<Set<string>>(new Set());
  useEffect(()=>{
-   setNow(Date.now());
+   const refresh = () => setNow(Date.now());
+   refresh();
+   const timer = window.setInterval(refresh, 60000);
+   document.addEventListener("visibilitychange", refresh);
    try{const v=JSON.parse(localStorage.getItem(GUEST_KEY)||"[]");if(Array.isArray(v))setGuest(v.filter((x):x is string=>typeof x==="string").slice(0,500));}catch{}
+   return () => {
+     window.clearInterval(timer);
+     document.removeEventListener("visibilitychange", refresh);
+   };
  },[]);
+ useEffect(() => {
+   if (!notice) return;
+   const timeout = window.setTimeout(() => setNotice(""), 3000);
+   return () => window.clearTimeout(timeout);
+ }, [notice]);
  const savedSet=useMemo(()=>user?bookmarkedIds:new Set(guest),[user,bookmarkedIds,guest]);
  const visibleItems=useMemo(()=>{
    const words=normalize(query).split(" ").filter(Boolean);
    let result=items.filter(x=>{
      const time=Date.parse(x.deadline);
-     return (now===null||time>=now) && (category==="all"||x.category===category)
+     return (now===null||time>now) && (category==="all"||x.category===category)
        &&(!filters.remote||x.mode==="REMOTE")&&(!filters.free||x.free)
        &&(!filters.soon||now===null||time-now<=7*86400000)
        &&words.every(word=>normalize([x.title,x.organization,x.categoryLabel,x.keywords,...x.tags].join(" ")).includes(word));
@@ -102,17 +115,18 @@ export default function DiscoverHome({items,dataStatus,fetchedAt}:{items:Discove
     {dataStatus!=="ok"&&<p className="nmx-error" role="status">{dataStatus==="stale_fallback"?"Showing the last available public snapshot. Confirm deadlines on official listings.":"Live opportunities are temporarily unavailable. No listings have been deleted; please try again later."}</p>}
     {(applied.length>0||category!=="all")&&<div id="applied"><span>{matchText}{applied.length?" · "+applied.join(" · "):""}</span><button onClick={reset} type="button">Clear all</button></div>}
     <div id="results" className="grid">{visibleItems.slice(0,limit).map(x=>{
-      const left=now===null?null:Math.ceil((Date.parse(x.deadline)-now)/86400000);
+      const left=now===null?null:deadlineLabel(x.deadline,now);
       return <article key={x.id} className={"card "+x.category}>
         <div className="types"><div className="detail"><img className="art" src={"/discover/"+iconFor(x.category)+".svg"} alt="" width={56} height={56}/>{x.categoryLabel}</div>
         <button type="button" className="save" aria-label={(savedSet.has(x.id)?"Unsave ":"Save ")+x.title} aria-pressed={savedSet.has(x.id)} disabled={!sessionLoaded||pending.includes(x.id)} onClick={()=>void toggleSave(x)}><Bookmark className="ic"/></button></div>
         <h3><Link prefetch={false} href={"/opportunity/"+encodeURIComponent(x.slug)}>{x.title}</Link></h3><p className="org">{x.organization}</p>
         <div className="facts">{x.tags.map((t,i)=><span key={i}>{t}</span>)}<span>{x.verified?"Source verified":"Check official source"}</span></div>
-        <div className="deadline"><Calendar className="ic"/><time dateTime={x.deadline}>Apply by {DATE.format(new Date(x.deadline))}</time>{left!==null&&left>=0&&left<=7&&<span className="soon">{left===0?"Due today":left===1?"1 day left":left+" days left"}</span>}</div>
+        <div className="deadline"><Calendar className="ic"/><time dateTime={x.deadline}>Apply by {DATE.format(new Date(x.deadline))}</time>{left&&<span className="soon">{left}</span>}</div>
       </article>;
     })}</div>
-    {!visibleItems.length&&dataStatus!=="unavailable"&&<div id="empty"><h3>No featured matches</h3><p>Try a different search, or open the full directory.</p><button className="primary" onClick={reset}>Show featured opportunities</button></div>}
-    <div className="end">{limit<visibleItems.length&&<button id="expand" onClick={()=>setLimit(v=>v+6)}>Show more</button>}<Link prefetch={false} href={directory}>Browse all opportunities on NIMBLUX</Link></div>
+    {!visibleItems.length&&dataStatus!=="unavailable"&&<div id="empty"><h3>No featured matches</h3><p>Search all listings with your current filters or clear them to start again.</p><button className="primary" onClick={reset}>Show featured opportunities</button></div>}
+    <div className="end">{limit<visibleItems.length&&<button id="expand" onClick={()=>setLimit(v=>v+6)}>Show more</button>}<Link prefetch={false} href={directory}>{query ? "Search the full directory" : "Browse all opportunities on NIMBLUX"}</Link></div>
+    {notice && <div id="toast" aria-hidden="true">{notice}</div>}
     <p id="notice">{fetchedAt?"Listings last loaded "+DATE.format(new Date(fetchedAt))+". ":""}Check the official source for updates before applying.</p><span className="sr" role="status">{matchText}. {notice}</span>
   </div></section>
   <dialog id="sheet" ref={dialog} aria-labelledby="filter-title"><form id="refine" onSubmit={e=>{e.preventDefault();setFilters({...draft});setLimit(6);dialog.current?.close();}}>

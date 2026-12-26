@@ -33,6 +33,9 @@ export function generateWebsiteSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": "https://www.nimblux.in/#website",
+    inLanguage: "en-IN",
+    publisher: { "@id": "https://www.nimblux.in/#organization" },
     name: "NIMBLUX",
     url: "https://www.nimblux.in",
     description:
@@ -52,6 +55,7 @@ export function generateOrganizationSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": "https://www.nimblux.in/#organization",
     name: "NIMBLUX",
     url: "https://www.nimblux.in",
     logo: "https://www.nimblux.in/nimblux-logo.png",

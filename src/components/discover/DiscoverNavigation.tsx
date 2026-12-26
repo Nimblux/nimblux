@@ -7,7 +7,17 @@ import {useClientSession} from "@/components/common/SessionAndBookmarkProvider";
 import {PUBLIC_CATEGORY_NAV,PUBLIC_ECOSYSTEM_NAV} from "@/lib/navigation";
 
 const PRIMARY=[{label:"Discover",href:"/"},{label:"Internships",href:"/internships"},{label:"Hackathons",href:"/hackathons"},{label:"Scholarships",href:"/scholarships"}];
-const MORE=[...PUBLIC_CATEGORY_NAV,...PUBLIC_ECOSYSTEM_NAV,{label:"Events",href:"/events"},{label:"Conferences",href:"/conferences"},{label:"Webinars",href:"/webinars"},{label:"Volunteering",href:"/volunteering"},{label:"NIMBLUX AI",href:"/ai"},{label:"Learn",href:"/learn"},{label:"Post an opportunity",href:"/submit-opportunity"},{label:"Host an event",href:"/organize-hackathon"},{label:"Newsletter",href:"/newsletter"}].filter(x=>!PRIMARY.some(p=>p.href===x.href));
+const MORE = [
+  { title: "Opportunities", links: [
+    ...PUBLIC_CATEGORY_NAV.filter(item => !PRIMARY.some(p => p.href === item.href)),
+    {label:"Events",href:"/events"}, {label:"Conferences",href:"/conferences"},
+    {label:"Webinars",href:"/webinars"}, {label:"Volunteering",href:"/volunteering"},
+  ]},
+  { title: "Community & learning", links: [
+    {label:"NIMBLUX AI",href:"/ai"}, {label:"Learn",href:"/learn"},
+    ...PUBLIC_ECOSYSTEM_NAV, {label:"Newsletter",href:"/newsletter"},
+  ]},
+];
 const ACCOUNT=[{label:"My dashboard",href:"/dashboard"},{label:"Applications",href:"/dashboard/applications"},{label:"Registrations",href:"/dashboard/registrations"},{label:"My certificates",href:"/dashboard/certificates"},{label:"Notifications",href:"/dashboard/notifications"},{label:"Calendar",href:"/dashboard/calendar"},{label:"Profile",href:"/dashboard/profile"},{label:"Referrals",href:"/referrals"},{label:"Settings",href:"/dashboard/settings"}];
 
 function Logo(){return <Link className="brand" href="/" aria-label="NIMBLUX home" prefetch={false}><img src="/discover/nimblux.png" alt="NIMBLUX" width={336} height={113}/></Link>}
@@ -51,10 +61,18 @@ export default function DiscoverNavigation(){
    </Link>
    <button ref={mobileTrigger} id="hamburger" type="button" aria-label="Menu" aria-expanded={open} aria-controls="extras" onClick={switchMenu}><Menu className="ic"/></button>
    </div>
-   <nav id="extras" className="nmx-menu" aria-label="More links" hidden={!open}>
+   <nav id="extras" className="nmx-menu" aria-label="More links" hidden={!open} onClick={e=>{if((e.target as HTMLElement).closest("a"))setOpen(false);}}>
     <div className="mobile-only">{PRIMARY.map(p=><Link key={p.href} href={p.href} prefetch={false}>{p.label}</Link>)}</div>
-    <div>{MORE.map(p=><Link key={p.href} href={p.href} prefetch={false}>{p.label}</Link>)}</div>
-    <div>{sessionLoaded&&user?<>{ACCOUNT.map(p=><Link key={p.href} href={p.href} prefetch={false}>{p.label}</Link>)}<Link prefetch={false} href={user.isOrganizer?"/organizer":"/organizer/onboarding"}>Organizer studio</Link>{user.role==="ADMIN"&&<Link href="/admin" prefetch={false}>Admin</Link>}<button type="button" className="menu-signout" disabled={logout} onClick={()=>void signOut()}>Sign out</button>{error&&<p role="alert">{error}</p>}</>:<><Link href="/login" prefetch={false}>Sign in</Link><Link href="/register" prefetch={false}>Create account</Link><Link href="/organizer/onboarding" prefetch={false}>Become an organizer</Link></>}</div>
+    {MORE.map(group => <div key={group.title}>
+      <strong>{group.title}</strong>
+      {group.links.map(p => <Link key={p.href} href={p.href} prefetch={false}>{p.label}</Link>)}
+    </div>)}
+    <div>
+     <strong>Organize</strong>
+     <Link href="/submit-opportunity" prefetch={false}>Post an opportunity</Link>
+     <Link href="/organize-hackathon" prefetch={false}>Host an event</Link>
+     <strong>Account</strong>
+     {sessionLoaded&&user?<>{ACCOUNT.map(p=><Link key={p.href} href={p.href} prefetch={false}>{p.label}</Link>)}<Link prefetch={false} href={user.isOrganizer?"/organizer":"/organizer/onboarding"}>Organizer studio</Link>{user.role==="ADMIN"&&<Link href="/admin" prefetch={false}>Admin</Link>}<button type="button" className="menu-signout" disabled={logout} onClick={()=>void signOut()}>Sign out</button>{error&&<p role="alert">{error}</p>}</>:<><Link href="/login" prefetch={false}>Sign in</Link><Link href="/register" prefetch={false}>Create account</Link><Link href="/organizer/onboarding" prefetch={false}>Become an organizer</Link></>}</div>
    </nav>
   </div></header>
  </div>

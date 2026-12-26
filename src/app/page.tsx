@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import StudentAnswers from "@/components/discover/StudentAnswers";
 import DiscoverHome from "@/components/discover/DiscoverHome";
 import { getDiscoverPublicData } from "@/lib/discover-data";
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/structured-data";
@@ -39,6 +40,7 @@ export default async function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html:serializeJsonLd(generateOrganizationSchema())}}/>
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html:serializeJsonLd(generateWebsiteSchema())}}/>
       <DiscoverHome items={result.data ?? []} dataStatus={result.status} fetchedAt={result.fetchedAt}/>
+      <StudentAnswers />
     </>
   );
 }

@@ -21,7 +21,7 @@ import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
 import { getCategoryDirectoryData } from "@/lib/public-discovery";
 import { Inbox, ArrowLeft, ChevronLeft, ChevronRight, Clock, ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { generateBreadcrumbSchema } from "@/lib/structured-data";
+import { generateBreadcrumbSchema, generateItemListSchema } from "@/lib/structured-data";
 
 export const revalidate = 1800;
 
@@ -57,7 +57,7 @@ export async function generateMetadata({
     return { title: "Category Not Found" };
   }
 
-  const canonicalUrl = `https://www.nimblux.in/${categoryMeta.slug}`;
+  const page = Number(searchParams.page);
   const hasFilters = Boolean(
     searchParams.q ||
       searchParams.mode ||
@@ -70,16 +70,17 @@ export async function generateMetadata({
       searchParams.experience ||
       searchParams.education ||
       searchParams.deadline ||
-      searchParams.page ||
       searchParams.sort ||
       searchParams.status
   );
 
+  const paginated = !hasFilters && Number.isInteger(page) && page > 1 && page <= 500;
+  const canonicalUrl = `https://www.nimblux.in/${categoryMeta.slug}${paginated ? "?page="+page : ""}`;
   return {
-    title: categoryMeta.slug === "internships"
+    title: paginated ? `${categoryMeta.name} for Students – Page ${page}` : categoryMeta.slug === "internships"
       ? "Internships for College Students in India"
       : `${categoryMeta.name} for Students`,
-    description: `${categoryMeta.description} Compare verified listings, eligibility, deadlines and fees.`,
+    description: `${categoryMeta.description} Compare listings, eligibility, deadlines and fees.`,
     alternates: {
       canonical: canonicalUrl,
     },
@@ -174,6 +175,17 @@ export default async function CategoryPage({
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbs) }}
       />
 
+      {opportunities.length > 0 && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(
+          generateItemListSchema(categoryMeta.name,
+            `https://www.nimblux.in/${categorySlug}${pageNum>1 ? "?page="+pageNum : ""}`,
+            opportunities.map(opp => ({
+              name: opp.title,
+              url: `https://www.nimblux.in/opportunity/${encodeURIComponent(opp.slug)}`,
+            }))
+          )
+        ) }} />
+      )}
       {/* Category Header */}
       <div data-category={categorySlug} className="nmx-category-hero nmx-listing-hero mb-6 rounded-2xl p-6 sm:p-8 bg-[#111615] border border-white/[0.08]">
         <Link
