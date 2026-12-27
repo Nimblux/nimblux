@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
-import { isSafeUrl } from "@/lib/url-safety";
+import { isProjectLink } from "@/lib/project-links";
 
 export async function GET() {
   try {
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { title, tagline, description, techStack, repoUrl, demoUrl, hackathonName } = body;
 
-    if (!title || !tagline || !description || !techStack) {
+    if ([title, tagline, description, techStack].some(v => typeof v !== "string" || !v.trim())) {
       return NextResponse.json(
         { error: "Title, tagline, description, and tech stack are required." },
         { status: 400 }
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       ["Repository URL", repoUrl],
       ["Demo URL", demoUrl],
     ] as Array<[string, string | undefined]>) {
-      if (url && url.trim() && !isSafeUrl(url.trim())) {
+      if (url && !isProjectLink(url)) {
         return NextResponse.json({ error: `Invalid ${label}. Must use http(s)://` }, { status: 400 });
       }
     }
@@ -70,6 +70,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, project });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Failed to publish project";
-    return NextResponse.json({ error: msg }, { status: msg === "UNAUTHORIZED" ? 401 : 500 });
+    return NextResponse.json({ error: msg === "UNAUTHORIZED" ? "Please sign in to publish." : "Could not publish project." }, { status: msg === "UNAUTHORIZED" ? 401 : 500 });
   }
 }

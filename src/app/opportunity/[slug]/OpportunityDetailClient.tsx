@@ -1011,12 +1011,12 @@ export default function OpportunityDetailClient({
           {/* Verification Box */}
           <div className="rounded-[18px] bg-[#111615] p-5 border border-white/[0.08] space-y-2.5 shadow-card">
             <div className="flex items-center space-x-2 text-xs font-mono font-bold text-[#F5F1E8] uppercase tracking-wider">
-              <ShieldCheck className="w-4 h-4 text-[#8FA58E]" />
-              <span>Verified Host Listing</span>
+              {isUnverifiedListing ? <AlertCircle size={16} /> : <ShieldCheck size={16} />}
+              <span>{isUnverifiedListing ? "Check the official source" : "Source checked"}</span>
             </div>
             <p className="text-xs text-[#A9AAA5] leading-relaxed">
               {isExternal
-                ? "This listing is verified by NIMBLUX. Applications are submitted on the external host website."
+                ? "Applications are submitted on the external host website."
                 : "This listing accepts native in-platform applications directly on NIMBLUX."}
             </p>
             <div className="pt-1">
@@ -1024,7 +1024,7 @@ export default function OpportunityDetailClient({
                 href={`/organizer/${slugify(opportunity.organization)}`}
                 className="inline-flex items-center space-x-1.5 text-xs font-medium text-[#D8B77A] hover:text-[#E7D5B2] transition-colors"
               >
-                <span>View {opportunity.organization} Profile</span>
+                <span>View listings from {opportunity.organization}</span>
                 <ExternalLink className="w-3 h-3" />
               </Link>
             </div>
