@@ -54,6 +54,11 @@ html.light .hack-catalog .hack-pills button[aria-pressed="false"] { color:#41476
 .hack-catalog .nmx-card-footer > div > div:last-child { line-height:1.4; }
 
 .opportunity-detail,.hosted-hackathon { overflow-wrap:anywhere; }
+:is(.opportunity-detail,.hosted-hackathon) nav[aria-label="Breadcrumb"] {
+  overflow-wrap:normal;
+  white-space:nowrap;
+}
+:is(.opportunity-detail,.hosted-hackathon) nav[aria-label="Breadcrumb"] > a { flex:none; }
 .event-stats > div { min-width:0; }
 .event-stats > div > div { white-space:normal; overflow:visible; line-height:1.45; }
 .event-stats > div > div:first-child { letter-spacing:0; text-transform:none; }
@@ -104,7 +109,10 @@ html.light .event-intro .event-mark { background:white!important; }
   .hack-catalog .listing-view button { padding:0 8px; }
   .hack-count { gap:9px; font-size:.85rem; }
   .opportunity-detail,.hosted-hackathon { padding-top:1rem; }
-  .opportunity-detail nav { margin-bottom:1rem; }
+  .opportunity-detail nav[aria-label="Breadcrumb"] { margin-bottom:12px; flex-wrap:wrap; }
+  .opportunity-detail nav[aria-label="Breadcrumb"] > :nth-last-child(-n+2) { display:none; }
+  .opportunity-detail nav[aria-label="Breadcrumb"] > a { padding-block:6px; }
+  .hack-catalog .nmx-hackathon-controls select { margin-inline-start:0; }
   .opportunity-detail .event-body { padding:16px; }
   .opportunity-detail[data-category="hackathons"] .event-intro {
     display:grid; grid-template-columns:minmax(0,1fr) 46px; gap:12px 8px;
