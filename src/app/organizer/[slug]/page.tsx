@@ -1,13 +1,23 @@
-import React from "react";
+import React, { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Building2, ShieldCheck, Globe, Mail, MapPin, Linkedin, Twitter, Github, Calendar, Briefcase, Code, Sparkles, ExternalLink, ArrowRight } from "lucide-react";
+import { slugify } from "@/lib/utils";
 import { safeDecodeURIComponent } from "@/lib/security";
 import { isSafeUrl } from "@/lib/url-safety";
 import OpportunityCard, { OpportunityCardData } from "@/components/cards/OpportunityCard";
 import HackathonCard, { HackathonCardData } from "@/components/cards/HackathonCard";
+
+// Imported listings often have no NIMBLUX organizer account. Match the
+// exact public URL generated on the listing, including punctuation and &.
+const organizationNames = (typeof cache === "function" ? cache : (fn: (slug: string) => Promise<string[]>) => fn)(async (slug: string) => {
+  const rows = await prisma.opportunity.groupBy({
+    by: ["organization"], where: { status: "APPROVED" },
+  });
+  return rows.map(row => row.organization).filter(name => slugify(name) === slug);
+});
 
 export const revalidate = 60;
 
@@ -22,13 +32,12 @@ export async function generateMetadata({ params: paramsPromise }: PageProps): Pr
 
   const organizer = await prisma.user.findFirst({
     where: {
+      isOrganizer: true,
       OR: [
         { id: params.slug },
         ...(compactSlug
           ? [
               { organizationName: { equals: compactSlug, mode: "insensitive" as const } },
-              { name: { equals: compactSlug, mode: "insensitive" as const } },
-              { organizationName: { contains: compactSlug, mode: "insensitive" as const } },
             ]
           : []),
       ],
@@ -43,7 +52,8 @@ export async function generateMetadata({ params: paramsPromise }: PageProps): Pr
   });
 
   if (!organizer) {
-    return { title: "Organizer Not Found " };
+    const names = await organizationNames(params.slug);
+    return names.length ? { title: names[0] + " opportunities" } : { title: "Organizer not found" };
   }
 
   const name = organizer.organizationName || organizer.name;
@@ -74,13 +84,12 @@ export default async function OrganizerPublicProfilePage({ params: paramsPromise
 
   const organizer = await prisma.user.findFirst({
     where: {
+      isOrganizer: true,
       OR: [
         { id: params.slug },
         ...(compactSlug
           ? [
               { organizationName: { equals: compactSlug, mode: "insensitive" as const } },
-              { name: { equals: compactSlug, mode: "insensitive" as const } },
-              { organizationName: { contains: compactSlug, mode: "insensitive" as const } },
             ]
           : []),
       ],
@@ -88,7 +97,6 @@ export default async function OrganizerPublicProfilePage({ params: paramsPromise
     select: {
       id: true,
       name: true,
-      email: true,
       profileImage: true,
       organizationName: true,
       organizationLogo: true,
@@ -106,7 +114,31 @@ export default async function OrganizerPublicProfilePage({ params: paramsPromise
   });
 
   if (!organizer) {
-    notFound();
+    const names = await organizationNames(params.slug);
+    if (!names.length) notFound();
+    const listings = await prisma.opportunity.findMany({
+      where: { status: "APPROVED", organization: { in: names } },
+      select: { slug: true, title: true, deadline: true, organization: true },
+      orderBy: { deadline: "desc" },
+      take: 50,
+    });
+    return (
+      <section className="mx-auto max-w-4xl px-4 py-10 space-y-5 [overflow-wrap:anywhere]">
+        <Link href="/opportunities" className="text-sm underline">All opportunities</Link>
+        <h1 className="text-2xl sm:text-4xl font-bold">{names[0]}</h1>
+        <p>Listings on NIMBLUX for this organization. Check the official source for eligibility and deadlines.</p>
+        <ul className="space-y-3">
+          {listings.map(item => (
+            <li key={item.slug}>
+              <Link href={`/opportunity/${item.slug}`} className="block rounded-2xl border border-white/10 bg-[#111615] p-5 hover:underline">
+                <h2 className="font-semibold text-lg">{item.title}</h2>
+                <p className="text-sm mt-2">{item.organization} · {item.deadline < new Date() ? "Closed" : "Deadline"} · {item.deadline.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}</p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
   }
 
   // Fetch approved opportunities hosted by this organizer

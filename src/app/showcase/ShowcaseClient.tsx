@@ -2,10 +2,32 @@
 
 import React, { useEffect, useState } from "react";
 import { Code, ExternalLink, Github, Plus } from "lucide-react";
-import { isSafeUrl } from "@/lib/url-safety";
+import Link from "next/link";
+import { useClientSession } from "@/components/common/SessionAndBookmarkProvider";
+import { isProjectLink } from "@/lib/project-links";
+
+type Project = {
+  id: string;
+  title: string;
+  tagline: string;
+  description: string;
+  techStack: string;
+  hackathonName?: string;
+  repoUrl?: string;
+  demoUrl?: string;
+  user?: { name: string; college?: string };
+};
 
 export default function ShowcasePage() {
-  const [projects, setProjects] = useState<any[]>([]);
+  const { user, sessionLoaded } = useClientSession();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [published, setPublished] = useState(false);
+  const [query, setQuery] = useState("");
+  const matching = projects.filter(p =>
+    [p.title, p.tagline, p.techStack, p.hackathonName, p.user?.name]
+      .join(" ").toLowerCase().includes(query.trim().toLowerCase())
+  );
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
@@ -20,15 +42,26 @@ export default function ShowcasePage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const loadProjects = () => {
-    fetch("/api/showcase")
-      .then((r) => (r.ok ? r.json() : { projects: [] }))
-      .then((d) => setProjects(Array.isArray(d.projects) ? d.projects : []))
-      .finally(() => setLoading(false));
-  };
+  async function loadProjects(signal?: AbortSignal) {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const response = await fetch("/api/showcase", { signal, cache: "no-store" });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (!Array.isArray(data.projects)) throw new Error();
+      if (!signal?.aborted) setProjects(data.projects);
+    } catch {
+      if (!signal?.aborted) setFailed(true);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    loadProjects();
+    const controller = new AbortController();
+    void loadProjects(controller.signal);
+    return () => controller.abort();
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -41,13 +74,16 @@ export default function ShowcasePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
+      if (res.status === 401) throw new Error("Your session expired. Sign in again in another tab, then retry.");
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Sign in required to publish projects.");
+      setQuery("");
+      setPublished(true);
       setShowForm(false);
       setForm({ title: "", tagline: "", description: "", techStack: "", repoUrl: "", demoUrl: "", hackathonName: "" });
       loadProjects();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not publish. Please retry.");
     } finally {
       setSubmitting(false);
     }
@@ -61,86 +97,116 @@ export default function ShowcasePage() {
             <Code className="w-3.5 h-3.5" />
             <span>STUDENT INNOVATION SHOWCASE</span>
           </div>
-          <h1 className="text-2xl sm:text-4xl font-bold text-[#F5F1E8]">Student Built Projects &amp; Demos</h1>
+          <h1 className="text-2xl sm:text-4xl font-bold text-[#F5F1E8]">Student projects and demos</h1>
           <p className="text-xs sm:text-sm text-[#A9AAA5] max-w-2xl">
-            Real student software engineering projects, hackathon MVPs, and open-source tools published across the NIMBLUX builder ecosystem.
+            See what students built, explore their code and try live demos.
           </p>
         </div>
 
+        {sessionLoaded && !user ? (
+          <Link href="/login?redirect=%2Fshowcase" className="rounded-xl bg-[#D8B77A] text-[#090B0B] px-5 py-3 font-semibold text-sm text-center">Sign in to publish</Link>
+        ) : (
         <button
+          disabled={!sessionLoaded || submitting}
+          aria-expanded={showForm}
           type="button"
-          onClick={() => setShowForm(!showForm)}
+          onClick={() => { setPublished(false); setShowForm(!showForm); }}
           className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-[#D8B77A] hover:bg-[#E7D5B2] text-[#090B0B] text-xs font-semibold flex-shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{showForm ? "Close Form" : "Publish Project"}</span>
-        </button>
+        </button>)}
       </div>
 
-      {showForm && (
+      {published && <p role="status">Project published successfully.</p>}
+      {showForm && user && (
         <form onSubmit={handleSubmit} className="p-6 rounded-2xl bg-[#111615] border border-white/[0.08] space-y-4">
           <h2 className="text-base font-semibold text-[#F5F1E8]">Publish to Student Showcase</h2>
-          {error && <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">{error}</div>}
+          {error && <div role="alert" className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">{error}</div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input type="text" required placeholder="Project Title *" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8]" />
-            <input type="text" required placeholder="Short Tagline *" value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} className="px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8]" />
-            <input type="text" required placeholder="Tech Stack (e.g., Next.js, Python, Postgres) *" value={form.techStack} onChange={(e) => setForm({ ...form, techStack: e.target.value })} className="px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8]" />
-            <input type="text" placeholder="Hackathon / Program (optional)" value={form.hackathonName} onChange={(e) => setForm({ ...form, hackathonName: e.target.value })} className="px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8]" />
-            <input type="url" placeholder="GitHub Repo URL" value={form.repoUrl} onChange={(e) => setForm({ ...form, repoUrl: e.target.value })} className="px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8]" />
-            <input type="url" placeholder="Live Demo URL" value={form.demoUrl} onChange={(e) => setForm({ ...form, demoUrl: e.target.value })} className="px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8]" />
+            <label className="min-w-0 block text-sm font-medium">Project Title *
+              <input type="text" required  value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={140} className="mt-1 block w-full min-w-0 px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-base text-[#F5F1E8]" />
+            </label>
+            <label className="min-w-0 block text-sm font-medium">Short Tagline *
+              <input type="text" required  value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} maxLength={220} className="mt-1 block w-full min-w-0 px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-base text-[#F5F1E8]" />
+            </label>
+            <label className="min-w-0 block text-sm font-medium">Tech Stack (e.g., Next.js, Python, Postgres) *
+              <input type="text" required  value={form.techStack} onChange={(e) => setForm({ ...form, techStack: e.target.value })} maxLength={250} className="mt-1 block w-full min-w-0 px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-base text-[#F5F1E8]" />
+            </label>
+            <label className="min-w-0 block text-sm font-medium">Hackathon / Program (optional)
+              <input type="text"  value={form.hackathonName} onChange={(e) => setForm({ ...form, hackathonName: e.target.value })} maxLength={120} className="mt-1 block w-full min-w-0 px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-base text-[#F5F1E8]" />
+            </label>
+            <label className="min-w-0 block text-sm font-medium">GitHub Repo URL
+              <input type="url" placeholder="https://…" value={form.repoUrl} onChange={(e) => setForm({ ...form, repoUrl: e.target.value })} maxLength={2048} className="mt-1 block w-full min-w-0 px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-base text-[#F5F1E8]" />
+            </label>
+            <label className="min-w-0 block text-sm font-medium">Live Demo URL
+              <input type="url" placeholder="https://…" value={form.demoUrl} onChange={(e) => setForm({ ...form, demoUrl: e.target.value })} maxLength={2048} className="mt-1 block w-full min-w-0 px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-base text-[#F5F1E8]" />
+            </label>
           </div>
-          <textarea rows={3} required placeholder="Architecture, problem solved, and real testing highlights *" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-xs text-[#F5F1E8]" />
+            <label className="min-w-0 block text-sm font-medium">Architecture, problem solved, and real testing highlights *
+              <textarea rows={3} required  value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={4000} className="mt-1 block w-full min-w-0 w-full px-3 py-2 rounded-lg bg-[#090B0B] border border-white/[0.08] text-base text-[#F5F1E8]" />
+            </label>
           <button type="submit" disabled={submitting} className="px-5 py-2.5 rounded-xl bg-[#D8B77A] text-[#090B0B] text-xs font-semibold disabled:opacity-50">
             {submitting ? "Publishing..." : "Publish Project"}
           </button>
         </form>
       )}
 
+      {projects.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <input type="search" aria-label="Search projects" placeholder="Search projects, builders or tools"
+            className="w-full sm:max-w-md rounded-xl border border-white/10 bg-[#111615] px-4 py-3 text-base text-[#F5F1E8]"
+            value={query} onChange={e => setQuery(e.target.value)} />
+          <span role="status" className="text-sm">{matching.length} {matching.length === 1 ? "project" : "projects"}</span>
+        </div>
+      )}
       {loading ? (
-        <div className="py-12 flex justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-[#D8B77A] border-t-transparent animate-spin" />
-        </div>
-      ) : projects.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl bg-[#111615] border border-white/[0.08] text-xs text-[#A9AAA5]">
-          No student showcase projects published yet. Click &ldquo;Publish Project&rdquo; above to share the first build!
-        </div>
+        <p role="status" className="py-12 text-center">Loading projects…</p>
+      ) : failed ? (
+        <div role="alert">Could not load projects. <button className="p-3 underline" onClick={() => loadProjects()}>Try again</button></div>
+      ) : !projects.length ? (
+        <p className="p-8 text-center">No projects yet. Be the first to share a build.</p>
+      ) : !matching.length ? (
+        <p>No matching projects. <button className="p-3 underline" onClick={() => setQuery("")}>Clear search</button></p>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {projects.map((p) => (
-            <div key={p.id} className="p-5 rounded-2xl bg-[#111615] border border-white/[0.08] flex flex-col justify-between space-y-4">
-              <div className="space-y-2">
-                {p.hackathonName && (
-                  <span className="inline-block px-2 py-0.5 rounded bg-[#D8B77A]/15 text-[#D8B77A] text-[10px] font-mono">
-                    {p.hackathonName}
-                  </span>
+        <div className={matching.length === 1 ? "max-w-3xl" : "grid grid-cols-1 lg:grid-cols-2 gap-5 items-start"}>
+          {matching.map(p => (
+            <article key={p.id} className="min-w-0 [overflow-wrap:anywhere] p-5 sm:p-7 rounded-2xl bg-[#111615] border border-white/10 space-y-4">
+              <header>
+                {p.hackathonName && <p className="text-sm text-[#A9AAA5]">{p.hackathonName}</p>}
+                <h2 className="text-2xl font-bold text-[#F5F1E8]">{p.title}</h2>
+                <p className="mt-1 text-base text-[#A9AAA5]">{p.tagline}</p>
+              </header>
+              <div className="flex flex-wrap gap-2">
+                {Array.from(new Set(p.techStack.split(",").map(t => t.trim()).filter(Boolean))).map(t => (
+                  <span key={t} className="max-w-full rounded-lg bg-[#D8B77A]/15 px-3 py-1 text-xs font-medium">{t}</span>
+                ))}
+              </div>
+              <div className="text-sm leading-6 whitespace-pre-line">
+                {p.description.length > 210 ? (
+                  <details className="group">
+                    <summary className="cursor-pointer">
+                      <span className="group-open:hidden">{p.description.slice(0,210)}… </span>
+                      <span className="underline group-open:hidden">Read more</span>
+                      <span className="hidden underline group-open:inline">Show less</span>
+                    </summary>
+                    <p className="mt-2">{p.description}</p>
+                  </details>
+                ) : <p>{p.description}</p>}
+              </div>
+              <p className="text-sm text-[#A9AAA5]">{[p.user?.name, p.user?.college].filter(Boolean).join(" · ")}</p>
+              <div className="flex flex-wrap gap-3">
+                {p.demoUrl && isProjectLink(p.demoUrl) && (
+                  /^https?:\/\/(www\.)?careerlense\.xyz\/?$/i.test(p.demoUrl.trim()) ? (
+                    <span className="py-3 text-sm">Demo temporarily unavailable</span>
+                  ) :
+                  <a href={p.demoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#D8B77A] text-[#090B0B] font-semibold text-sm">Live demo <ExternalLink size={16}/></a>
                 )}
-                <h3 className="text-base font-semibold text-[#F5F1E8]">{p.title}</h3>
-                <p className="text-xs text-[#D8B77A]">{p.tagline}</p>
-                <p className="text-xs text-[#A9AAA5] line-clamp-3">{p.description}</p>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {String(p.techStack || "").split(",").slice(0, 4).map((t: string) => (
-                    <span key={t} className="px-2 py-0.5 rounded bg-white/[0.05] text-[10.5px] font-mono text-[#A9AAA5]">{t.trim()}</span>
-                  ))}
-                </div>
+                {p.repoUrl && isProjectLink(p.repoUrl) && (
+                  <a href={p.repoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-current font-semibold text-sm"><Github size={16}/> Source code</a>
+                )}
               </div>
-
-              <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
-                <span className="text-[#7E807B] truncate">{p.user?.name} • {p.user?.college || "Student"}</span>
-                <div className="flex items-center space-x-2">
-                  {p.repoUrl && isSafeUrl(p.repoUrl) && (
-                    <a href={p.repoUrl} target="_blank" rel="noopener noreferrer" className="text-[#A9AAA5] hover:text-[#F5F1E8]" title="Source Code">
-                      <Github className="w-4 h-4" />
-                    </a>
-                  )}
-                  {p.demoUrl && isSafeUrl(p.demoUrl) && (
-                    <a href={p.demoUrl} target="_blank" rel="noopener noreferrer" className="text-[#D8B77A] hover:underline inline-flex items-center space-x-1">
-                      <span>Demo</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
+            </article>
           ))}
         </div>
       )}

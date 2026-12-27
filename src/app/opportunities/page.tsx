@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { normalizeDiscoveryParams } from "@/lib/discovery-query-limits";
 import { serializeJsonLd } from "@/lib/json-ld";
 import React from "react";
@@ -178,6 +179,24 @@ export default async function OpportunitiesPage({ searchParams: searchParamsProm
     return qs ? `/opportunities?${qs}` : "/opportunities";
   };
 
+  if (res.data && totalCount > 0 && pageNum > totalPages) redirect(buildPageHref(totalPages));
+
+  function chipHref(slug: string) {
+    const params = new URLSearchParams(searchParams);
+    params.delete("page");
+    if (slug === "free") {
+      params.delete("paid");
+      if (normalizedFee === "free") params.delete("fee");
+      else params.set("fee", "free");
+    } else if (slug === "all") {
+      params.delete("category");
+    } else {
+      params.set("category", slug);
+    }
+    const query = params.toString();
+    return query ? "/opportunities?" + query : "/opportunities";
+  }
+
   const buildDeadlineStatusHref = (nextDeadline: "open" | "all") => {
     const params = new URLSearchParams();
     Object.entries(searchParams).forEach(([k, v]) => {
@@ -224,25 +243,25 @@ export default async function OpportunitiesPage({ searchParams: searchParamsProm
         className="mb-4 flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {[
-          { name: "All", slug: "all", href: "/opportunities?deadline=open" },
-          { name: "Free only", slug: "free", href: "/opportunities?fee=free&deadline=open&sort=deadline" },
+          { name: "All categories", slug: "all", href: chipHref("all") },
+          { name: normalizedFee === "free" ? "Free only ×" : "Free only", slug: "free", href: chipHref("free") },
           ...CATEGORIES.filter((c) => c.slug !== "other").map((c) => ({
             name: c.name,
             slug: c.slug,
-            href: `/opportunities?category=${c.slug}&deadline=open`,
+            href: chipHref(c.slug),
           })),
         ].map((chip) => {
           const active =
             chip.slug === "free"
               ? normalizedFee === "free"
               : chip.slug === "all"
-                ? normalizedCategory === "all" && normalizedFee !== "free"
+                ? normalizedCategory === "all"
                 : normalizedCategory === chip.slug;
           return (
             <Link
               key={chip.slug}
               href={chip.href}
-              aria-current={active ? "page" : undefined}
+              aria-current={active && chip.slug !== "free" ? "page" : undefined}
               className={`flex-shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
                 active
                   ? "bg-[#D8B77A] text-[#090B0B] border-[#D8B77A]"
@@ -304,7 +323,7 @@ export default async function OpportunitiesPage({ searchParams: searchParamsProm
         <div className="listing-results min-w-0 lg:col-span-3">
           <h2 className="sr-only">Matching opportunities</h2>
           <div className="listing-summary flex flex-col sm:flex-row sm:items-center justify-between mb-6 pb-3 border-b border-white/[0.08] text-xs text-[#A9AAA5] font-mono gap-3">
-            <div>
+            <div role="status">
               Showing <span className="font-bold text-[#F5F1E8]">{opportunities.length}</span> of{" "}
               <span className="font-bold text-[#F5F1E8]">{totalCount}</span> opportunities
             </div>
