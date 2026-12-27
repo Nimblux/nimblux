@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import SearchBar from "@/components/filters/SearchBar";
 import FilterSidebar from "@/components/filters/FilterSidebar";
+import ListingView from "@/components/cards/ListingView";
 import OpportunityCard from "@/components/cards/OpportunityCard";
 import DiscoveryStatusBanner from "@/components/common/DiscoveryStatusBanner";
 import SavedSearchesStrip from "@/components/opportunities/SavedSearchesStrip";
@@ -300,9 +301,9 @@ export default async function OpportunitiesPage({ searchParams: searchParamsProm
           />
         </div>
 
-        <div className="lg:col-span-3">
+        <div className="listing-results min-w-0 lg:col-span-3">
           <h2 className="sr-only">Matching opportunities</h2>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 pb-3 border-b border-white/[0.08] text-xs text-[#A9AAA5] font-mono gap-3">
+          <div className="listing-summary flex flex-col sm:flex-row sm:items-center justify-between mb-6 pb-3 border-b border-white/[0.08] text-xs text-[#A9AAA5] font-mono gap-3">
             <div>
               Showing <span className="font-bold text-[#F5F1E8]">{opportunities.length}</span> of{" "}
               <span className="font-bold text-[#F5F1E8]">{totalCount}</span> opportunities
@@ -330,6 +331,7 @@ export default async function OpportunitiesPage({ searchParams: searchParamsProm
                 Include Closed
               </Link>
             </div>
+            {opportunities.length > 0 && <ListingView />}
           </div>
 
           {res.status === "stale_fallback" && (
@@ -381,7 +383,7 @@ export default async function OpportunitiesPage({ searchParams: searchParamsProm
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="listing-grid grid grid-cols-1 md:grid-cols-2 gap-5">
                 {opportunities.map((opp) => (
                   <OpportunityCard
                     key={opp.id}

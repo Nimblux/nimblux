@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import CategoryArt from "./CategoryArt";
 import {
   Clock,
   Bookmark,
@@ -241,23 +242,19 @@ export default function OpportunityCard({
           : "border-white/[0.08] hover:border-white/[0.15] shadow-soft"
       } ${isExpired ? "opacity-80" : ""}`}
     >
-      {/* Featured Badge */}
-      {opportunity.featured && !isExpired && (
-        <div className="absolute top-0 right-0 z-10">
-          <div className="flex items-center space-x-1 px-2.5 py-0.5 bg-[#D8B77A] text-[#090B0B] text-[9.5px] font-sans font-bold tracking-wider uppercase rounded-bl-[10px]">
-            <Sparkles className="w-2.5 h-2.5" />
-            <span>Featured</span>
-          </div>
-        </div>
-      )}
-
       {/* Main Card Body */}
       <div className="nmx-card-body p-5 space-y-3">
         <div className="nmx-card-identity space-y-3">
+          <div className="listing-kicker">
+            <span>{opportunity.category.replace(/-/g, " ")}</span>
+            {opportunity.featured && !isExpired && (
+              <span className="listing-featured"><Sparkles size={14} aria-hidden="true" /> Featured</span>
+            )}
+          </div>
         {/* Organization Header */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-11 h-11 rounded-lg bg-[#0E1110] border border-white/[0.08] flex items-center justify-center p-1.5 shadow-sm overflow-hidden flex-shrink-0">
+            <div className="listing-logo w-11 h-11 rounded-lg bg-[#0E1110] border border-white/[0.08] flex items-center justify-center p-1.5 shadow-sm overflow-hidden flex-shrink-0">
               {opportunity.logo && !logoError ? (
                 <img
                   src={opportunity.logo}
@@ -268,15 +265,13 @@ export default function OpportunityCard({
                   onError={() => setLogoError(true)}
                 />
               ) : (
-                <div className="w-full h-full rounded-[7px] bg-[#151A18] flex items-center justify-center font-bold text-[#D8B77A] text-xs font-sans">
-                  {opportunity.organization.slice(0, 2).toUpperCase()}
-                </div>
+                <CategoryArt category={opportunity.category} />
               )}
             </div>
 
             <div className="min-w-0">
               <div className="flex items-center space-x-1.5">
-                <span className="font-semibold text-sm text-[#F5F1E8] truncate">
+                <span title={opportunity.organization} className="font-semibold text-sm text-[#F5F1E8] truncate">
                   {opportunity.organization}
                 </span>
                 {!isUnverifiedState ? (
@@ -290,9 +285,6 @@ export default function OpportunityCard({
                 )}
               </div>
               <div className="nmx-card-meta flex flex-wrap items-center gap-1.5 mt-1">
-                <span className="text-xs font-medium text-[#A9AAA5] capitalize">
-                  {opportunity.category.replace(/-/g, " ")}
-                </span>
                 <span className="text-xs text-[#A9AAA5]">
                   {modeBadge.label}
                 </span>
@@ -306,7 +298,7 @@ export default function OpportunityCard({
             </div>
           </div>
 
-          <div className="flex items-center space-x-1 flex-shrink-0 pt-1">
+          <div className="listing-tools flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={handleShare}
@@ -337,16 +329,16 @@ export default function OpportunityCard({
         {/* Opportunity Title */}
         <Link
           href={`/opportunity/${opportunity.slug}`} prefetch={false}
-          className="block group/title focus:outline-none"
+          className="listing-title block group/title"
         >
-          <h3 className="font-bold text-lg text-[#F5F1E8] group-hover/title:underline decoration-1 underline-offset-4 transition-colors line-clamp-2 leading-snug">
+          <h3 className="font-bold text-lg text-[#F5F1E8] group-hover/title:underline decoration-1 underline-offset-4 leading-snug">
             {opportunity.title}
           </h3>
         </Link>
         </div>
 
         {/* Fee + deadline urgency badges (decision info first) */}
-        <div className="flex flex-wrap items-center gap-1.5" aria-label="Fee and deadline">
+        <div className="listing-facts flex flex-wrap items-center gap-1.5" aria-label="Fee and deadline">
           <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-bold border ${feePillCls}`}>
             {financial.feeLabel}
           </span>
@@ -382,7 +374,7 @@ export default function OpportunityCard({
 
         {/* Skills Tags */}
         {skillsList.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="listing-skills flex flex-wrap gap-1.5">
             {skillsList.map((skill) => (
               <span
                 key={skill}
@@ -395,7 +387,7 @@ export default function OpportunityCard({
         )}
 
         {/* Source & Last Checked Metadata */}
-        <div className="flex items-center justify-between text-xs text-[#7E807B] font-sans pt-1 gap-2">
+        <div className="listing-source flex items-center justify-between text-xs text-[#7E807B] font-sans pt-1 gap-2">
           <span className="inline-flex items-center space-x-1 truncate">
             <Globe className="w-3 h-3 text-[#7E807B] flex-shrink-0" />
             <span className="truncate">{sourceLabel}</span>

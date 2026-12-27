@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import HackathonCard from "@/components/cards/HackathonCard";
+import ListingView from "@/components/cards/ListingView";
 import OpportunityCard from "@/components/cards/OpportunityCard";
 import {
   filterHackathonCatalog,
@@ -81,7 +82,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
   );
 
   return (
-    <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+    <div className="listing-results min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
       {/* A quiet, content-first directory heading; no decorative gradient. */}
       <section data-category="hackathons" className="nmx-hackathon-hero nmx-listing-hero rounded-2xl bg-charcoal-card border border-charcoal-cardBorder p-6 sm:p-8">
         <Link href="/opportunities" className="text-sm text-ivory-500 hover:underline">All opportunities</Link>
@@ -203,7 +204,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
       </section>
 
       {/* 3. RESULTS SUMMARY */}
-      <div className="flex items-center justify-between pb-2 border-b border-charcoal-cardBorder text-sm text-ivory-500">
+      <div className="listing-summary flex items-center justify-between pb-2 border-b border-charcoal-cardBorder text-sm text-ivory-500">
         <div role="status">
           Showing <span className="font-bold text-ivory-100">{openEntries.length}</span> open
           {pastEntries.length > 0 && <> · {pastEntries.length} past/closed</>} hackathons
@@ -213,6 +214,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
             Filtered by query: <span className="text-bronze-300">"{searchQuery}"</span>
           </div>
         )}
+        {filtered.length > 0 && <ListingView />}
       </div>
 
       {/* 4. HACKATHONS GRID */}
@@ -242,7 +244,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
           {openEntries.length > 0 && (
             <section aria-label="Open and upcoming hackathons">
               <h2 className="text-xl font-bold text-ivory-100 mb-4">Open &amp; Upcoming</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div className="listing-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {openEntries.map(renderEntry)}
               </div>
             </section>
@@ -250,7 +252,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
           {pastEntries.length > 0 && (
             <section aria-label="Past and closed hackathons">
               <h2 className="text-lg font-bold text-ivory-400 mb-5">Past &amp; Closed</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div className="listing-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {pastEntries.map(renderEntry)}
               </div>
             </section>
