@@ -200,7 +200,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
       <div className="listing-summary flex items-center justify-between pb-2 border-b border-charcoal-cardBorder text-sm text-ivory-500">
         <div role="status" className="hack-count">
           <span>{openEntries.length} open</span>
-          {pastEntries.length > 0 && <span>{pastEntries.length} other</span>}
+          {pastEntries.length > 0 && <span>{pastEntries.length} inactive</span>}
         </div>
         {filtered.length > 0 && <ListingView />}
       </div>
