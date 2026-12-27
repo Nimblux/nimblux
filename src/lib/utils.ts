@@ -140,7 +140,7 @@ export function deriveTimelineDisplay(opp: {
     };
   }
 
-  const daysInfo = getDaysRemaining(dl!);
+  const daysInfo = getDaysRemaining(dl!, tz);
   const formattedPrimary = hasExplicitCutoffTime
     ? formatDateTimeIst(dl!, tz)
     : `${formatDate(dl!, tz)} (${tz === "Asia/Kolkata" ? "IST" : tz})`;
@@ -164,7 +164,7 @@ export function deriveTimelineDisplay(opp: {
   };
 }
 
-export function getDaysRemaining(date: string | Date | null | undefined): {
+export function getDaysRemaining(date: string | Date | null | undefined, timeZone = "Asia/Kolkata"): {
   days: number;
   text: string;
   isUrgent: boolean;
@@ -179,13 +179,21 @@ export function getDaysRemaining(date: string | Date | null | undefined): {
   if (diffMs < 0) {
     return { days: -1, text: "Closed", isUrgent: false, isExpired: true };
   }
-  const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-
-  if (days <= 1 && d.getTime() - now.getTime() <= 24 * 60 * 60 * 1000) {
-    return { days: 0, text: "Closes today", isUrgent: true, isExpired: false };
+  // Count calendar dates in the displayed time zone, even across midnight or DST.
+  if (!Number.isFinite(diffMs)) {
+    return { days: 0, text: "No deadline", isUrgent: false, isExpired: false };
   }
-  if (days === 1) {
-    return { days: 1, text: "1 day left", isUrgent: true, isExpired: false };
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    year: "numeric", month: "numeric", day: "numeric", timeZone,
+  });
+  const dayNumber = (value: Date) => {
+    const parts = formatter.formatToParts(value);
+    const part = (key: string) => Number(parts.find((p) => p.type === key)?.value);
+    return Date.UTC(part("year"), part("month") - 1, part("day")) / 86400000;
+  };
+  const days = dayNumber(d) - dayNumber(now);
+  if (days <= 1) {
+    return { days, text: days === 0 ? "Closes today" : "Closes tomorrow", isUrgent: true, isExpired: false };
   }
   if (days <= 3) {
     return { days, text: `${days} days left`, isUrgent: true, isExpired: false };

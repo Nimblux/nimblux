@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import "../styles/discover.css";
 import "../styles/listings.css";
+import "../styles/hackathons.css";
 import PublicShell from "@/components/layout/PublicShell";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
