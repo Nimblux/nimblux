@@ -203,7 +203,7 @@ export default function HackathonDetailClient({
   ];
 
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
+    <div className="hosted-hackathon min-h-screen py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
       {/* Breadcrumb Navigation */}
       <nav aria-label="Breadcrumb" className="flex items-center space-x-2 text-xs font-mono text-ivory-500">
         <Link href="/hackathons" className="hover:text-ivory-200 transition-colors">
@@ -311,7 +311,7 @@ export default function HackathonDetailClient({
           </div>
 
           {/* Key Metrics Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-charcoal-900 border border-charcoal-cardBorder">
+          <div className="event-stats grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-charcoal-900 border border-charcoal-cardBorder">
             <div>
               <div className="text-[10px] font-mono uppercase tracking-wider text-ivory-500">
                 Prize Pool
@@ -319,7 +319,7 @@ export default function HackathonDetailClient({
               <div className="text-sm sm:text-base font-bold text-amber-300 font-mono mt-0.5">
                 {hackathon.totalPrizePool
                   ? formatCurrency(hackathon.totalPrizePool, hackathon.prizeCurrency)
-                  : "Certificates & Swag"}
+                  : "Not announced"}
               </div>
             </div>
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import CategoryArt from "@/components/cards/CategoryArt";
 import { useSearchParams } from "next/navigation";
 import {
   Building2,
@@ -168,6 +169,10 @@ export default function OpportunityDetailClient({
     </Link>
   );
 
+  const isHackathon = opportunity.category.toLowerCase() === "hackathons";
+  const awards = [opportunity.prize1st, opportunity.prize2nd, opportunity.prize3rd];
+  const hasAwards = awards.some((award) => award?.trim());
+  const hasPrizeDetails = Boolean(opportunity.totalPrizePool?.trim() || hasAwards || opportunity.prizeSpecial?.trim() || opportunity.prizeDetails?.trim());
   const categoryMeta = CATEGORIES.find(
     (c) => c.slug.toLowerCase() === opportunity.category.toLowerCase()
   ) || {
@@ -376,7 +381,7 @@ export default function OpportunityDetailClient({
     : [];
 
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <div data-category={opportunity.category} className="opportunity-detail min-h-screen py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       {/* Breadcrumbs */}
       <nav aria-label="Breadcrumb" className="flex items-center space-x-2 text-xs font-mono text-[#A9AAA5] mb-6">
         <Link href="/opportunities" className="hover:text-[#F5F1E8] transition-colors">
@@ -396,18 +401,20 @@ export default function OpportunityDetailClient({
       {/* Main Grid: Left Details + Right Sticky Action Sidebar */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* Left Column */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="rounded-[18px] bg-[#111615] p-6 sm:p-8 border border-white/[0.08] shadow-card">
+        <div className="min-w-0 lg:col-span-2 space-y-6">
+          <div className="event-body rounded-[18px] bg-[#111615] p-6 sm:p-8 border border-white/[0.08] shadow-card">
             {/* Header: Org Logo, Verified, Category, Title */}
-            <div className="flex flex-col sm:flex-row sm:items-start gap-4 mb-6">
-              <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-[12px] bg-[#0E1110] border border-white/[0.08] p-2 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-sm">
+            <div className="event-intro flex flex-col sm:flex-row sm:items-start gap-4 mb-6">
+              <div className="event-mark w-16 h-16 sm:w-18 sm:h-18 rounded-[12px] bg-[#0E1110] border border-white/[0.08] p-2 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-sm">
                 {opportunity.logo && !logoError ? (
                   <img
                     src={opportunity.logo}
                     alt={opportunity.organization}
-                    className="w-full h-full object-cover rounded-[8px]"
+                    className="w-full h-full object-contain rounded-[8px]"
                     onError={() => setLogoError(true)}
                   />
+                ) : isHackathon ? (
+                  <CategoryArt category="hackathons" />
                 ) : (
                   <div className="w-full h-full rounded-[8px] bg-[#151A18] flex items-center justify-center font-bold text-[#D8B77A] text-lg font-mono">
                     {opportunity.organization.slice(0, 2).toUpperCase()}
@@ -415,7 +422,7 @@ export default function OpportunityDetailClient({
                 )}
               </div>
 
-              <div className="flex-1 space-y-1.5">
+              <div className="event-heading min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href={`/organizer/${slugify(opportunity.organization)}`}
@@ -438,7 +445,7 @@ export default function OpportunityDetailClient({
                     <span>{categoryMeta.name}</span>
                   </span>
                   <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-medium ${modeBadge.className}`}
+                    className={`event-mode inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-medium ${modeBadge.className}`}
                   >
                     {modeBadge.label}
                   </span>
@@ -447,11 +454,14 @@ export default function OpportunityDetailClient({
                 <h1 className="font-semibold text-2xl sm:text-3xl text-[#F5F1E8] leading-snug tracking-tight">
                   {opportunity.title}
                 </h1>
+                {isHackathon && opportunity.location?.trim() && opportunity.location.trim().toLowerCase() !== modeBadge.label.toLowerCase() && (
+                  <p className="event-location"><MapPin size={16} aria-hidden="true" />{opportunity.location}</p>
+                )}
               </div>
             </div>
 
             {/* Quick Metadata Stats Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-[12px] bg-[#0E1110] border border-white/[0.06] mb-6">
+            <div className="event-stats grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-[12px] bg-[#0E1110] border border-white/[0.06] mb-6">
               <div>
                 <div className="text-[10.5px] font-mono text-[#7E807B] uppercase tracking-wider">
                   {opportunity.stipend
@@ -481,7 +491,7 @@ export default function OpportunityDetailClient({
                     ? financial.feeLabel
                     : ["INTERNSHIP", "INTERNSHIPS", "JOB", "JOBS", "APPRENTICESHIP", "FELLOWSHIP", "FELLOWSHIPS"].includes(oppType)
                     ? "Comp. not disclosed"
-                    : "Pay not specified"}
+                    : null}
                 </div>
               </div>
 
@@ -489,7 +499,7 @@ export default function OpportunityDetailClient({
                 <div className="text-[10.5px] font-mono text-[#7E807B] uppercase tracking-wider">
                   {isNativeQuiz ? "Registration Cutoff" : timeline.primaryLabel}
                 </div>
-                <div className="text-xs sm:text-sm font-bold text-[#F5F1E8] mt-0.5 font-mono truncate">
+                <div className="text-xs sm:text-sm font-bold text-[#F5F1E8] mt-0.5 font-mono">
                   {isNativeQuiz ? formatDateTimeIst(new Date(REGISTRATION_CLOSE - 1000)) : timeline.primaryValue}
                 </div>
               </div>
@@ -498,7 +508,7 @@ export default function OpportunityDetailClient({
                 <div className="text-[10.5px] font-mono text-[#7E807B] uppercase tracking-wider">
                   Last Checked
                 </div>
-                <div className="text-xs sm:text-sm font-bold text-[#F5F1E8] mt-0.5 truncate font-mono">
+                <div className="text-xs sm:text-sm font-bold text-[#F5F1E8] mt-0.5 font-mono">
                   {lastCheckedDate ? formatDate(lastCheckedDate) : "Not recorded"}
                 </div>
               </div>
@@ -602,8 +612,8 @@ export default function OpportunityDetailClient({
             )}
 
             {/* Reusable Prize Pool Section */}
-            {(opportunity.hasPrizePool || opportunity.totalPrizePool || opportunity.prize1st) && (
-              <div className="p-6 rounded-[14px] bg-gradient-to-br from-[#0E1110] via-[#111615] to-[#0E1110] border border-white/[0.08] my-6 space-y-4">
+            {hasPrizeDetails && (
+              <div className="event-prizes p-5 rounded-[14px] bg-[#0E1110] border border-white/[0.08] my-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
                   <div className="flex items-center space-x-2">
                     <Trophy className="w-5 h-5 text-[#D8B77A]" />
@@ -618,7 +628,10 @@ export default function OpportunityDetailClient({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {opportunity.prizeDetails?.trim() && (
+                  <p className="whitespace-pre-line leading-relaxed">{opportunity.prizeDetails}</p>
+                )}
+                {hasAwards && <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {opportunity.prize1st && (
                     <div className="p-4 rounded-[10px] bg-[#090B0B] border border-[#D8B77A]/30 text-center space-y-1">
                       <div className="text-xl">🥇</div>
@@ -646,7 +659,7 @@ export default function OpportunityDetailClient({
                       </div>
                     </div>
                   )}
-                </div>
+                </div>}
 
                 {opportunity.prizeSpecial && (
                   <div className="p-3 rounded-[10px] bg-[#090B0B] border border-white/[0.06] text-xs text-[#A9AAA5] flex items-center space-x-2">
@@ -688,9 +701,9 @@ export default function OpportunityDetailClient({
             {/* Section: Full Description */}
             <div className="space-y-3 pt-4 border-t border-white/[0.06]">
               <h2 className="font-bold text-base text-[#F5F1E8]">
-                About the Opportunity
+                {isHackathon ? "About the hackathon" : "About the Opportunity"}
               </h2>
-              <div className="text-xs sm:text-sm text-[#A9AAA5] leading-relaxed whitespace-pre-line">
+              <div className="event-description text-xs sm:text-sm text-[#A9AAA5] leading-relaxed whitespace-pre-line">
                 {opportunity.description}
               </div>
             </div>
@@ -787,7 +800,7 @@ export default function OpportunityDetailClient({
         </div>
 
         {/* Right Sticky Sidebar */}
-        <div className="lg:col-span-1 space-y-5 lg:sticky lg:top-24">
+        <div className="event-actions min-w-0 lg:col-span-1 space-y-5 lg:sticky lg:top-24">
           <div className="rounded-[18px] bg-[#111615] p-6 border border-white/[0.08] space-y-4 shadow-card">
             {isExpired && !isNativeQuiz && (
               <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs flex items-start space-x-2">
@@ -1104,7 +1117,7 @@ export default function OpportunityDetailClient({
       />
 
       {/* Sticky Mobile Bottom Apply Bar */}
-      <div className="lg:hidden fixed bottom-[56px] left-0 right-0 z-30 bg-[#111615]/95 backdrop-blur-md border-t border-white/[0.1] px-4 py-2.5 flex items-center justify-between gap-3">
+      <div className="event-mobile-action lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#111615]/95 backdrop-blur-md border-t border-white/[0.1] px-4 py-2.5 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-xs font-semibold text-[#F5F1E8] truncate">{opportunity.title}</div>
           <div className="text-[10.5px] font-mono text-[#A9AAA5]">

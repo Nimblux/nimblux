@@ -1,0 +1,127 @@
+/* Catalog and registration pages share the same typography and accent. */
+.hack-intro {
+  display:flex;
+  gap:1.25rem;
+  align-items:center;
+  padding:1.5rem;
+  border:1px solid #8386a342;
+  border-radius:20px;
+}
+.hack-intro img { flex:none; }
+.hack-intro h1,.hosted-hackathon h1,.event-heading h1 {
+  font-family:var(--nmx-display-font);
+  font-weight:750;
+  letter-spacing:-.035em;
+  line-height:1.18;
+  text-wrap:balance;
+}
+.hack-intro h1 { font-size:clamp(1.65rem,3vw,2.25rem); margin:.36rem 0; }
+.hack-intro p { font-size:.94rem; line-height:1.5; }
+.hack-intro a { font-size:.875rem; font-weight:650; }
+.hack-host {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  margin-left:auto;
+  flex:none;
+  border:1px solid #8479d766;
+  border-radius:12px;
+  padding:11px 15px;
+}
+html.light .hack-host { background:white; color:#4136b9!important; }
+.hack-catalog .nmx-hackathon-controls :is(input,select) { width:100%; min-width:0; min-height:44px; }
+.hack-catalog .nmx-hackathon-controls :is(input,select):focus-visible { outline:2px solid #6254d8; outline-offset:2px; }
+.hack-pills button { border-radius:24px; min-height:38px; padding:6px 14px; font-weight:600; }
+html.light .hack-catalog .hack-pills button[aria-pressed="true"] { color:#fff!important; background:#4f46da!important; border-color:#4f46da!important; }
+html.light .hack-catalog .hack-pills button[aria-pressed="false"] { color:#414762!important; background:#f6f7fc!important; }
+.hack-reset { text-decoration:underline; text-underline-offset:3px; }
+.hack-count { display:flex; gap:12px; align-items:center; font-weight:600; }
+.hack-count span:first-child { display:inline-flex; align-items:center; gap:7px; }
+.hack-count span:first-child::before { content:""; width:8px; height:8px; border-radius:50%; background:#17986b; box-shadow:0 0 0 4px #17986b16; }
+.hack-catalog .listing-summary { padding:0 3px; border:0; }
+.hack-catalog h2 { font-family:var(--nmx-display-font); letter-spacing:-.02em; }
+.hack-catalog .listing-grid { gap:16px; }
+.hack-catalog .listing-kicker { display:none; }
+.hack-catalog .listing-kicker:has(.listing-featured) { display:flex; }
+.hack-catalog .listing-kicker:has(.listing-featured) > :first-child { display:none; }
+.hack-catalog .listing-title h3 { font-size:1.22rem; line-height:1.32; }
+.hack-catalog .nmx-card-meta .nmx-card-location { max-width:100%; }
+.hack-catalog .nmx-card-footer { gap:10px; padding:14px 16px; }
+.hack-catalog .nmx-card-footer a { flex-grow:1; }
+.hack-catalog .nmx-card-footer > div { flex:1 1 135px; }
+.hack-catalog .nmx-card-footer > div > div { overflow-wrap:anywhere; }
+.hack-catalog .nmx-card-footer > div > div:last-child { line-height:1.4; }
+
+.opportunity-detail,.hosted-hackathon { overflow-wrap:anywhere; }
+.event-stats > div { min-width:0; }
+.event-stats > div > div { white-space:normal; overflow:visible; line-height:1.45; }
+.event-stats > div > div:first-child { letter-spacing:0; text-transform:none; }
+.event-heading > div > a { flex-basis:100%; line-height:1.45; }
+.event-location { display:flex; align-items:center; gap:5px; font-size:.925rem; }
+.event-location svg { flex:none; }
+.event-prizes > div:only-child { padding-bottom:0; border:0; }
+html.light .event-prizes { background:#fff8e6!important; border-color:#efdfb5!important; }
+html.light .event-prizes h2,html.light .event-prizes p { color:#624211!important; }
+html.light .event-mode { background:#e4e9ff!important; color:#3c418f!important; border:1px solid #cfd5fb!important; }
+html.light .event-description { font-size:1rem!important; line-height:1.72; color:#414862!important; }
+html.light .hosted-hackathon :is(.bg-gradient-to-r,.bg-gradient-to-b) { background:#fff8e8!important; }
+html.light .hosted-hackathon .event-stats > div > div:nth-child(2) { color:#222444!important; }
+.opportunity-detail[data-category="hackathons"] .event-intro {
+  padding:1.75rem 2rem;
+  margin:-2rem -2rem 1.25rem;
+  border-radius:18px 18px 0 0;
+  border-bottom:1px solid #8176c12d;
+}
+html.light .opportunity-detail[data-category="hackathons"] .event-intro {
+  background:linear-gradient(115deg,#eeeaff,#f6f5ff 72%,#e9efff);
+}
+.opportunity-detail[data-category="hackathons"] .event-heading { display:flex; flex-direction:column; gap:10px; }
+.opportunity-detail[data-category="hackathons"] .event-heading h1 { order:-1; margin:0; }
+.opportunity-detail[data-category="hackathons"] .event-heading > * { margin:0; }
+.event-mark { border-radius:16px; }
+html.light .event-intro .event-mark { background:white!important; }
+.event-actions :is(a,button):focus-visible,.event-mobile-action :is(a,button):focus-visible { outline:3px solid #8175ff; outline-offset:2px; }
+@media(max-width:1023px) {
+  .opportunity-detail { padding-bottom:calc(6rem + env(safe-area-inset-bottom)); }
+  .event-mobile-action { padding-bottom:calc(.7rem + env(safe-area-inset-bottom)); box-shadow:0 -6px 24px #18184210; }
+  .event-mobile-action > :is(a,button) { display:inline-flex; align-items:center; justify-content:center; min-height:44px; max-width:65%; text-align:center; }
+  .hack-intro { display:grid; grid-template-columns:1fr auto; gap:.65rem; }
+  .hack-intro img { width:58px; grid-row:1; grid-column:2; }
+  .hack-intro > div { grid-row:1; grid-column:1; }
+  .hack-host { grid-column:1/-1; justify-self:start; margin:0; padding:8px 12px; }
+}
+@media(max-width:639px) {
+  .hack-catalog { padding-top:16px; }
+  .hack-catalog .hack-intro { padding:16px; margin-bottom:0; }
+  .hack-intro img { width:48px; align-self:start; }
+  .hack-intro p { display:none; }
+  .hack-intro h1 { font-size:1.48rem; }
+  .hack-pills { gap:6px; }
+  .hack-pills button { padding:6px 10px; font-size:.82rem; }
+  .hack-catalog .nmx-hackathon-controls select { font-size:1rem; }
+  .hack-catalog .listing-summary > :first-child { flex-basis:auto; }
+  .hack-catalog .listing-view button { padding:0 8px; }
+  .hack-count { gap:9px; font-size:.85rem; }
+  .opportunity-detail,.hosted-hackathon { padding-top:1rem; }
+  .opportunity-detail nav { margin-bottom:1rem; }
+  .opportunity-detail .event-body { padding:16px; }
+  .opportunity-detail[data-category="hackathons"] .event-intro {
+    display:grid; grid-template-columns:minmax(0,1fr) 46px; gap:12px 8px;
+    margin:-16px -16px 16px; padding:18px 16px;
+  }
+  .opportunity-detail[data-category="hackathons"] .event-mark { grid-area:1/2; width:46px; height:46px; padding:4px; }
+  .opportunity-detail[data-category="hackathons"] .event-heading { display:contents; }
+  .opportunity-detail[data-category="hackathons"] .event-heading h1 { grid-area:1/1; font-size:1.4rem; align-self:center; }
+  .opportunity-detail[data-category="hackathons"] .event-heading > :is(div,p) { grid-column:1/-1; gap:6px; }
+  .event-stats { padding:12px; gap:14px 10px; margin-bottom:16px; }
+  .event-prizes { padding:14px; }
+  .hosted-hackathon > section:first-of-type > div:last-child { padding:16px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .event-intro,.hack-intro { animation:listing-in .24s ease-out; }
+  .hack-host,.event-actions a,.event-mobile-action a { transition:box-shadow .2s,transform .2s; }
+  @media(hover:hover) {
+    .hack-host:hover,.event-actions a:hover { transform:translateY(-2px); box-shadow:0 7px 16px #28215f16; }
+  }
+}

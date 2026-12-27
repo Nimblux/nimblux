@@ -100,20 +100,13 @@ export default function OpportunityCard({
   const timeline = deriveTimelineDisplay(opportunity);
   const isExpired = timeline.isClosed && !timeline.isRolling;
   const modeBadge = getWorkModeBadge(opportunity.mode);
-  const deadlineMs = opportunity.deadline ? new Date(opportunity.deadline).getTime() : NaN;
-  const daysLeft = Number.isNaN(deadlineMs)
-    ? null
-    : Math.ceil((deadlineMs - Date.now()) / 86_400_000);
-  const urgency =
-    isExpired || daysLeft === null || timeline.isRolling
-      ? null
-      : daysLeft <= 0
-        ? { label: "Closes today", cls: "bg-rose-500/15 text-rose-300 border-rose-500/40" }
-        : daysLeft <= 7
-          ? { label: `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`, cls: "bg-rose-500/15 text-rose-300 border-rose-500/40" }
-          : daysLeft <= 30
-            ? { label: `${daysLeft} days left`, cls: "bg-amber-500/15 text-amber-300 border-amber-500/40" }
-            : { label: `${daysLeft} days left`, cls: "bg-white/[0.05] text-[#A9AAA5] border-white/[0.1]" };
+  const isHackathon = opportunity.category.toLowerCase() === "hackathons";
+  const urgency = !isExpired && timeline.kind === "CUTOFF" ? {
+    label: timeline.statusBadgeText,
+    cls: timeline.isUrgent
+      ? "bg-rose-500/15 text-rose-300 border-rose-500/40"
+      : "bg-white/[0.05] text-[#A9AAA5] border-white/[0.1]",
+  } : null;
 
   const handleBookmark = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -183,6 +176,7 @@ export default function OpportunityCard({
     (opportunity.category?.toLowerCase() === "courses" && !financial.isCourseCompleteForFeature);
 
   const getButtonLabel = () => {
+    if (isHackathon) return "View hackathon";
     if (isExpired) return "Closed";
     if (opportunity.isExternal) return "Apply on official site";
     if (["COURSE", "BOOTCAMP"].includes(oppType)) return "Enroll";
@@ -246,7 +240,7 @@ export default function OpportunityCard({
       <div className="nmx-card-body p-5 space-y-3">
         <div className="nmx-card-identity space-y-3">
           <div className="listing-kicker">
-            <span>{opportunity.category.replace(/-/g, " ")}</span>
+            <span>{isHackathon ? "Hackathon" : opportunity.category.replace(/-/g, " ")}</span>
             {opportunity.featured && !isExpired && (
               <span className="listing-featured"><Sparkles size={14} aria-hidden="true" /> Featured</span>
             )}
@@ -363,7 +357,7 @@ export default function OpportunityCard({
         )}
 
         {/* Eligibility Summary */}
-        {!compact && (
+        {!compact && (!isHackathon || opportunity.eligibility?.trim()) && (
           <div className="nmx-card-eligibility text-xs text-[#A9AAA5] line-clamp-2">
             <span className="text-[#7E807B]">Eligibility: </span>
             <span>
@@ -415,7 +409,9 @@ export default function OpportunityCard({
                   : ""
               }
             >
-              {timeline.kind === "EVENT_DATE_NO_CUTOFF"
+              {timeline.kind === "CUTOFF"
+                ? timeline.primaryValue
+                : timeline.kind === "EVENT_DATE_NO_CUTOFF"
                 ? `${timeline.statusBadgeText} • ${timeline.primaryValue}`
                 : timeline.statusBadgeText}
             </span>
@@ -424,11 +420,11 @@ export default function OpportunityCard({
 
         {(() => {
           const isRegistrationType = ["WORKSHOP", "EVENT", "WEBINAR", "CONFERENCE"].includes(oppType);
-          const actionQuery = isExpired || opportunity.isExternal ? "" : isRegistrationType ? "?action=register" : "?action=apply";
+          const actionQuery = isHackathon || isExpired || opportunity.isExternal ? "" : isRegistrationType ? "?action=register" : "?action=apply";
           return (
             <Link
               href={`/opportunity/${opportunity.slug}${actionQuery}`}
-              onClick={handleApplyClick}
+              onClick={isHackathon ? undefined : handleApplyClick}
               className={`inline-flex items-center space-x-1 px-3.5 py-1.5 rounded-[8px] text-sm font-semibold transition-colors flex-shrink-0 ${
                 isExpired
                   ? "bg-[#151A18] text-[#A9AAA5] border border-white/[0.08] hover:text-[#F5F1E8]"

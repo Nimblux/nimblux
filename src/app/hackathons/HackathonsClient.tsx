@@ -69,6 +69,14 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
 
   const openEntries = filtered.filter((e) => isHackathonRegistrationOpen(e, referenceTime));
   const pastEntries = filtered.filter((e) => !isHackathonRegistrationOpen(e, referenceTime));
+  const hasFilters = Boolean(searchQuery || modeFilter !== "all" || statusFilter !== "all" || prizeFilter !== "all" || sortFilter !== "openFirst");
+  const clearFilters = () => {
+    setSearchQuery("");
+    setModeFilter("all");
+    setPrizeFilter("all");
+    setStatusFilter("all");
+    setSortFilter("openFirst");
+  };
   const renderEntry = (entry: (typeof filtered)[number]) => entry.source === "native" ? (
     <HackathonCard
       key={`native:${entry.data.id}`}
@@ -82,38 +90,22 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
   );
 
   return (
-    <div className="listing-results min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
-      {/* A quiet, content-first directory heading; no decorative gradient. */}
-      <section data-category="hackathons" className="nmx-hackathon-hero nmx-listing-hero rounded-2xl bg-charcoal-card border border-charcoal-cardBorder p-6 sm:p-8">
-        <Link href="/opportunities" className="text-sm text-ivory-500 hover:underline">All opportunities</Link>
-        <div className="mt-3 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
-          <div className="max-w-3xl">
-            <p className="nmx-hero-kicker text-sm font-semibold mb-2">Explore hackathons</p>
-            <h1 className="font-bold text-3xl sm:text-4xl text-ivory-100 tracking-tight leading-tight">
-              Upcoming Hackathons for College Students in India
-            </h1>
-            <p className="mt-3 text-sm text-ivory-400 leading-relaxed">
-              Find online and in-person hackathons, compare registration deadlines, prizes and eligibility, and explore past events.
-            </p>
-          </div>
-          <div className="nmx-hero-insight rounded-xl p-4 lg:min-w-[240px]">
-            <div className="flex items-center gap-3">
-              <span className="nmx-hero-icon"><Trophy className="w-5 h-5" aria-hidden="true" /></span>
-              <div>
-                <p className="nmx-hero-count">{openEntries.length}</p>
-                <p className="text-sm text-ivory-500">Open registrations</p>
-              </div>
-            </div>
-            <Link href="/organize-hackathon" className="nmx-hero-link mt-4 inline-flex items-center gap-2 text-sm font-semibold hover:underline">
-              <PlusCircle className="w-4 h-4" aria-hidden="true" /> Organize a hackathon
-            </Link>
-          </div>
+    <div className="hack-catalog listing-results min-h-screen py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-4">
+      <section data-category="hackathons" className="hack-intro nmx-hackathon-hero nmx-listing-hero">
+        <img src="/discover/hackathon.svg" width={84} height={84} alt="" />
+        <div>
+          <Link href="/opportunities" className="nmx-hero-link">← All opportunities</Link>
+          <h1>Hackathons for students in India</h1>
+          <p>Compare prizes, deadlines and eligibility for online and in-person events.</p>
         </div>
+        <Link href="/organize-hackathon" className="hack-host">
+          <PlusCircle size={17} aria-hidden="true" /> Organize a hackathon
+        </Link>
       </section>
 
       {/* 2. SEARCH & FILTER CONTROLS BAR */}
-      <section className="nmx-hackathon-controls p-4 sm:p-5 rounded-xl bg-charcoal-card border border-charcoal-cardBorder space-y-4">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+      <section className="nmx-hackathon-controls p-3 sm:p-4 rounded-2xl bg-charcoal-card border border-charcoal-cardBorder space-y-3">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2">
           {/* Search Input */}
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-ivory-500 absolute left-3.5 top-3" />
@@ -136,9 +128,9 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
               onChange={(e) => setSortFilter(e.target.value)}
               className="px-3.5 py-2.5 rounded-xl bg-charcoal-900 border border-charcoal-cardBorder text-sm text-ivory-200 focus:outline-none focus:border-bronze-500/50 cursor-pointer"
             >
-              <option value="openFirst">Open Registration First</option>
+              <option value="openFirst">Open first</option>
               <option value="latest">Latest First</option>
-              <option value="deadline">Registration Closing Soonest</option>
+              <option value="deadline">Deadline first</option>
               <option value="startDate">Event Start Date</option>
               <option value="featured">Featured First</option>
               <option value="popular">Most Popular</option>
@@ -147,17 +139,17 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
         </div>
 
         {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-charcoal-cardBorder/60 text-xs">
-          <div className="flex items-center space-x-1 text-ivory-500 text-sm mr-2">
+        <div className="hack-pills flex flex-wrap items-center gap-2 text-xs">
+          <div className="hidden md:flex items-center space-x-1 text-ivory-500 text-sm mr-2">
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>Filters:</span>
           </div>
 
           {/* Mode Pills */}
           {[
-            { label: "All Modes", value: "all" },
-            { label: "Online / Virtual", value: "online" },
-            { label: "Onsite / In-Person", value: "offline" },
+            { label: "All modes", value: "all" },
+            { label: "Online", value: "online" },
+            { label: "On-site", value: "offline" },
             { label: "Hybrid", value: "hybrid" },
           ].map((mode) => (
             <button
@@ -185,7 +177,7 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
             }`}
           >
             <Trophy className="w-3 h-3" />
-            <span>Prize Pool Only</span>
+            <span>With prizes</span>
           </button>
 
           {/* Status Filter */}
@@ -198,22 +190,18 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
                 : "bg-charcoal-900 text-ivory-400 hover:text-forest-300 border border-charcoal-cardBorder"
             }`}
           >
-            Open Registration
+            Open only
           </button>
+          {hasFilters && <button type="button" className="hack-reset" onClick={clearFilters}>Clear filters</button>}
         </div>
       </section>
 
       {/* 3. RESULTS SUMMARY */}
       <div className="listing-summary flex items-center justify-between pb-2 border-b border-charcoal-cardBorder text-sm text-ivory-500">
-        <div role="status">
-          Showing <span className="font-bold text-ivory-100">{openEntries.length}</span> open
-          {pastEntries.length > 0 && <> · {pastEntries.length} past/closed</>} hackathons
+        <div role="status" className="hack-count">
+          <span>{openEntries.length} open</span>
+          {pastEntries.length > 0 && <span>{pastEntries.length} other</span>}
         </div>
-        {searchQuery && (
-          <div>
-            Filtered by query: <span className="text-bronze-300">"{searchQuery}"</span>
-          </div>
-        )}
         {filtered.length > 0 && <ListingView />}
       </div>
 
@@ -243,15 +231,15 @@ export default function HackathonsClient({ initialHackathons, externalHackathons
         <div className="space-y-10">
           {openEntries.length > 0 && (
             <section aria-label="Open and upcoming hackathons">
-              <h2 className="text-xl font-bold text-ivory-100 mb-4">Open &amp; Upcoming</h2>
+              <h2 className="text-xl font-bold text-ivory-100 mb-4">Open for registration</h2>
               <div className="listing-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {openEntries.map(renderEntry)}
               </div>
             </section>
           )}
           {pastEntries.length > 0 && (
-            <section aria-label="Past and closed hackathons">
-              <h2 className="text-lg font-bold text-ivory-400 mb-5">Past &amp; Closed</h2>
+            <section aria-label="Registration unavailable">
+              <h2 className="text-lg font-bold text-ivory-400 mb-5">Registration unavailable</h2>
               <div className="listing-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {pastEntries.map(renderEntry)}
               </div>
