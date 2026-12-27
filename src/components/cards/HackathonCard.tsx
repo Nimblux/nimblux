@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import CategoryArt from "./CategoryArt";
 import {
   Calendar,
   Clock,
@@ -62,15 +63,21 @@ export default function HackathonCard({ hackathon, compact = false }: HackathonC
           <img src={hackathon.coverImage} alt="" loading="lazy" className="w-full h-full object-cover" onError={() => setCoverError(true)} />
         </div>
       )}
-      <div className="p-5 space-y-3 flex-1">
+      <div className="nmx-card-body p-5 space-y-3 flex-1">
         <div className="nmx-card-identity space-y-3">
+          <div className="listing-kicker">
+            <span>Hackathon</span>
+            {hackathon.featured && (
+              <span className="listing-featured"><Sparkles size={14} aria-hidden="true" /> Featured</span>
+            )}
+          </div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 shrink-0 rounded-lg bg-charcoal-900 border border-charcoal-cardBorder flex items-center justify-center overflow-hidden p-1.5">
+            <div className="listing-logo w-11 h-11 shrink-0 rounded-lg bg-charcoal-900 border border-charcoal-cardBorder flex items-center justify-center overflow-hidden p-1.5">
               {hackathon.organizerLogo && !logoError ? (
                 <img src={hackathon.organizerLogo} alt="" loading="lazy" className="w-full h-full object-contain rounded" onError={() => setLogoError(true)} />
               ) : (
-                <span className="font-bold text-sm text-ivory-400">{hackathon.organizerName.slice(0, 2).toUpperCase()}</span>
+                <CategoryArt category="hackathons" />
               )}
             </div>
             <div className="min-w-0">
@@ -81,14 +88,9 @@ export default function HackathonCard({ hackathon, compact = false }: HackathonC
               <div className="text-xs text-ivory-500 truncate">{modeBadge.label}{hackathon.location && hackathon.location.toLowerCase()!==modeBadge.label.toLowerCase() ? " · " + hackathon.location : ""}</div>
             </div>
           </div>
-          {hackathon.featured && (
-            <span className="inline-flex items-center gap-1 shrink-0 text-xs font-medium text-ivory-400">
-              <Sparkles className="w-3.5 h-3.5" /> Featured
-            </span>
-          )}
         </div>
-        <Link href={`/hackathon/${hackathon.slug}`} prefetch={false} className="block hover:underline decoration-1 underline-offset-4">
-          <h3 className="font-bold text-lg text-ivory-100 line-clamp-2">{hackathon.title}</h3>
+        <Link href={`/hackathon/${hackathon.slug}`} prefetch={false} className="listing-title block">
+          <h3 className="font-bold text-lg text-ivory-100">{hackathon.title}</h3>
         </Link>
         </div>
         {hackathon.status === "COMPLETED" && (
